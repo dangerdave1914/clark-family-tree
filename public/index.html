@@ -1344,9 +1344,11 @@ const Paint=(()=>{
      poly(ctx,[[x,ty-th],[x+tw,ty],[x-tw,ty]],dark);poly(ctx,[[x,ty-th],[x+tw,ty],[x+tw*.15,ty]],light);
      if(snow){poly(ctx,[[x,ty-th],[x+tw*.45,ty-th*.45],[x+tw*.1,ty-th*.5],[x-tw*.4,ty-th*.42]],P.snow,.95);}}
  }
- function roundTree(ctx,r,x,base,h,cols){const cr=h*.42;dab(ctx,x,base-h*.25,h*.03,h*.25,0,'#4a3a2a',1);
-   for(let k=0;k<6;k++){const a=r()*TAU,d=cr*.45*r();disc(ctx,x+Math.cos(a)*d,base-h*.62+Math.sin(a)*d*.8,cr*(.5+r()*.3),cols[Math.floor(r()*cols.length)],1);}
-   disc(ctx,x+cr*.2,base-h*.75,cr*.35,cols[cols.length>3?4:1],.9);}
+ // small hillside tree: a trunk and a ragged crown of leaf shapes (no round blobs)
+ function roundTree(ctx,r,x,base,h,cols){const cr=h*.42;dab(ctx,x,base-h*.22,h*.03,h*.22,0,'#4a3a2a',1);
+   const cy=base-h*.62;
+   for(let k=0;k<14;k++){const a=r()*TAU,d=cr*Math.sqrt(r())*.75;const lx=x+Math.cos(a)*d,ly=cy+Math.sin(a)*d*.85;
+     const up=(ly-cy)/cr;oakLeaf(ctx,lx,ly,cr*(.42+r()*.2),r()*TAU,up<-.2?cols[1]:up>.3?cols[Math.min(cols.length-1,3)]:cols[0],null);}}
  function hills(ctx,r,P,portrait){
    const y0=H*(portrait?.60:.62);const rows=[{y:y0+H*.012,amp:H*.03,c:P.hills[0],n:1.0,sz:22},{y:y0+H*.06,amp:H*.03,c:P.hills[1],n:.9,sz:34},{y:y0+H*.11,amp:H*.025,c:P.hills[2],n:.7,sz:50}];
    const winter=SEASON.name==='winter';
@@ -1383,8 +1385,16 @@ const Paint=(()=>{
  /* ---------- the regal oak ---------- */
  // A broad dome on a short, massive trunk with roots spread over the ground. Gnarled limbs fork and kink
  // outward; leaf clusters sit at their ends with gaps between, so the branch structure shows through.
- function oakLeaf(ctx,x,y,s,ang,col){ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.fillStyle=rgba(col);
-   ctx.beginPath();ctx.ellipse(0,0,s,s*.42,0,0,TAU);ctx.fill();for(let k=-1;k<=1;k++){ctx.beginPath();ctx.arc(k*s*.45,-s*.3,s*.26,0,TAU);ctx.arc(k*s*.45,s*.3,s*.26,0,TAU);ctx.fill();}ctx.restore();}
+ // An oak leaf pointing along +x: lobes with pointed tips and deep notches between them, narrow at the stalk.
+ const LEAF_PTS=(()=>{const top=[],bot=[];const N=26;
+   for(let i=0;i<=N;i++){const t=i/N;const env=Math.pow(Math.sin(Math.PI*Math.min(1,t*1.08)),.75)*(t<.12?t/.12:1);
+     const lobe=.45+.55*Math.pow(Math.abs(Math.sin(t*Math.PI*4.5)),.45);   // sharp lobe tips, deep sinuses
+     const w=.36*env*lobe;top.push([t,-w]);bot.push([t,w*(.9+.1*Math.cos(t*9))]);}
+   return [...top,[1.04,0],...bot.reverse()];})();
+ function oakLeaf(ctx,x,y,L,ang,col,vein){ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.beginPath();
+   ctx.moveTo(-L*.12,0);for(const [t,w] of LEAF_PTS)ctx.lineTo(t*L,w*L);ctx.closePath();ctx.fillStyle=rgba(col);ctx.fill();
+   if(vein){ctx.strokeStyle=rgba(vein,.55);ctx.lineWidth=Math.max(.4,L*.035);ctx.beginPath();ctx.moveTo(-L*.12,0);ctx.lineTo(L*.85,0);ctx.stroke();}
+   ctx.restore();}
  function oak(ctx,r,P,x,base,size,hero){
    // size = crown radius in pixels
    const tw=size*.36,th=size*.58,crownY=base-th-size*.38,crx=size*1.3,cry=size*.78;
@@ -1420,26 +1430,31 @@ const Paint=(()=>{
    let clusters=[];
    if(leaves){
      // leaf masses at the branch ends, plus a few to round out the dome; skip ones that crowd too close (leaves gaps)
-     const cand=tips.map(t=>({x:t.x,y:t.y,s:size*(t.inner?.24:.19)*(.85+r()*.35)}));
-     for(let i=0;i<10;i++){const a=-Math.PI*(.05+r()*.9),d=Math.sqrt(r());cand.push({x:x+Math.cos(a)*crx*d*.85,y:crownY+Math.sin(a)*cry*d*.85,s:size*(.2+r()*.08)});}
-     for(const c of cand.sort((a,b)=>b.s-a.s)){if(clusters.some(o=>Math.hypot(o.x-c.x,(o.y-c.y)*1.25)<(o.s+c.s)*.55))continue;clusters.push(c);}
+     const cand=tips.map(t=>({x:t.x,y:t.y,s:size*(t.inner?.30:.25)*(.85+r()*.35)}));
+     for(let i=0;i<16;i++){const a=-Math.PI*(.02+r()*.96),d=Math.sqrt(r());cand.push({x:x+Math.cos(a)*crx*d*.88,y:crownY+Math.sin(a)*cry*d*.88+cry*.1,s:size*(.24+r()*.08)});}
+     for(const c of cand.sort((a,b)=>b.s-a.s)){if(clusters.some(o=>Math.hypot(o.x-c.x,(o.y-c.y)*1.25)<(o.s+c.s)*.42))continue;clusters.push(c);}
      clusters.sort((a,b)=>a.y-b.y);}
-   const leafMass=(c,col,scale,dy,n)=>{for(let k=0;k<n;k++){const a=k/n*TAU+c.x*.01,d=c.s*.5*scale;disc(ctx,c.x+Math.cos(a)*d,c.y+Math.sin(a)*d*.62+dy*c.s,c.s*scale*(.4+((k*29+Math.round(c.y))%5)*.035),col,1);}
-     disc(ctx,c.x,c.y+dy*c.s,c.s*.5*scale,col,1);};
-   // 1) shadowed undersides of the crown, 2) the limbs over them, 3) the leafy masses in front
-   if(leaves)for(const c of clusters)leafMass(c,leaves.deep,1,.14,8);
+   // A spray: a twig reaching outward with leaves along it, alternating sides, pointing out toward the tip.
+   const spray=(sx,sy,ang,len,leafL,colFn,twigCol)=>{const n=4+Math.floor(r()*4);let px=sx,py=sy,a=ang;const pts=[[px,py]];
+     for(let k=0;k<4;k++){a+=(r()-.5)*.35;px+=Math.cos(a)*len/4;py+=Math.sin(a)*len/4;pts.push([px,py]);}
+     if(twigCol){ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(const q of pts)ctx.lineTo(q[0],q[1]);ctx.strokeStyle=twigCol;ctx.lineWidth=Math.max(.5,leafL*.06);ctx.stroke();}
+     for(let k=0;k<n;k++){const t=.25+.75*k/n,seg=Math.min(3,Math.floor(t*4)),f=t*4-seg;const q0=pts[seg],q1=pts[seg+1];
+       const lx=q0[0]+(q1[0]-q0[0])*f,ly=q0[1]+(q1[1]-q0[1])*f,side=k%2?1:-1;const la=a+side*(.55+r()*.5);
+       oakLeaf(ctx,lx,ly,leafL*(1.05-t*.35)*(.8+r()*.4),la,colFn(lx,ly),null);}
+     oakLeaf(ctx,px,py,leafL*(.8+r()*.3),a+(r()-.5)*.3,colFn(px,py),null);};
+   // lighting across the whole crown: upper right lit, underside in shadow
+   const shade=(lx,ly)=>{const u=(lx-x)/crx,v=(ly-crownY)/cry;return u*.35-v*.75+(r()-.5)*.55;};
+   const backCol=(lx,ly)=>{const l=shade(lx,ly);return l>.35?leaves.mid:l>-.2?mix(leaves.deep,leaves.mid,.4):leaves.deep;};
+   const frontCol=(lx,ly)=>{const l=shade(lx,ly);return l>.55?(r()<.6?leaves.hi:leaves.light):l>.15?leaves.light:l>-.3?leaves.mid:mix(leaves.deep,leaves.mid,.5);};
+   const out=c=>Math.atan2((c.y-crownY)*1.4,c.x-x);
+   // 1) dense, dark sprays behind, 2) the limbs, 3) lit sprays in front; gaps stay open so the branching shows
+   if(leaves)for(const c of clusters){const base=out(c);for(let k=0;k<16;k++){const a=base+(r()-.5)*3.0;spray(c.x+(r()-.5)*c.s*.4,c.y+(r()-.5)*c.s*.35,a,c.s*(.55+r()*.45),c.s*.30,backCol,null);}}
    drawLimbs(()=>true,rgba(BK.dark),1,0);
    drawLimbs(L=>L.depth>=2,rgba(BK.mid,.9),.45,.18);
    drawLimbs(L=>L.depth>=3,rgba(BK.lit,.6),.16,.32);
-   if(leaves)for(const c of clusters){
-     leafMass(c,mix(leaves.deep,leaves.mid,.45),.88,.04,8);
-     // the mass is built from many oak leaves, lit from the upper right, darker underneath
-     const n=Math.round(70*(c.s/size/.2));
-     for(let k=0;k<n;k++){const a=r()*TAU,d=c.s*Math.sqrt(r())*.82;const lx=c.x+Math.cos(a)*d,ly=c.y+Math.sin(a)*d*.66;
-       const light=(Math.cos(a)*.45-Math.sin(a)*.9)*(d/c.s)+(r()-.5)*.6;
-       const col=light>.45?(r()<.5?leaves.hi:leaves.light):light>.0?leaves.light:light>-.4?leaves.mid:leaves.deep;
-       oakLeaf(ctx,lx,ly,c.s*(.10+r()*.05),r()*TAU,col);}
-     if(P.blossom)for(let k=0;k<5;k++){const a=-r()*Math.PI,d=c.s*r()*.6;disc(ctx,c.x+Math.cos(a)*d,c.y+Math.sin(a)*d*.55,c.s*.045,P.blossom,1);}}
+   if(leaves)for(const c of clusters){const base=out(c);
+     for(let k=0;k<12;k++){const a=base+(r()-.5)*2.6-(k<6?.45:0);spray(c.x+(r()-.5)*c.s*.35,c.y-c.s*.08+(r()-.5)*c.s*.3,a,c.s*(.45+r()*.4),c.s*.28,frontCol,rgba(BK.mid,.7));}
+     if(P.blossom)for(let k=0;k<5;k++){const a=-r()*Math.PI,d=c.s*r()*.7;disc(ctx,c.x+Math.cos(a)*d,c.y+Math.sin(a)*d*.55,c.s*.045,P.blossom,1);}}
    if(!leaves){ // winter: bare limbs with snow resting on top
      ctx.lineCap='round';for(const L of limbs){const n=L.pts.length-1;for(let k=0;k<n;k++){const [x0,y0]=L.pts[k],[x1,y1]=L.pts[k+1];if(Math.abs(y1-y0)>Math.abs(x1-x0)*1.6)continue;
        ctx.beginPath();ctx.moveTo(x0,y0-L.thick*.42);ctx.lineTo(x1,y1-L.thick*.38);ctx.lineWidth=Math.max(.8,L.thick*.32);ctx.strokeStyle=rgba(P.snow,.95);ctx.stroke();}}
@@ -1492,7 +1507,7 @@ const Paint=(()=>{
 })();
 /* Paintings are saved on the device after the first time, so later opens show them instantly.
    A new copy is painted only when the screen shape, the theme or the painting itself changes. */
-const PAINT_VER='p7';   // bump to make every device throw away its saved paintings
+const PAINT_VER='p8';   // bump to make every device throw away its saved paintings
 // A painting that came out black or empty (a phone can drop the drawing surface while the app is in the background)
 // must never be saved or shown. Sample a handful of points; real paintings are never near-black at most of them.
 function looksBlank(canvas){try{const x=sceneCtx(canvas),w=canvas.width,h=canvas.height;if(!w||!h)return true;let bad=0;
