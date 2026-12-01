@@ -1264,76 +1264,116 @@ const Paint=(()=>{
  }
 
  /* ---------- towering cumulus, rising from behind the mountains ---------- */
- // Crisp scalloped puffs in four flat tones, backlit: bright rims on top, cool lavender undersides.
- function cumulus(ctx,r,P,cx,baseY,w,h){
-   const puffs=[];const n=Math.round(70+w/(4*K));
-   for(let i=0;i<n;i++){const u=r()*2-1;const tower=Math.pow(1-Math.abs(u),.8)*(.75+r()*.25);const y=baseY-Math.pow(r(),.75)*tower*h;
-     const rad=(w*.045+r()*w*.04)*(.6+tower*.55)*(1-(baseY-y)/h*.3);puffs.push({x:cx+u*w*.5,y,rad});}
-   puffs.sort((a,b)=>b.y-a.y);
-   const top=Math.min(...puffs.map(p=>p.y-p.rad)),span=Math.max(1,baseY-top);
-   soft(ctx,cx,baseY-h*.45,w*.7,h*.75,P.cloud.hi,.25);           // light radiating around it
-   for(const p of puffs)disc(ctx,p.x+p.rad*.08,p.y+p.rad*.18,p.rad*1.02,P.cloud.deep,1);
-   for(const p of puffs){const t=(p.y-top)/span;disc(ctx,p.x,p.y,p.rad*.95,mix(P.cloud.mid,P.cloud.shade,t*.8),1);}
-   for(const p of puffs){const t=(p.y-top)/span;if(t>.8)continue;disc(ctx,p.x-p.rad*.12,p.y-p.rad*.22,p.rad*.72,mix(P.cloud.lit,P.cloud.mid,t*.6),1);}
-   for(const p of puffs){const t=(p.y-top)/span;if(t>.55)continue;disc(ctx,p.x-p.rad*.16,p.y-p.rad*.3,p.rad*.5,P.cloud.hi,.9);}
-   // scalloped edge: small bumps around the outline
-   // backlit rim: light catching the upper edges
-   for(const p of puffs){if((p.y-top)/span>.45||r()<.4)continue;const a=-Math.PI*(.3+r()*.4),d=p.rad*.62;soft(ctx,p.x+Math.cos(a)*d,p.y+Math.sin(a)*d,p.rad*.5,p.rad*.35,P.sun,.45);}
+ // Built like the references: a tower of big lobes, each covered in small cauliflower bumps. Bumps are drawn
+ // top-down so every lower bump overlaps the shaded underside of the one above; tops are lit, bellies cool lavender,
+ // and the edges toward the hidden sun glow.
+ function cumulus(ctx,r,P,cx,baseY,w,h,lean=0){
+   const lobes=[];const levels=5+Math.floor(r()*2);
+   for(let k=0;k<levels;k++){const t=k/(levels-1);const lw=w*(1-t*.62)*(.9+r()*.15),y=baseY-h*t*.82,R=w*(.16-t*.06)*(.9+r()*.25);
+     const n=Math.max(1,Math.round(lw/(R*1.25)));const shift=lean*t*w*.25+(r()-.5)*w*.06;
+     for(let i=0;i<n;i++){const u=n===1?0:i/(n-1)-.5;lobes.push({x:cx+shift+u*lw*.9+(r()-.5)*R*.3,y:y+(r()-.5)*R*.3,R:R*(.85+r()*.3)});}}
+   const top=Math.min(...lobes.map(l=>l.y-l.R)),span=Math.max(1,baseY-top);
+   const ht=y=>Math.max(0,Math.min(1,(y-top)/span));
+   soft(ctx,cx,baseY-h*.5,w*.75,h*.85,P.sun,.35);                                  // light spilling around it
+   // big masses: a shaded belly, then a large lit body offset toward the light, so the light areas read as one
+   for(const l of lobes){const t=ht(l.y);disc(ctx,l.x+l.R*.06,l.y+l.R*.12,l.R,mix(P.cloud.shade,P.cloud.deep,t*.8),1);}
+   for(const l of lobes){const t=ht(l.y);disc(ctx,l.x-l.R*.1,l.y-l.R*.14,l.R*.86,mix(P.cloud.lit,P.cloud.mid,Math.pow(t,1.6)),1);}
+   // cauliflower detail along the edges only
+   const bumps=[];
+   for(const l of lobes){const m=Math.round(7+l.R/(9*K));
+     for(let i=0;i<m;i++){const a=-Math.PI*(r()*1.2-.1),d=l.R*(.78+r()*.26);const yy=l.y+Math.sin(a)*d;
+       bumps.push({x:l.x+Math.cos(a)*d,y:yy,b:l.R*(.12+Math.pow(r(),1.5)*.3)*(.8+.45*ht(yy))});}}
+   bumps.sort((a,b)=>a.y-b.y);
+   for(const q of bumps){const t=ht(q.y);
+     disc(ctx,q.x+q.b*.1,q.y+q.b*.18,q.b,mix(P.cloud.mid,P.cloud.deep,t*.8),1);
+     disc(ctx,q.x-q.b*.08,q.y-q.b*.14,q.b*.8,mix(P.cloud.lit,P.cloud.shade,Math.pow(t,2)*.75),1);}
+   // broad soft highlights on the sunlit tops, merging the bumps beneath
+   for(const l of lobes){const t=ht(l.y);if(t>.7)continue;soft(ctx,l.x-l.R*.2,l.y-l.R*.35,l.R*.85,l.R*.6,P.cloud.hi,.75-t*.6);}
+   // flat, shaded base
+   const g=ctx.createLinearGradient(0,baseY-h*.12,0,baseY+w*.05);g.addColorStop(0,rgba(P.cloud.deep,0));g.addColorStop(1,rgba(P.cloud.deep,.75));
+   ctx.fillStyle=g;ctx.fillRect(cx-w*.6,baseY-h*.12,w*1.2,h*.12+w*.05);
+   // rim light where the sun sits behind
+   ctx.save();ctx.globalCompositeOperation='screen';
+   for(const q of bumps){if(ht(q.y)>.35||r()<.55)continue;soft(ctx,q.x+q.b*.3,q.y-q.b*.5,q.b*.9,q.b*.6,P.sun,.5);}
+   ctx.restore();
  }
+ // small flat cloudlets drifting in the open sky
+ function cloudlet(ctx,r,P,x,y,w){for(let i=0;i<5;i++){const u=(i/4-.5)*w;const b=w*(.1+r()*.08);disc(ctx,x+u,y+b*.15,b*1.1,P.cloud.shade,1);disc(ctx,x+u-b*.1,y-b*.1,b,P.cloud.lit,1);}
+   ctx.fillStyle=rgba(P.cloud.lit);ctx.fillRect(x-w*.55,y,w*1.1,w*.06);}
 
- /* ---------- faceted mountains ---------- */
- // Each peak is a fan of kinked ridges from the summit to its base. The faces between them are flat colours:
- // warm on the sunny right, blue-violet in shade. Snow fills the upper faces with a jagged lower edge,
- // with rock ribs showing through along the ridges.
- function peak(ctx,r,P,px,py,w,y0,haze){
-   const n=9+Math.floor(r()*4),ridges=[];
-   const tone=c=>mix(c,P.far,haze);
-   for(let i=0;i<=n;i++){const t=i/n;const bx=px-w+t*2*w+(i&&i<n?(r()-.5)*w*.12:0);
-     const pts=[[px,py]];const segs=6;
-     for(let k=1;k<segs;k++){const s=k/segs;const yy=py+(y0-py)*(1-Math.pow(1-s,1.5));const edge=i===0||i===n;
-       const xx=px+(bx-px)*s+(r()-.5)*w*(edge?.09:.11)+(k%2?1:-1)*w*.025;pts.push([xx,yy+(r()-.5)*(y0-py)*(edge?.07:.05)]);}
-     pts.push([bx,y0]);ridges.push(pts);}
-   const facets=[];
-   for(let i=0;i<n;i++){const A=ridges[i],B=ridges[i+1];const pts=[...A.slice(1),...B.slice(1).reverse()];pts.unshift([px,py]);
-     const mx=(A[2][0]+B[2][0])/2;const sunny=mx>px+w*.02;const alt=i%2===0;
-     const lift=r()<.25;facets.push({pts,sunny,col:tone(sunny?(lift?mix(P.lit,'#ffffff',.18):alt?P.lit:P.lit2):(lift?mix(P.sh,P.lit,.18):alt?P.sh:P.sh2))});}
-   for(const f of facets)poly(ctx,f.pts,f.col);
-   // gullies: a darker wedge down one side of each face
-   for(const f of facets){const q=f.pts,m=Math.floor(q.length/2);const a=q[1],b=q[m-1]||q[1],c=q[m];
-     poly(ctx,[[px,py],a,[(a[0]+c[0])/2,(a[1]+c[1])/2]],tone(f.sunny?P.lit2:P.sh2),.45);void b;}
-   for(let i=1;i<n;i++){const R=ridges[i];for(let k=1;k<R.length-1;k++){if(r()<.35)continue;const [x0,y0b]=R[k],[x1,y1]=R[k+1];const side=r()<.5?-1:1;
-     const sx=x0+side*w*(.06+r()*.08),sy=(y0b+y1)/2+(y1-y0b)*.4;const sunny=side>0?x0>px-w*.1:x0>px+w*.15;
-     poly(ctx,[[x0,y0b],[sx,sy],[x1,y1]],tone(sunny?(r()<.5?P.lit:mix(P.lit,'#ffffff',.15)):(r()<.5?P.sh2:mix(P.sh,'#000000',.08))),.92);}}
-   // snow
-   const snowY=py+(y0-py)*P.snowFrac;
-   for(const f of facets){ctx.save();ctx.beginPath();ctx.moveTo(f.pts[0][0],f.pts[0][1]);for(const q of f.pts)ctx.lineTo(q[0],q[1]);ctx.closePath();ctx.clip();
-     const xs=f.pts.map(q=>q[0]),x0=Math.min(...xs)-4,x1=Math.max(...xs)+4;const teeth=[];const steps=Math.max(3,Math.round((x1-x0)/(14*K)));
-     for(let k=0;k<=steps;k++){const x=x0+(x1-x0)*k/steps;teeth.push([x,snowY+(r()-.3)*(y0-py)*.16+(k%2?(y0-py)*.05:0)]);}
-     poly(ctx,[[x0,py-10],[x1,py-10],...teeth.reverse()],tone(f.sunny?P.snow:P.snowSh));
-     ctx.restore();}
-   // rock ribs along the inner ridges, inside the snow
-   for(let i=1;i<n;i++){const R=ridges[i];for(let k=1;k<R.length-1;k++){const [x,y]=R[k];if(y>snowY+(y0-py)*.1)continue;
-     const L=(y0-py)*(.05+r()*.06);const dir=x>px?1:-1;poly(ctx,[[x,y-L*.2],[x+dir*L*.25,y+L*.6],[x-dir*L*.08,y+L]],tone(x>px?P.lit2:P.rock),.9);}}
-   // crisp ridge lines
-   ctx.lineWidth=Math.max(.8,1.2*K);ctx.lineJoin='round';
-   for(let i=1;i<n;i++){const R=ridges[i];ctx.beginPath();ctx.moveTo(R[0][0],R[0][1]);for(const q of R)ctx.lineTo(q[0],q[1]);ctx.strokeStyle=rgba(tone(R[2][0]>px?P.lit2:P.rock),.35);ctx.stroke();}
+ /* ---------- mountains: a jagged massif with ridges, faces, a glacier ---------- */
+ // The skyline is a chain of peaks and notches roughened by midpoint displacement. From every peak a ridge
+ // runs down to the base, and from every notch a gully. The face between a peak's ridge and the gully to its
+ // right looks toward the sun (warm); everything else is in shade (blue-violet). Snow fills the high ground,
+ // runs down the gullies in tongues, and is broken by rock outcrops.
+ function kinked(r,x0,y0,x1,y1,jit){const pts=[[x0,y0]];const n=6;for(let k=1;k<n;k++){const t=k/n;const yy=y0+(y1-y0)*(1-Math.pow(1-t,1.35));pts.push([x0+(x1-x0)*t+(r()-.5)*jit,yy+(r()-.5)*jit*.25]);}pts.push([x1,y1]);return pts;}
+ function massif(ctx,r,P,x0,x1,sx,sy,y0,haze){
+   const tone=c=>mix(c,P.far,haze),Hh=y0-sy,Lw=sx-x0,Rw=x1-sx;
+   // peaks (p) and notches (n) along the skyline, left to right
+   const ctl=[[x0,y0,'b'],
+     [x0+Lw*.22,y0-Hh*(.30+r()*.1),'p'],[x0+Lw*.36,y0-Hh*(.24+r()*.06),'n'],
+     [x0+Lw*.55,y0-Hh*(.55+r()*.1),'p'],[x0+Lw*.68,y0-Hh*(.47+r()*.06),'n'],
+     [x0+Lw*.82,y0-Hh*(.74+r()*.08),'p'],[x0+Lw*.9,y0-Hh*(.66+r()*.05),'n'],
+     [sx,sy,'p'],
+     [sx+Rw*.12,sy+Hh*(.24+r()*.06),'n'],[sx+Rw*.25,sy+Hh*(.16+r()*.08),'p'],
+     [sx+Rw*.42,sy+Hh*(.42+r()*.06),'n'],[sx+Rw*.58,sy+Hh*(.36+r()*.08),'p'],
+     [sx+Rw*.75,sy+Hh*(.6+r()*.06),'n'],[sx+Rw*.86,sy+Hh*(.55+r()*.08),'p'],[x1,y0,'b']];
+   // roughen each stretch of skyline, remembering where the control points land
+   const sky=[],idx=[];
+   for(let i=0;i<ctl.length-1;i++){const [ax,ay]=ctl[i],[bx,by]=ctl[i+1];idx.push(sky.length);let seg=[[ax,ay],[bx,by]];
+     for(let d=0;d<4;d++){const nx=[];for(let j=0;j<seg.length-1;j++){const [px,py]=seg[j],[qx,qy]=seg[j+1];const len=Math.hypot(qx-px,qy-py);nx.push([px,py],[(px+qx)/2+(r()-.5)*len*.06,(py+qy)/2+(r()-.5)*len*.22]);}nx.push(seg[seg.length-1]);seg=nx;}
+     seg.pop();sky.push(...seg);}
+   idx.push(sky.length);sky.push([x1,y0]);
+   // whole silhouette in shade
+   poly(ctx,[...sky,[x1,y0+2],[x0,y0+2]],tone(P.sh));
+   const lit=new Path2D(),ridges=[];let lastBase=x0;
+   for(let i=1;i<ctl.length-1;i++){if(ctl[i][2]!=='p')continue;
+     const pk=sky[idx[i]],nxt=ctl[i+1],nv=sky[idx[i+1]];
+     const drop=y0-pk[1],nextPk=ctl[i+2]&&ctl[i+2][2]==='p'?sky[idx[i+2]]:null;
+     const spurBase=Math.max(lastBase,pk[0]+drop*(.32+r()*.18));
+     let gullyBase=nxt[2]==='b'?x1:nv[0]+(y0-nv[1])*(.7+r()*.2);
+     if(nextPk)gullyBase=Math.min(gullyBase,nextPk[0]+(y0-nextPk[1])*.32-Hh*.03);
+     gullyBase=Math.max(gullyBase,spurBase+Hh*.06);lastBase=gullyBase;
+     const spur=kinked(r,pk[0],pk[1],spurBase,y0,(y0-pk[1])*.12);
+     const gully=nxt[2]==='b'?[[x1,y0]]:kinked(r,nv[0],nv[1],gullyBase,y0,(y0-nv[1])*.1);
+     const face=[...sky.slice(idx[i],idx[i+1]+1),...gully.slice(1),...spur.slice().reverse()];
+     ridges.push({spur,gully,pk});
+     const f=new Path2D();f.moveTo(face[0][0],face[0][1]);for(const q of face)f.lineTo(q[0],q[1]);f.closePath();lit.addPath(f);
+     ctx.fillStyle=rgba(tone(i%4===1?P.lit2:P.lit));ctx.fill(f);
+     // a lighter plane hugging the ridge, and a darker strip in shade on its far side
+     const hl=[...spur.map(([x,y],k)=>[x+(k/spur.length)*Hh*.05+Hh*.02,y])];poly(ctx,[...spur,...hl.reverse()],tone(mix(P.lit,'#ffffff',.22)),.85);
+     const dk=spur.map(([x,y],k)=>[x-Hh*(.03+k*.008),y]);poly(ctx,[...spur,...dk.reverse()],tone(P.sh2),.8);}
+   // snow: high ground, tongues down the gullies, lit snow on the sunny faces
+   const snowY=sy+Hh*Math.min(.9,P.snowFrac+.14);const tongues=ridges.filter(R=>R.gully.length>1).map(R=>({x:R.gully[2][0],d:Hh*(.16+r()*.18),w:Hh*(.04+r()*.04)}));
+   const line=[];for(let x=x0;x<=x1;x+=6*K){let y=snowY+Math.sin(x/(23*K))*Hh*.02+(r()-.5)*Hh*.03;for(const t of tongues)y+=t.d*Math.exp(-Math.pow((x-t.x)/t.w,2));line.push([x,y]);}
+   const snowPoly=[[x0,sy-20],[x1,sy-20],...line.slice().reverse()];
+   ctx.save();const sil=new Path2D();sil.moveTo(sky[0][0],sky[0][1]);for(const q of sky)sil.lineTo(q[0],q[1]);sil.lineTo(x1,y0);sil.lineTo(x0,y0);sil.closePath();ctx.clip(sil);
+   poly(ctx,snowPoly,tone(P.snowSh));
+   ctx.save();ctx.clip(lit);poly(ctx,snowPoly,tone(P.snow));ctx.restore();
+   // rock outcrops breaking through the snow, warm where the sun hits them
+   for(let i=0;i<Math.round(26*(x1-x0)/(900*K));i++){const x=x0+r()*(x1-x0);const ly=snowY+(r()-.6)*Hh*.45;if(ly<sy+Hh*.05)continue;
+     const L=Hh*(.04+r()*.07),sun=ctx.isPointInPath(lit,x,ly),sl=.35+r()*.3,wd=L*(.08+r()*.1);
+     poly(ctx,[[x,ly],[x+L*sl+wd,ly+L*.55],[x+L*sl*1.3,ly+L],[x+L*sl*.9-wd,ly+L*.7],[x-wd*.6,ly+L*.25]],tone(sun?P.lit2:mix(P.rock,P.snowSh,.35)),.9);}
+   // rock showing along the upper ridges
+   for(const R of ridges)for(let k=1;k<R.spur.length-2;k++){const [x,y]=R.spur[k];if(y>snowY+Hh*.1)continue;poly(ctx,[[x,y-Hh*.01],[x+Hh*.03,y+Hh*.05],[x-Hh*.01,y+Hh*.07]],tone(P.lit2),.9);}
+   ctx.restore();
+   // crisp skyline edge
+   ctx.beginPath();ctx.moveTo(sky[0][0],sky[0][1]);for(const q of sky)ctx.lineTo(q[0],q[1]);ctx.strokeStyle=rgba(tone(P.sh2),.35);ctx.lineWidth=Math.max(.8,K);ctx.stroke();
  }
  function mountains(ctx,r,P,portrait){
-   const y0=H*(portrait?.60:.62);
-   // far range, hazy
-   const fn=Math.max(4,Math.round(W/(300*K)));
-   for(let i=0;i<fn;i++){const px=(i+.5)/fn*W+(r()-.5)*W/fn*.5;peak(ctx,r,P,px,y0-H*(portrait?.20:.26)*(.55+r()*.35),(160+r()*120)*K,y0,.62);}
-   soft(ctx,W*.5,y0-H*.03,W*.8,H*.06,P.sky[3],.6);
-   // clouds peeking up from behind the main range
-   const hgt=portrait?H*.34:H*.50;
-   cumulus(ctx,r,P,W*.15,y0-hgt*.30,(portrait?420:620)*K,(portrait?330:300)*K);
-   cumulus(ctx,r,P,W*.86,y0-hgt*.34,(portrait?400:600)*K,(portrait?310:290)*K);
-   if(!portrait)cumulus(ctx,r,P,W*.46,y0-hgt*.55,420*K,200*K);
-   // the main range: overlapping peaks, the tallest in the middle
-   const range=portrait?[[.08,.50,170],[.92,.55,180],[.30,.62,200],[.76,.70,210],[.52,1,290]]:[[.06,.45,210],[.95,.50,220],[.24,.62,250],[.80,.70,260],[.40,.74,230],[.58,1,340]];
-   for(const [fx,fh,fw] of range)peak(ctx,r,P,W*fx+(r()-.5)*W*.02,y0-hgt*fh*(.92+r()*.12),(fw+r()*40)*K,y0,fh<1?.12:0);
-   // mist pooling in the valley
-   for(let i=0;i<10;i++)soft(ctx,r()*W,y0-H*.015+r()*H*.02,(120+r()*200)*K,(12+r()*12)*K,P.cloud.lit,.35);
+   const y0=H*(portrait?.60:.62),hgt=portrait?H*.36:H*.52;
+   // distant ranges, hazy
+   massif(ctx,r,P,-W*.08,W*.5,W*.2,y0-hgt*.58,y0,.6);
+   massif(ctx,r,P,W*.45,W*1.1,W*.82,y0-hgt*.64,y0,.6);
+   soft(ctx,W*.5,y0-H*.02,W*.8,H*.05,P.sky[3],.5);
+   // cumulus towering up from behind the main massif
+   cumulus(ctx,r,P,W*(portrait?.14:.17),y0-hgt*.36,(portrait?380:560)*K,(portrait?520:470)*K,-.3);
+   cumulus(ctx,r,P,W*(portrait?.88:.86),y0-hgt*.4,(portrait?360:520)*K,(portrait?500:440)*K,.3);
+   for(let i=0;i<(portrait?2:3);i++){const w=(70+r()*60)*K;cumulus(ctx,r,P,W*(.3+r()*.4),H*(.12+r()*.1),w,w*.45,0);}
+   // the main massif, and a nearer ridge on the left
+   massif(ctx,r,P,W*(portrait?-.12:.1),W*(portrait?1.12:1.02),W*(portrait?.52:.57),y0-hgt,y0,0);
+   massif(ctx,r,P,-W*.1,W*(portrait?.45:.42),W*(portrait?.12:.16),y0-hgt*.42,y0+H*.01,.05);
+   for(let i=0;i<10;i++)soft(ctx,r()*W,y0-H*.012+r()*H*.02,(120+r()*200)*K,(10+r()*10)*K,P.cloud.lit,.35);
  }
 
  /* ---------- forested hills ---------- */
@@ -1507,7 +1547,7 @@ const Paint=(()=>{
 })();
 /* Paintings are saved on the device after the first time, so later opens show them instantly.
    A new copy is painted only when the screen shape, the theme or the painting itself changes. */
-const PAINT_VER='p8';   // bump to make every device throw away its saved paintings
+const PAINT_VER='p9';   // bump to make every device throw away its saved paintings
 // A painting that came out black or empty (a phone can drop the drawing surface while the app is in the background)
 // must never be saved or shown. Sample a handful of points; real paintings are never near-black at most of them.
 function looksBlank(canvas){try{const x=sceneCtx(canvas),w=canvas.width,h=canvas.height;if(!w||!h)return true;let bad=0;
