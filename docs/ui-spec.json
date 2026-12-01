@@ -1,0 +1,322 @@
+{
+  "spec": "Clark Family Tree - UI structure and design handoff",
+  "version": "2026-12-01 (code at commit 298b600, repo dangerdave1914/clark-family-tree)",
+  "how_to_use_this_file": {
+    "for_design_ais": [
+      "This describes a working web app. Redesign how it LOOKS. Do not change what it DOES.",
+      "Everything under 'functional_contract' is load-bearing: the app's JavaScript finds elements by these ids, data-attributes and state classes. Keep every one of them, on the same kind of element, or the app breaks.",
+      "You may freely change: colours, fonts, spacing, corner radii, shadows, borders, icons, illustration, textures, motion timing, layout positions within each screen.",
+      "Deliver your proposal as (a) a set of design tokens in the same shape as 'design_tokens' below (light AND dark), (b) CSS for the selectors listed in 'components', and optionally (c) mockups of each screen in 'screens'. Plain CSS only; no frameworks, no build step, no new JavaScript libraries.",
+      "Both themes are required: 'light' (daytime meadow) and 'dark' (twilight/sunset with fireflies). The user toggles between them; the app sets html[data-theme=light|dark].",
+      "Audience includes elderly relatives at family reunions: keep tap targets at least 44x44 px, body text at least 16 px, inputs at least 16 px (prevents phone zoom), and strong contrast (WCAG AA 4.5:1 for text)."
+    ],
+    "for_the_developer_merging_a_design_back": "Apply new tokens and CSS to public/index.html, join.html, add.html, admin.html and family.css. Then run: npm test (43 end-to-end checks against wrangler dev) and check phones at 360x780 and 412x915, both themes."
+  },
+
+  "design_brief": {
+    "owner_feedback": "Love the overall direction, but it looks 'a little construction paper'. Smooth out the UI and graphics.",
+    "what_likely_reads_as_construction_paper": [
+      "Cream, opaque, pill-shaped cards with a hard drop-shadow (.card in the SVG tree)",
+      "Thick, flat-coloured branch strokes between cards (.edge, stroke width 2.4-12 px by generation)",
+      "Brush-mark texture everywhere in the painted backdrop (canvasTexture plus thousands of visible dabs)",
+      "Opaque cream panels and buttons with 1px beige borders (header, #dock, #drawer, .btn)"
+    ],
+    "goals": [
+      "Smoother, more refined, more 'premium app' finish while keeping the painted, storybook warmth",
+      "Glass/translucency, softer depth, finer typography and spacing are all fair game",
+      "Must stay readable over a busy painted background in both themes",
+      "Must feel like a native phone app when installed to the home screen (no browser bar)"
+    ],
+    "keep": [
+      "The painted scene concept: blue sky with towering cumulus, snow-capped mountains, a valley, a wildflower meadow, a great oak (references: Ghibli-style mountain meadow and a broad sunlit oak)",
+      "Light/dark switch; dark = sunset in the valley, stars, fireflies",
+      "Petals blown across the screen on a gust when the tree opens",
+      "Family members shown as name cards connected by branches; 2D tree and 3D orchard views",
+      "Bottom tab bar on phones; single header row on desktop"
+    ]
+  },
+
+  "tech_constraints": {
+    "stack": "Single-file HTML pages with inline <style> and <script>, served by a Cloudflare Worker. No framework, no bundler.",
+    "pages": {
+      "/": "public/index.html - the tree (intro, 2D tree, 3D orchard, profile drawer, gallery viewer, all forms)",
+      "/join": "public/join.html - enter the family code",
+      "/add": "public/add.html - guided, elder-friendly 'add yourself' wizard",
+      "/admin": "public/admin.html - organizer review queue and printable QR card",
+      "shared CSS": "public/family.css is used by join/add/admin only"
+    },
+    "fonts_currently_loaded": "Google Fonts: Fraunces (display/serif) and Inter (UI sans). The photo viewer caption uses 'Cormorant Garamond' with Georgia fallback. Any replacement must be a free web font.",
+    "painting": "The backdrop and intro scenes are painted in code on <canvas> (see 'painted_scene'). Designers can change the palette and the art direction, described in words or reference images; the canvas elements themselves must remain.",
+    "performance_budget": "Must stay smooth on a mid-range Android phone (e.g. Galaxy S20, 4 GB). Avoid stacking many backdrop-filter blurs, very large box-shadows on many elements, or CSS filters on the SVG tree's ~50 cards.",
+    "safe_areas": "Installed as a home-screen app with viewport-fit=cover: header and dock pad with env(safe-area-inset-*).",
+    "reduced_motion": "Honour prefers-reduced-motion: petals, fireflies and reveal animations are switched off."
+  },
+
+  "functional_contract": {
+    "rule": "Keep every id, data-attribute and state class below. JavaScript depends on them.",
+    "index_html_ids": {
+      "intro": "Opening screen overlay (div). Gets class 'go' while zooming into the tree, removed when done.",
+      "introScene": "canvas - painted opening scene",
+      "walk": "button - 'Walk to the tree' (plays zoom into the oak)",
+      "skip": "button - skip the intro",
+      "backdrop": "canvas - painted scene behind the tree (fixed, full screen, z-index 0)",
+      "grain": "paper-grain overlay element (z-index 45). Currently switched off (display:none). Keep the element; reviving a much subtler grain is optional.",
+      "ambient": "canvas - petals and fireflies layer (pointer-events none)",
+      "stage": "container for the 2D tree; receives pan/zoom gestures",
+      "svg": "the 2D tree <svg>",
+      "world": "<g> inside #svg that is panned/zoomed",
+      "three": "container for the 3D orchard canvas",
+      "threeLegend": "small legend shown in 3D mode",
+      "hint": "gesture hint text at the bottom ('Drag to move - pinch to zoom - tap a person')",
+      "count": "header subtitle: number of people",
+      "q": "search input",
+      "results": "search results dropdown (filled with <button data-go=personId>)",
+      "searchToggle": "phone-only magnifier button that expands the search field",
+      "dock": "nav holding the tree controls; inline in header on desktop, bottom tab bar on phones",
+      "v2": "tab/segment: 2D Tree view (class 'on' when active)",
+      "v3": "tab/segment: 3D view (class 'on' when active)",
+      "fit": "button: 'Fit' in 2D, label changes to 'Recenter' in 3D",
+      "unplacedBtn": "button (hidden unless needed): people not yet placed on the tree",
+      "unplacedN": "badge inside unplacedBtn",
+      "reviewBtn": "button (organizer only): pending submissions",
+      "reviewN": "badge inside reviewBtn (hidden when 0)",
+      "addBtn": "button (organizer only): 'Add person'",
+      "addSelfBtn": "link to /add (relatives): 'Add yourself'",
+      "drawer": "profile panel (side panel on desktop, bottom sheet on phones). Class 'open' shows it.",
+      "modal": "form overlay. Class 'open' shows it.",
+      "mbox": "the modal's inner box",
+      "toast": "short confirmation message",
+      "msg": "loading / error message area",
+      "portraitHover": "floating portrait card shown when hovering a person (desktop)",
+      "installTip": "'Put the tree on your home screen' card",
+      "installHow": "instruction text inside installTip",
+      "installGo": "Install button (Android)",
+      "installX": "dismiss button",
+      "relSel, unionF": "fields inside the add-relative form",
+      "gDefault, gFiles, gRows, gGo": "photo-gallery upload form: default stage select, file input, per-photo rows, submit",
+      "lkFind, lkFindF, lkList, lkRel, lkUnion, lkUnionF, lkUnionL, lkOtherF, lkShare, lkShareF, lkShareT, lkText, lkPrev, lkGo": "'Link to someone on the tree' form fields, preview and submit",
+      "lightbox": "full-screen photo viewer, created by script (class 'open')"
+    },
+    "theme_buttons": "Every element with class 'themeBtn' toggles light/dark (one in the header, one on the intro as .introTheme). Shows a moon in light mode and a sun in dark mode.",
+    "state_classes": {
+      "html[data-theme=light|dark]": "current theme; all dark styling hangs off html[data-theme=dark]",
+      "body.mode3d": "3D view active",
+      ".open": "#drawer, #modal, #lightbox visible",
+      ".hidden": "display:none!important - used on buttons, tips and form parts",
+      ".on": "active tab/segment (#v2, #v3), selected option",
+      ".sel": "on .node: the selected person",
+      "header.searching": "phone search field expanded",
+      "#intro.go": "intro zoom in progress",
+      ".reveal, .fade, .flash, .intro": "short animation states on the tree (keep the class names; restyle the effect freely)"
+    },
+    "data_attributes": {
+      "data-id": "on each .node: the person's id",
+      "data-go": "any element that opens a person's profile (chips, search results)",
+      "data-act": "action buttons in the drawer: close, edit, relative (add a relative), link, heirloom, photos, remove",
+      "data-lb": "gallery thumbnail index (opens the photo viewer)",
+      "data-g": "photo viewer actions: profile, remove",
+      "data-cancel": "closes a modal",
+      "data-rm": "remove a photo row in the upload form",
+      "data-pick, data-open, data-ok, data-no": "choice buttons inside forms and confirmations"
+    },
+    "svg_tree_structure": {
+      "card_size": "Each person card is 156 x 72 units (W x H). Layout math depends on this; change the look, not the size.",
+      "per_person": "<g class='node [sel]' data-id transform> <g class='nin' style='--d:<delay>'> <rect class='card' rx=36/> leaf glyph path (coloured by generation) / avatar (initials circle or clipped <image>) / name text / nickname and years text </g></g>",
+      "branches": "<path class='edge' pathLength=1 d=...> - curved connectors, stroke width 2.4-12 by generation, animated by stroke-dashoffset",
+      "generation_labels": "<text class='genlbl'>Generation N</text> at the left of each row",
+      "spouse_joins": "small blossom marks between partners",
+      "dashed_line": "a dashed connector marks a known relationship with a missing link"
+    },
+    "three_d_view": "Drawn on a canvas (no DOM per card). Colours come from the T() palette in script (sky, glow, hills, grass, twigs, leaves, card fill/stroke/text). Designers can supply new palette values for light and dark."
+  },
+
+  "design_tokens": {
+    "note": "Current values. Propose replacements in the same shape.",
+    "tree_page": {
+      "light": {
+        "--bg": "#dcecf1", "--paper": "#f8f5eb", "--ink": "#34392e", "--muted": "#686e5c",
+        "--line": "#b3a186", "--border": "#d8d4c4", "--soft": "#ebeadd",
+        "--accent": "#546b56 (primary buttons)", "--accent2": "#60755d (active tab, primary links)",
+        "--warn": "#c4842a", "--shadow": "0 9px 35px rgba(43,52,39,.14)",
+        "--bark": "#4a4330 (branch strokes)", "--bark2": "#76884a", "--bark0": "#2f2c1e",
+        "card_fill": "rgba(250,248,239,.97)", "card_stroke": "#9cae91", "card_selected_stroke": "#927753"
+      },
+      "dark": {
+        "--bg": "#141726", "--paper": "#1c2032", "--ink": "#fbf4e6", "--muted": "#d6ccb9",
+        "--line": "#8a7a64", "--border": "#3d4460", "--soft": "#2a2f47",
+        "--accent": "#f2a86f", "--accent2": "#9fd3b8", "--warn": "#f0b450",
+        "--shadow": "0 10px 36px rgba(0,0,0,.5)",
+        "--bark": "#e0a873", "--bark2": "#c08a5a", "--bark0": "#8a5d3a",
+        "card_selected_stroke": "#ffc58a"
+      },
+      "generation_leaf_colours": "--leaf0..--leaf3 and --leafhi (light: #33613c #57944b #82ba64 #aed686 #e8ef9e)"
+    },
+    "join_add_admin_pages": {
+      "--paper": "#f8f5eb", "--card": "#fffdf6", "--ink": "#2f362b", "--muted": "#646b59", "--line": "#d8d4c4",
+      "--accent": "#4f6b52", "--accent-ink": "#fff", "--soft": "#ecebdd", "--warn": "#a5651f", "--danger": "#a3412b",
+      "background": "radial-gradient(ellipse at 50% -10%, #fcf2da 0%, #e6e8d6 45%, #c9d6c3 100%) fixed",
+      "note": "These pages are light-only today. A dark version matching the tree page would be welcome."
+    },
+    "typography": {
+      "display": "Fraunces 500/700 - titles ('The Clark Family'), drawer names, card names in SVG",
+      "ui": "Inter 400/500/600 - buttons, labels, body",
+      "caption": "Cormorant Garamond italic - photo viewer captions",
+      "sizes_now": "intro title clamp(43px,6.2vw,82px) (34-46px on phones); join/add h1 clamp(34px,8vw,48px); join/add body 19px; inputs 22px; tab-bar labels 11px (10px under 380px)"
+    },
+    "radii_now": { "buttons": "10px", "cards_svg": "36 (pill)", "drawer": "16px", "modal": "16px", "join_add_cards": "22px", "inputs_big": "14px", "chips": "999px" }
+  },
+
+  "layers_z_index": [
+    { "z": 0, "el": "#backdrop", "what": "painted scene" },
+    { "z": "1-9", "el": "#stage/#svg, #three", "what": "tree" },
+    { "z": 10, "el": ".hint", "what": "gesture hint" },
+    { "z": 12, "el": "#ambient", "what": "petals and fireflies (41 during the intro)" },
+    { "z": 20, "el": "header", "what": "title bar" },
+    { "z": 22, "el": "#dock (phones)", "what": "bottom tab bar" },
+    { "z": 30, "el": "#drawer", "what": "profile" },
+    { "z": 35, "el": "#installTip", "what": "install prompt" },
+    { "z": 40, "el": "#intro", "what": "opening screen" },
+    { "z": 45, "el": "#grain", "what": "paper grain (currently hidden)" },
+    { "z": 50, "el": "#modal", "what": "forms" },
+    { "z": 60, "el": "#toast, #lightbox", "what": "messages, photo viewer" }
+  ],
+
+  "responsive": {
+    "phone": "max-width 720px: header = title + search icon + theme button; #dock becomes a fixed bottom tab bar (icon over 11px label, equal widths, up to 7 tabs: Tree, 3D, Fit/Recenter, Unplaced, Review, Add person, Add yourself); #drawer becomes a bottom sheet (max ~72vh); search expands over the title",
+    "narrow_phone": "max-width 380-420px: smaller tab labels; intro title drops below the theme button",
+    "desktop": "one header row: title + count, search field, Tree|3D segment, Fit, Unplaced, Review, Add person / Add yourself, theme button; drawer docks right (380px wide)",
+    "test_sizes": ["360x780 (Galaxy S20)", "390x844 (iPhone)", "412x915 (Pixel/Galaxy)", "1440x860 (laptop)"]
+  },
+
+  "screens": [
+    {
+      "id": "intro",
+      "what": "First thing people see. Painted meadow with the great oak.",
+      "elements": ["#introScene (painting)", ".introtext h1 'The Clark Family'", ".introtext p 'Every branch carries a story'", "#walk 'Walk to the tree' (primary pill button)", "#skip 'Skip' (small text button, bottom right)", ".introTheme (round light/dark button, top right)"],
+      "behaviour": "Walk: 2.6s zoom into the oak's crown with slight blur, petal gust, then the tree appears. Skip: straight to the tree."
+    },
+    {
+      "id": "tree_2d",
+      "what": "Family tree on top of the painted backdrop. Oldest generation at the bottom, branches grow upward.",
+      "elements": ["header", "#dock", "#svg cards + branches + generation labels", ".hint", "#installTip (once, phones)"],
+      "gestures": "Drag to pan, pinch or scroll to zoom, tap a card to open the profile, Fit to frame everyone."
+    },
+    {
+      "id": "tree_3d",
+      "what": "'Orchard' 3D view: families as a sculpture you can turn.",
+      "gestures": "One finger turns; two fingers pan and pinch-zoom; right-drag or Shift-drag pans on desktop; wheel zooms toward the cursor; Recenter restores the view.",
+      "styling_hooks": "Canvas palette T() for light/dark; #threeLegend"
+    },
+    {
+      "id": "profile_drawer",
+      "container": "#drawer",
+      "sections_in_order": [
+        ".dh header: .avatar (photo or initials), h2 full name, .sub (nickname - years, or 'Generation N'), button.close",
+        ".verify - 'Needs checking' note (amber)",
+        ".notes - free text",
+        "'Through the years' gallery: .galh (h3 + '+ Add photos' btn.small), .strip of button.thumb (112px square image + stage label + year/caption), or .galEmpty",
+        ".sec Parents / Spouse(s) / Children / Siblings: rows of .chip buttons (data-go) or .none",
+        ".sec 'Heirlooms & stories': .heir items (image + title + story) and an add button",
+        "action buttons: Edit, Add relative, Link to someone on the tree, Remove (organizer)"
+      ]
+    },
+    {
+      "id": "photo_viewer",
+      "container": "#lightbox (full screen, near-black)",
+      "elements": [".lbTop counter 'Name - 3 of 12' + .lbX close", ".lbImg img (swipe left/right) + .lbPrev/.lbNext arrows (desktop)", ".lbCap: .lbStage ('Teen years - 1983'), .lbText caption, .lbBy 'Shared by', .lbAct organizer buttons"]
+    },
+    {
+      "id": "forms (modal)",
+      "container": "#modal > .mbox",
+      "list": [
+        "Add / edit person (first, last, nickname, born, died, notes, relationship picker #relSel, other parent #unionF, photo)",
+        "Add an heirloom (title, story, photo)",
+        "Photos of <name>: stage picker, 'Choose photos' drop zone (.gpick), one .grow row per photo (thumbnail, stage select, year, caption, remove x)",
+        "Link <name> to someone on the tree: searchable list, relationship select, other parent, share-children checkbox, plain-English preview",
+        "Remove <name>? (confirmation)"
+      ],
+      "common_classes": ".f (field wrapper), label, input, select, textarea, .lead, .actions, .btn.primary, .btn.ghost"
+    },
+    {
+      "id": "search",
+      "elements": ["#q input (16px+)", "#results dropdown of buttons with name + small detail line"]
+    },
+    {
+      "id": "join_page",
+      "url": "/join",
+      "elements": ["h1 + .lede", ".card #codeForm with #code input (.field) and .go submit", "#err (.error)", "#checking", "#choices (after joining): .go 'See the tree' and .go.secondary #addLink 'Add yourself'"]
+    },
+    {
+      "id": "add_yourself_wizard",
+      "url": "/add",
+      "audience": "Elderly / non-technical relatives, often with a helper holding the phone at the reunion",
+      "steps": [
+        "Who are you adding? (yourself, or helping someone) - .pick cards",
+        "Helper's name (if helping)",
+        "Name: first, last, nickname",
+        "Picture: camera (#camera) or library (#library), round .photo-preview",
+        "Year born",
+        "Mother / father / spouse pickers: searchable .pick list with .face avatars + 'Not on this list'",
+        "Keepsake with a story (optional): title, story with voice dictation (.mic, .mic.on while listening), photo",
+        "Review: .summary rows",
+        "Thank you + 'Add another' (#again)"
+      ],
+      "chrome": ".top (back link #back + step counter #stepN), .progress bar (#bar), big .go Next button (#next)"
+    },
+    {
+      "id": "organizer_page",
+      "url": "/admin",
+      "elements": ["#login card (#tok password, #remember)", "#app: review list (#list) of .card items, each with photo, description, .meta, .btns approve (.go) / decline (.go.danger)", ".galRev strip for photo submissions", "printable QR card (.printcard, #qr, #joinUrl, #joinCode); .noprint hides UI when printing", "#signout"]
+    }
+  ],
+
+  "components": {
+    "header": "fixed top bar; translucent paper colour",
+    ".btn / .btn.primary / .btn.small / .btn.ghost / .iconBtn": "buttons",
+    ".seg / .seg button.on": "Tree|3D segmented control (desktop)",
+    "#dock .btn, #dock .seg button (phones)": "tab-bar items: 24px mask icon via ::before over an 11px label; active = accent colour; .badge top-right of icon",
+    ".badge": "count bubble",
+    ".chip": "relative name pill in the drawer",
+    ".card (SVG)": "person card",
+    ".edge (SVG)": "branch",
+    ".genlbl (SVG)": "generation label",
+    ".avatar": "drawer avatar circle",
+    ".thumb, .strip, .galEmpty, .galh": "gallery",
+    ".heir": "heirloom item",
+    ".verify, .notes, .none": "drawer notes",
+    "#installTip": "install card",
+    "#toast": "message",
+    "#portraitHover": "hover portrait card (desktop)",
+    "family.css: .card .field .go .go.secondary .go.danger .pick .pick.on .face .progress .mic .summary .badge .hint .link .error .lede": "join/add/admin pages"
+  },
+
+  "painted_scene": {
+    "what": "Backdrop and intro are painted procedurally on canvas, sized to the screen's shape (tall on phones, wide on computers), and saved on the device after the first paint.",
+    "layers": ["sky gradient with brushed strokes", "sun glow upper right", "towering cumulus (cream tops, lilac-grey undersides)", "snow-capped far range", "right slopes sunlit green-gold with blue shadow folds", "left slope deep blue shade", "glowing valley floor", "meadow with grass blades and wildflower dabs, big cosmos up front, petals in the air", "oaks: flared mossy trunk, heavy limbs, crown of soft leaf masses lit from above, sunburst on the hero oak (day only)", "fine canvas texture", "dark theme: sunset glaze, sun in the valley notch, stars"],
+    "palette_now": {
+      "sky": ["#3479c6", "#5698d7", "#96c1e5", "#d6e2e8"],
+      "cloud": { "highlight": "#fffcf4", "body": "#f4f0ec", "warm": "#ffece0", "shade": "#b8bad4", "deep": "#96a0c6" },
+      "leaves": { "deep": "#183a26", "shade": "#285830", "mid": "#42803a", "light": "#76aa42", "sun": "#b0d660", "glint": "#e4f096" },
+      "bark": { "dark": "#2c3020", "mid": "#4e5034", "moss": "#607a3e", "lit": "#969660" },
+      "flowers": ["#f06698", "#f698b6", "#ffd65c", "#fafaf0", "#f58c54", "#9674e2", "#ffba78", "#e84878"]
+    },
+    "how_to_propose_changes": "Describe the look or supply palette values / reference images; the developer adjusts the painter. Smoothing ideas welcome: fewer visible brush marks, softer gradients, cleaner cloud edges."
+  },
+
+  "motion": {
+    "intro_zoom": "2.6s cubic-bezier(.6,0,.3,1) into the oak",
+    "tree_reveal": "cards fade/rise in per generation (--d delays), branches draw in via stroke-dashoffset",
+    "petal_gust": "on load and on entering the tree",
+    "fireflies": "dark theme only",
+    "drawer": "slide in (side on desktop, up from the bottom on phones)",
+    "reduced_motion": "all of the above disabled"
+  },
+
+  "content_and_data_shown": {
+    "person": ["first", "last", "nickname", "born", "died", "photo", "notes", "verify (needs checking)", "generation"],
+    "relationships": ["parents", "spouses/partners", "children", "siblings"],
+    "heirloom": ["title", "story", "photo", "attested by"],
+    "gallery_photo": ["photo", "stage of life (Baby, Childhood, Teen years, School & sports, Young adult, Wedding, Raising a family, Work & service, Later years, Other)", "year", "caption", "shared by"],
+    "privacy": "Mockups must use made-up names and stock or generated faces, not the real family's photos."
+  }
+}
