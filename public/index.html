@@ -341,6 +341,49 @@ html[data-theme=dark] .thumb img{background:#2a2f45}
 html[data-theme=dark] .grow{border-color:#3d4460}
 html[data-theme=dark] .galEmpty{border-color:#3d4460;color:#d9cfbd}
 html[data-theme=dark] .grow select,html[data-theme=dark] .grow input{background:#1d2134;color:#fbf4e6;border-color:#3d4460}
+
+/* ===== Refined UI pass, from the Dreamina design handoff (2026-12-01) =====
+   Frosted, translucent panels; softer layered shadows; quieter borders; thinner branches.
+   Adapted where the handoff would have broken something: phones keep a solid header (a blurred
+   header traps the bottom tab bar), form fields keep a visible border for older eyes, and
+   primary buttons get dark text on the night-time orange for contrast. */
+html[data-theme=light]{--bg:#cfe2e9;--paper:rgba(255,253,246,.85);--ink:#2a3026;--muted:#5c6352;--line:#a8967c;--border:rgba(186,199,179,.3);
+  --soft:rgba(235,234,221,.6);--accent:#5d7a5f;--accent2:#72886f;--accent-ink:#fff;--warn:#9e651d;
+  --shadow:0 6px 20px rgba(43,52,39,.12),0 2px 8px rgba(43,52,39,.06);--bark:#554d38;--bark2:#839656;--bark0:#3a3728;
+  --card-fill:rgba(255,253,246,.88);--card-stroke:rgba(156,174,145,.5);--card-sel:#a0825b;--field-border:#c4bea8;
+  --leaf0:#3a6e43;--leaf1:#62a155;--leaf2:#8dc46f;--leaf3:#b8dd96;--leafhi:#edf4a8}
+html[data-theme=dark]{--bg:#111420;--paper:rgba(28,32,50,.85);--ink:#fdf6ea;--muted:#cbc2af;--line:#7a6a57;--border:rgba(70,77,107,.4);
+  --soft:rgba(42,47,71,.6);--accent:#f6b07a;--accent2:#a9ddc2;--accent-ink:#1d1a16;--warn:#f5bc5b;
+  --shadow:0 8px 24px rgba(0,0,0,.4),0 3px 10px rgba(0,0,0,.2);--bark:#e8b07a;--bark2:#c99563;--bark0:#956845;
+  --card-fill:rgba(28,32,50,.88);--card-stroke:rgba(246,176,122,.38);--card-sel:#ffcf95;--field-border:#4a5272}
+:root{--r-sm:12px;--r-md:18px;--r-lg:24px}
+html[data-theme] header{background:var(--paper);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--border);box-shadow:var(--shadow)}
+html[data-theme] .btn{background:var(--soft);border:1px solid transparent;border-radius:var(--r-sm);color:var(--ink);font-weight:500;padding:9px 15px;
+  box-shadow:0 1px 2px rgba(0,0,0,.05),0 2px 6px rgba(0,0,0,.05);transition:background .2s,box-shadow .2s,transform .2s}
+html[data-theme] .btn.primary{background:var(--accent);color:var(--accent-ink)}
+html[data-theme] .btn.ghost{background:transparent;box-shadow:none}
+@media (hover:hover){html[data-theme] .btn:hover{transform:translateY(-1px);box-shadow:0 4px 10px rgba(0,0,0,.1)}}
+@media (min-width:721px){
+ html[data-theme] .seg{border:0;background:var(--soft);padding:3px;border-radius:var(--r-sm);gap:2px}
+ html[data-theme] .seg button{background:transparent;border-radius:9px;padding:7px 13px;color:var(--ink);transition:background .2s,color .2s}
+ html[data-theme] .seg button.on{background:var(--accent);color:var(--accent-ink)}
+}
+html[data-theme] .card{fill:var(--card-fill);stroke:var(--card-stroke);stroke-width:1.5;filter:drop-shadow(0 3px 10px rgba(0,0,0,.08))}
+html[data-theme=dark] .card{filter:drop-shadow(0 3px 10px rgba(0,0,0,.35))}
+html[data-theme] .node.sel .card{stroke:var(--card-sel);stroke-width:2.5;filter:drop-shadow(0 4px 14px rgba(0,0,0,.14))}
+html[data-theme] .edge{stroke-linecap:round;opacity:.85}
+html[data-theme] #drawer,html[data-theme] #modal .mbox{background:var(--paper);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--shadow)}
+@media (min-width:721px){html[data-theme] #drawer{border-top-left-radius:var(--r-lg)}}
+html[data-theme] #modal .mbox{width:min(520px,92%);padding:clamp(18px,5vw,28px)}
+html[data-theme] .results{background:var(--paper);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-color:var(--border);border-radius:var(--r-sm)}
+html[data-theme] .chip{background:var(--soft);border-color:var(--border);padding:6px 12px}
+html[data-theme] .f input,html[data-theme] .f select,html[data-theme] .f textarea,html[data-theme] .grow select,html[data-theme] .grow input,html[data-theme] #q{border:1px solid var(--field-border);border-radius:var(--r-sm)}
+html[data-theme=dark] .badge{color:#1d1a16}
+/* form fields: fill their column instead of pushing past the edge; solid, readable background */
+html[data-theme] .row>.f{min-width:0}
+html[data-theme] .f input,html[data-theme] .f select,html[data-theme] .f textarea{width:100%;box-sizing:border-box;min-width:0}
+html[data-theme=light] .f input,html[data-theme=light] .f select,html[data-theme=light] .f textarea,html[data-theme=light] #q{background:rgba(255,255,255,.92);color:var(--ink)}
+html[data-theme] #installTip{background:var(--paper);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-color:var(--border);box-shadow:var(--shadow)}
 </style>
 </head>
 <body class="intro">
@@ -549,7 +592,7 @@ function render(){
       <path class="bark" d="M${x-4},${y+20}C${x-6},${y+80} ${x-2},${G-40} ${x-14},${G+10}M${x+8},${y+35}C${x+11},${y+90} ${x+8},${G-30} ${x+24},${G+18}"/>`;}
 
   // branches
-  for(const e of edges)s+=`<path class="edge" pathLength="1" d="${e.d}" style="stroke-width:${Math.max(2.4,12-e.g*2.6)};${D(e.g+.5)}"/>`;
+  for(const e of edges)s+=`<path class="edge" pathLength="1" d="${e.d}" style="stroke-width:${Math.max(1.6,7-e.g*1.5)};${D(e.g+.5)}"/>`;
   for(const m of marries)s+=`<line class="marry" x1="${m.x1}" x2="${m.x2}" y1="${m.y}" y2="${m.y}" style="${D(m.g+.3)}"/>`;
   for(const a of arcs){const p=pos[a.a],q=pos[a.b];const x1=p.x+W/2,x2=q.x+W/2,y1=p.y+H,y2=q.y+H,bot=Math.max(y1,y2)+44;
     s+=`<path class="arc" pathLength="1" d="M${x1},${y1}C${x1},${bot} ${x2},${bot} ${x2},${y2}" style="${D(a.g+.4)}"><title>Married</title></path>`;}
@@ -1158,7 +1201,7 @@ const Paint=(()=>{
    const g=ctx.createLinearGradient(0,0,0,H*.64);[[0,SKY[0]],[.35,SKY[1]],[.72,SKY[2]],[1,SKY[3]]].forEach(([t,c])=>g.addColorStop(t,rgba(c)));
    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
    // brushy sky: long horizontal strokes keep it painted, not a flat gradient
-   for(let i=0;i<900*AREA();i++){const y=r()*H*.62,t=y/(H*.62);const c=mix(mix(SKY[0],SKY[2],t),[255,255,255],r()*.25);dab(ctx,r()*W,y,(14+r()*40)*K,(1.5+r()*3)*K,(r()-.5)*.12,c,.10+r()*.14);}
+   for(let i=0;i<450*AREA();i++){const y=r()*H*.62,t=y/(H*.62);const c=mix(mix(SKY[0],SKY[2],t),[255,255,255],r()*.2);dab(ctx,r()*W,y,(24+r()*60)*K,(2+r()*4)*K,(r()-.5)*.08,c,.04+r()*.07);}
    soft(ctx,W*.74,H*.16,W*.42,H*.30,[255,244,214],.55);   // sun behind the clouds
    // towering cumulus, sized to the screen's short side so they look the same on phones and computers
    const cl=(fx,fy,w)=>cloud(ctx,r,W*fx,H*fy,w*K,w*K*.46);
@@ -1173,12 +1216,13 @@ const Paint=(()=>{
    const bottom=cy+h*.42,topY=cy-h*.85;
    soft(ctx,cx,cy,w*.58,h*.85,[236,238,246],.22);
    for(const p of puffs)soft(ctx,p.x+p.rad*.1,p.y+p.rad*.25,p.rad*1.25,p.rad*1.05,CLOUD.shade,.55);
+   for(const p of puffs){const t=(p.y-topY)/(bottom-topY);soft(ctx,p.x,p.y,p.rad*1.35,p.rad*1.25,mix(CLOUD.body,CLOUD.shade,t*.6),.45);}   // feathered edge
    for(const p of puffs){const t=(p.y-topY)/(bottom-topY);disc(ctx,p.x,p.y,p.rad*.92,mix(CLOUD.body,CLOUD.shade,Math.pow(t,1.4)*.8),.96);}
    for(const p of puffs){const t=(p.y-topY)/(bottom-topY);if(t>.7)continue;disc(ctx,p.x+p.rad*.2,p.y-p.rad*.25,p.rad*.6,r()<.08?CLOUD.warm:CLOUD.hi,.9);}
    // brushwork: curved strokes following each puff's rim, brightest on the sunny side
-   for(let i=0;i<puffs.length*7;i++){const p=puffs[Math.floor(r()*puffs.length)],a=-Math.PI*(r()*1.1-.05),d=p.rad*(.55+r()*.4);const lit=Math.cos(a+.9)>0;
-     const t=(p.y-topY)/(bottom-topY);dab(ctx,p.x+Math.cos(a)*d,p.y+Math.sin(a)*d,(4+r()*9)*K,(1.5+r()*3)*K,a+Math.PI/2,lit&&t<.75?(r()<.2?CLOUD.warm:CLOUD.hi):mix(CLOUD.body,CLOUD.deep,t*.6),.3+r()*.35);}
-   for(let i=0;i<w/(6*K);i++){const x=cx+(r()-.5)*w*.9,y=bottom-h*.05+r()*h*.12;dab(ctx,x,y,(12+r()*30)*K,(2+r()*3)*K,(r()-.5)*.1,CLOUD.shade,.10+r()*.12);}
+   for(let i=0;i<puffs.length*3;i++){const p=puffs[Math.floor(r()*puffs.length)],a=-Math.PI*(r()*1.1-.05),d=p.rad*(.55+r()*.4);const lit=Math.cos(a+.9)>0;
+     const t=(p.y-topY)/(bottom-topY);dab(ctx,p.x+Math.cos(a)*d,p.y+Math.sin(a)*d,(4+r()*9)*K,(1.5+r()*3)*K,a+Math.PI/2,lit&&t<.75?(r()<.2?CLOUD.warm:CLOUD.hi):mix(CLOUD.body,CLOUD.deep,t*.6),.14+r()*.2);}
+   for(let i=0;i<w/(14*K);i++){const x=cx+(r()-.5)*w*.9,y=bottom-h*.05+r()*h*.12;soft(ctx,x,y,(30+r()*50)*K,(5+r()*7)*K,CLOUD.shade,.22);}
  }
 
  /* ---------- mountains ---------- */
@@ -1238,12 +1282,14 @@ const Paint=(()=>{
    ctx.beginPath();ctx.moveTo(-20,H);for(let x=-20;x<=W+20;x+=8*K)ctx.lineTo(x,top(x));ctx.lineTo(W+20,H);ctx.closePath();
    const g=ctx.createLinearGradient(0,H*.66,0,H);g.addColorStop(0,'rgb(150,182,92)');g.addColorStop(.35,'rgb(104,156,74)');g.addColorStop(1,'rgb(54,104,52)');ctx.fillStyle=g;ctx.fill();
    const N=AREA();
+   for(let i=0;i<70*N;i++){const x=r()*W,t0=top(x),d=Math.pow(r(),.8),y=t0+d*(H-t0);const c=r()<.55?[120,170,80]:FLOWERS[Math.floor(r()*FLOWERS.length)];
+     soft(ctx,x,y,(40+d*120)*K,(10+d*30)*K,c,.22+r()*.18);}   // soft drifts of colour
    // grass blades: thousands of short upward strokes, lighter far away
-   for(let i=0;i<6000*N;i++){const x=r()*W,t0=top(x),d=Math.pow(r(),.7),y=t0+d*(H-t0);const s=(.4+d*2.2)*1.12;
+   for(let i=0;i<3600*N;i++){const x=r()*W,t0=top(x),d=Math.pow(r(),.7),y=t0+d*(H-t0);const s=(.4+d*2.2)*1.12;
      const c=[[92,150,68],[128,178,80],[170,200,96],[64,118,58],[196,214,120],[48,96,52]][Math.floor(r()*6)];
      dab(ctx,x,y,(3+r()*6)*s*K,(.5+r()*.8)*s*K,-Math.PI/2+(r()-.5)*.6,c,.25+r()*.45);}
    // flower confetti: tiny far away, large up close
-   for(let i=0;i<5000*N;i++){const x=r()*W,t0=top(x),d=Math.pow(r(),.8),y=t0+d*(H-t0);const s=(.5+d*3.2)*K*1.12;
+   for(let i=0;i<3200*N;i++){const x=r()*W,t0=top(x),d=Math.pow(r(),.8),y=t0+d*(H-t0);const s=(.5+d*3.2)*K*1.12;
      const c=FLOWERS[Math.floor(r()*FLOWERS.length)];dab(ctx,x,y,(1+r()*1.6)*s,(.8+r()*1.2)*s,r()*TAU,c,.55+r()*.4);}
    // petals carried up the valley on the wind
    for(let i=0;i<260*N;i++){const x=W*.3+r()*W*.75,y=H*(.50+r()*.22);dab(ctx,x,y,(1.2+r()*2.2)*K,(.8+r()*1.2)*K,r()*TAU,FLOWERS[r()<.6?0:1],.55+r()*.35);}
@@ -1360,7 +1406,7 @@ const Paint=(()=>{
  }
  const AREA=()=>W*H/(1600*900);
  function canvasTexture(ctx,r){
-   for(let i=0;i<14000*AREA();i++){ctx.fillStyle=r()<.5?'rgba(255,250,232,.05)':'rgba(40,50,60,.03)';ctx.fillRect(r()*W,r()*H,(.4+r())*K,(.4+r())*K);}
+   for(let i=0;i<14000*AREA();i++){ctx.fillStyle=r()<.5?'rgba(255,250,232,.025)':'rgba(40,50,60,.015)';ctx.fillRect(r()*W,r()*H,(.4+r())*K,(.4+r())*K);}
  }
  // Size the painting to the screen: wide screens get a wide painting, phones a tall one.
  function dims(){const vw=innerWidth||1600,vh=innerHeight||900;const aspect=Math.max(.42,Math.min(2.4,vw/vh));
@@ -1404,7 +1450,7 @@ const Paint=(()=>{
 })();
 /* Paintings are saved on the device after the first time, so later opens show them instantly.
    A new copy is painted only when the screen shape, the theme or the painting itself changes. */
-const PAINT_VER='p5';   // bump to make every device throw away its saved paintings
+const PAINT_VER='p6';   // bump to make every device throw away its saved paintings
 // A painting that came out black or empty (a phone can drop the drawing surface while the app is in the background)
 // must never be saved or shown. Sample a handful of points; real paintings are never near-black at most of them.
 function looksBlank(canvas){try{const x=sceneCtx(canvas),w=canvas.width,h=canvas.height;if(!w||!h)return true;let bad=0;
@@ -1470,7 +1516,7 @@ const Ambient=(()=>{const cv=$('#ambient'),ctx=cv.getContext('2d');let w=0,h=0,d
   function makeFlies(){flies=[];for(let i=0;i<30;i++)flies.push({x:Math.random()*w,y:h*(.38+Math.random()*.58),a:Math.random()*6.3,sp:.15+Math.random()*.35,ph:Math.random()*6.3,rate:.6+Math.random()*1.4,r:2+Math.random()*2.5});}
   function fly(f,t){f.a+=(Math.random()-.5)*.25;f.x+=Math.cos(f.a)*f.sp;f.y+=Math.sin(f.a)*f.sp*.6;
     if(f.x<-20)f.x=w+20;if(f.x>w+20)f.x=-20;if(f.y<h*.3)f.a=Math.PI/2;if(f.y>h+10)f.a=-Math.PI/2;
-    const glow=Math.pow((Math.sin(t*.001*f.rate+f.ph)+1)/2,3);if(glow<.03)return;
+    const glow=.18+.82*Math.pow((Math.sin(t*.0007*f.rate+f.ph)+1)/2,2);
     const R=f.r*5;const g=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,R);g.addColorStop(0,`rgba(246,255,170,${.95*glow})`);g.addColorStop(.25,`rgba(214,255,120,${.45*glow})`);g.addColorStop(1,'rgba(200,255,120,0)');
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(f.x,f.y,R,0,6.3);ctx.fill();}
   function frame(t){raf=0;const dt=Math.min(3,(t-(last||t))/16.7);last=t;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);ctx.setTransform(dpr,0,0,dpr,0,0);
