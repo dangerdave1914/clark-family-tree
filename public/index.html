@@ -1307,10 +1307,10 @@ const Paint=(()=>{
  // right looks toward the sun (warm); everything else is in shade (blue-violet). Snow fills the high ground,
  // runs down the gullies in tongues, and is broken by rock outcrops.
  function kinked(r,x0,y0,x1,y1,jit){const pts=[[x0,y0]];const n=6;for(let k=1;k<n;k++){const t=k/n;const yy=y0+(y1-y0)*(1-Math.pow(1-t,1.35));pts.push([x0+(x1-x0)*t+(r()-.5)*jit,yy+(r()-.5)*jit*.25]);}pts.push([x1,y1]);return pts;}
- function massif(ctx,r,P,x0,x1,sx,sy,y0,haze){
-   const tone=c=>mix(c,P.far,haze),Hh=y0-sy,Lw=sx-x0,Rw=x1-sx;
-   // peaks (p) and notches (n) along the skyline, left to right
-   const ctl=[[x0,y0,'b'],
+ function massif(ctx,r,P,x0,x1,sx,sy,y0,haze,foot=false){
+   const tone=foot?c=>mix(mix(c,P.hills[2],.22),P.far,haze):c=>mix(c,P.far,haze),Hh=y0-sy,Lw=sx-x0,Rw=x1-sx;
+   // peaks (p) and notches (n) along the skyline, left to right; foothills get a short, simple chain
+   const ctl=foot?[[x0,y0,'b'],[x0+Lw*.4,y0-Hh*(.45+r()*.15),'p'],[x0+Lw*.7,y0-Hh*(.35+r()*.1),'n'],[sx,sy,'p'],[sx+Rw*.35,sy+Hh*(.35+r()*.15),'n'],[sx+Rw*.65,sy+Hh*(.25+r()*.2),'p'],[x1,y0,'b']]:[[x0,y0,'b'],
      [x0+Lw*.22,y0-Hh*(.30+r()*.1),'p'],[x0+Lw*.36,y0-Hh*(.24+r()*.06),'n'],
      [x0+Lw*.55,y0-Hh*(.55+r()*.1),'p'],[x0+Lw*.68,y0-Hh*(.47+r()*.06),'n'],
      [x0+Lw*.82,y0-Hh*(.74+r()*.08),'p'],[x0+Lw*.9,y0-Hh*(.66+r()*.05),'n'],
@@ -1334,20 +1334,30 @@ const Paint=(()=>{
      let gullyBase=nxt[2]==='b'?x1:nv[0]+(y0-nv[1])*(.7+r()*.2);
      if(nextPk)gullyBase=Math.min(gullyBase,nextPk[0]+(y0-nextPk[1])*.32-Hh*.03);
      gullyBase=Math.max(gullyBase,spurBase+Hh*.06);lastBase=gullyBase;
-     const spur=kinked(r,pk[0],pk[1],spurBase,y0,(y0-pk[1])*.12);
-     const gully=nxt[2]==='b'?[[x1,y0]]:kinked(r,nv[0],nv[1],gullyBase,y0,(y0-nv[1])*.1);
-     const face=[...sky.slice(idx[i],idx[i+1]+1),...gully.slice(1),...spur.slice().reverse()];
+     // the face ends partway down: below it the slope breaks into a new plane, benches and foothills
+     const reach=foot?.8+r()*.2:.42+r()*.33;
+     const sEnd=pk[1]+drop*reach,sB=pk[0]+(spurBase-pk[0])*reach;
+     const gEndY=nxt[2]==='b'?y0:nv[1]+(y0-nv[1])*Math.min(1,reach*1.05),gB=nxt[2]==='b'?x1:nv[0]+(gullyBase-nv[0])*Math.min(1,reach*1.05);
+     const spur=kinked(r,pk[0],pk[1],sB,sEnd,(sEnd-pk[1])*.12);
+     const gully=nxt[2]==='b'?[[x1,y0]]:kinked(r,nv[0],nv[1],gB,gEndY,(gEndY-nv[1])*.1);
+     const ge=gully[gully.length-1],se=spur[spur.length-1];
+     const bottom=[[ge[0]+(se[0]-ge[0])*.33,ge[1]+(se[1]-ge[1])*.33+Hh*.03*(r()-.3)],[ge[0]+(se[0]-ge[0])*.66,ge[1]+(se[1]-ge[1])*.66-Hh*.03*r()]];
+     const face=[...sky.slice(idx[i],idx[i+1]+1),...gully.slice(1),...bottom,...spur.slice().reverse()];
      ridges.push({spur,gully,pk});
      const f=new Path2D();f.moveTo(face[0][0],face[0][1]);for(const q of face)f.lineTo(q[0],q[1]);f.closePath();lit.addPath(f);
      ctx.fillStyle=rgba(tone(i%4===1?P.lit2:P.lit));ctx.fill(f);
+     if(!foot&&gully.length>4){const k=3+Math.floor(r()*2);   // lower bench in a slightly different tone
+       poly(ctx,[...spur.slice(k),...bottom.slice().reverse(),...gully.slice(k).reverse()],tone(i%4===1?mix(P.lit,P.sh,.12):P.lit2),.92);}
      // a lighter plane hugging the ridge, and a darker strip in shade on its far side
      const hl=[...spur.map(([x,y],k)=>[x+(k/spur.length)*Hh*.05+Hh*.02,y])];poly(ctx,[...spur,...hl.reverse()],tone(mix(P.lit,'#ffffff',.22)),.85);
      const dk=spur.map(([x,y],k)=>[x-Hh*(.03+k*.008),y]);poly(ctx,[...spur,...dk.reverse()],tone(P.sh2),.8);}
+   const skipSnow=foot&&SEASON.name!=='winter';
    // snow: high ground, tongues down the gullies, lit snow on the sunny faces
    const snowY=sy+Hh*Math.min(.9,P.snowFrac+.14);const tongues=ridges.filter(R=>R.gully.length>1).map(R=>({x:R.gully[2][0],d:Hh*(.16+r()*.18),w:Hh*(.04+r()*.04)}));
    const line=[];for(let x=x0;x<=x1;x+=6*K){let y=snowY+Math.sin(x/(23*K))*Hh*.02+(r()-.5)*Hh*.03;for(const t of tongues)y+=t.d*Math.exp(-Math.pow((x-t.x)/t.w,2));line.push([x,y]);}
    const snowPoly=[[x0,sy-20],[x1,sy-20],...line.slice().reverse()];
    ctx.save();const sil=new Path2D();sil.moveTo(sky[0][0],sky[0][1]);for(const q of sky)sil.lineTo(q[0],q[1]);sil.lineTo(x1,y0);sil.lineTo(x0,y0);sil.closePath();ctx.clip(sil);
+   if(!skipSnow){
    poly(ctx,snowPoly,tone(P.snowSh));
    ctx.save();ctx.clip(lit);poly(ctx,snowPoly,tone(P.snow));ctx.restore();
    // rock outcrops breaking through the snow, warm where the sun hits them
@@ -1356,9 +1366,14 @@ const Paint=(()=>{
      poly(ctx,[[x,ly],[x+L*sl+wd,ly+L*.55],[x+L*sl*1.3,ly+L],[x+L*sl*.9-wd,ly+L*.7],[x-wd*.6,ly+L*.25]],tone(sun?P.lit2:mix(P.rock,P.snowSh,.35)),.9);}
    // rock showing along the upper ridges
    for(const R of ridges)for(let k=1;k<R.spur.length-2;k++){const [x,y]=R.spur[k];if(y>snowY+Hh*.1)continue;poly(ctx,[[x,y-Hh*.01],[x+Hh*.03,y+Hh*.05],[x-Hh*.01,y+Hh*.07]],tone(P.lit2),.9);}
+   }
    ctx.restore();
    // crisp skyline edge
    ctx.beginPath();ctx.moveTo(sky[0][0],sky[0][1]);for(const q of sky)ctx.lineTo(q[0],q[1]);ctx.strokeStyle=rgba(tone(P.sh2),.35);ctx.lineWidth=Math.max(.8,K);ctx.stroke();
+   // foothills and small peaks in front of the lower slopes (the piedmont), each with its own lit faces
+   if(!foot&&Hh>H*.2){const n=Math.max(3,Math.round((x1-x0)/(Hh*.75)));
+     for(let k=0;k<n;k++){const fx0=x0+(x1-x0)*(k/n)-(x1-x0)*.06*r(),fw=(x1-x0)*(1.4+r()*.8)/n,fh=Hh*(.24+r()*.24);
+       massif(ctx,r,P,fx0,fx0+fw,fx0+fw*(.45+r()*.2),y0-fh,y0+H*.004,haze,true);}}
  }
  function mountains(ctx,r,P,portrait){
    const y0=H*(portrait?.60:.62),hgt=portrait?H*.36:H*.52;
@@ -1547,7 +1562,7 @@ const Paint=(()=>{
 })();
 /* Paintings are saved on the device after the first time, so later opens show them instantly.
    A new copy is painted only when the screen shape, the theme or the painting itself changes. */
-const PAINT_VER='p9';   // bump to make every device throw away its saved paintings
+const PAINT_VER='p10';   // bump to make every device throw away its saved paintings
 // A painting that came out black or empty (a phone can drop the drawing surface while the app is in the background)
 // must never be saved or shown. Sample a handful of points; real paintings are never near-black at most of them.
 function looksBlank(canvas){try{const x=sceneCtx(canvas),w=canvas.width,h=canvas.height;if(!w||!h)return true;let bad=0;
