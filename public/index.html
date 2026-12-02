@@ -384,6 +384,30 @@ html[data-theme] .row>.f{min-width:0}
 html[data-theme] .f input,html[data-theme] .f select,html[data-theme] .f textarea{width:100%;box-sizing:border-box;min-width:0}
 html[data-theme=light] .f input,html[data-theme=light] .f select,html[data-theme=light] .f textarea,html[data-theme=light] #q{background:rgba(255,255,255,.92);color:var(--ink)}
 html[data-theme] #installTip{background:var(--paper);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-color:var(--border);box-shadow:var(--shadow)}
+
+/* ---------- collapsible toolbars: hide the header and bottom bar for a full view ---------- */
+header,#dock{transition:transform .32s cubic-bezier(.4,0,.2,1),opacity .25s}
+body.bars-hidden header{transform:translateY(calc(-100% - 12px));opacity:0;pointer-events:none}
+#barsShow{position:fixed;z-index:21;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));width:46px;height:46px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;border:1px solid var(--border);background:var(--paper);color:var(--ink);box-shadow:var(--shadow);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);cursor:pointer;opacity:0;transform:scale(.6);pointer-events:none;transition:opacity .25s,transform .25s}
+body.bars-hidden #barsShow{opacity:1;transform:none;pointer-events:auto}
+body.bars-hidden .hint{opacity:0}
+@media (max-width:720px){
+ body.bars-hidden #dock{transform:translateY(calc(100% + 12px));opacity:0;pointer-events:none}
+ body.bars-hidden #threeLegend{bottom:calc(16px + env(safe-area-inset-bottom))!important}
+}
+/* short screens (a phone turned sideways): a slimmer toolbar when it is shown */
+@media (max-height:500px) and (min-width:721px){
+ header{padding-top:max(5px,env(safe-area-inset-top));padding-bottom:5px;gap:6px;flex-wrap:nowrap}
+ .brand h1{font-size:20px!important;white-space:nowrap}#count{display:none}
+ html[data-theme] header .btn,html[data-theme] header .seg button{padding:6px 10px;font-size:13px;min-height:36px}
+ .brand{flex:1 1 auto;min-width:0}.brand h1{overflow:hidden;text-overflow:ellipsis}
+ .search{display:none}#searchToggle{display:inline-flex}
+ header.searching .search{display:block;flex:1}header.searching .search input{width:100%}
+ header.searching .brand,header.searching #searchToggle,header.searching #dock{display:none}
+ #dock{display:contents}#dock>*,header>.btn{flex:none}
+}
 </style>
 </head>
 <body class="intro">
@@ -404,7 +428,9 @@ html[data-theme] #installTip{background:var(--paper);backdrop-filter:blur(20px);
     <a class="btn primary hidden" id="addSelfBtn" href="/add" style="text-decoration:none">Add yourself</a>
   </nav>
   <button class="btn themeBtn" type="button" aria-label="Switch to night">☾</button>
+  <button class="btn iconBtn" id="barsHide" type="button" aria-label="Hide the toolbars" title="Hide toolbars"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
 </header>
+<button id="barsShow" type="button" aria-label="Show the toolbars" title="Show toolbars"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 <div id="installTip" class="hidden" role="dialog" aria-label="Put the tree on your home screen"><div><b>Put the tree on your home screen</b><span id="installHow">It opens full screen, like an app.</span></div><button class="btn primary" id="installGo">Install</button><button class="btn ghost" id="installX" aria-label="Not now">✕</button></div>
 <div id="stage"><svg id="svg"><g id="world"></g></svg></div>
 <div id="three"></div><div id="threeLegend">Every branch holds a story · Select a portrait to explore</div><div id="portraitHover" role="tooltip"></div>
@@ -626,7 +652,7 @@ function render(){
 const svg=$('#svg');
 function apply(){$('#world').setAttribute('transform',`translate(${view.x},${view.y}) scale(${view.k})`);}
 function zoomAt(px,py,f){const k2=Math.min(3,Math.max(.06,view.k*f));f=k2/view.k;view.x=px-(px-view.x)*f;view.y=py-(py-view.y)*f;view.k=k2;apply();}
-function fit(anim=true,minK=0){if(!L)return;const b=L.bounds,r=svg.getBoundingClientRect();const top=$('header').offsetHeight;
+function fit(anim=true,minK=0){if(!L)return;const b=L.bounds,r=svg.getBoundingClientRect();const top=document.body.classList.contains('bars-hidden')?10:$('header').offsetHeight;
   const k=Math.max(minK,Math.min((r.width-40)/(b.maxX-b.minX),(r.height-top-40)/(b.maxY-b.minY),1.1));
   const fitsH=(b.maxY-b.minY)*k<=r.height-top-30;tween({k,x:(r.width-(b.maxX-b.minX)*k)/2-b.minX*k,y:fitsH?top+20+((r.height-top-30)-(b.maxY-b.minY)*k)/2-b.minY*k:r.height-10-b.maxY*k},anim);}
 function centerOn(id){const p=L&&L.pos[id];if(!p)return false;const r=svg.getBoundingClientRect();const k=Math.max(view.k,.85);
@@ -939,6 +965,16 @@ q.addEventListener('blur',()=>setTimeout(()=>{res.style.display='none';if(!q.val
 $('#searchToggle').onclick=()=>{$('header').classList.add('searching');q.focus();};
 q.addEventListener('keydown',e=>{if(e.key==='Escape'){q.value='';res.style.display='none';q.blur();$('header').classList.remove('searching');}});
 res.addEventListener('click',()=>setTimeout(()=>$('header').classList.remove('searching'),0));
+
+/* ---------- collapsible toolbars ---------- */
+const Bars=(()=>{const KEY='clarkBars';const pref=()=>{try{return localStorage.getItem(KEY);}catch(_){return null;}};
+  const set=(hidden,save)=>{document.body.classList.toggle('bars-hidden',hidden);if(save)try{localStorage.setItem(KEY,hidden?'hidden':'shown');}catch(_){}
+    $('#barsShow').setAttribute('aria-hidden',hidden?'false':'true');};
+  const auto=()=>{const p=pref();set(p?p==='hidden':innerHeight<500,false);};
+  $('#barsHide').onclick=()=>{set(true,true);$('#barsShow').focus();};
+  $('#barsShow').onclick=()=>{set(false,true);};
+  addEventListener('resize',()=>{if(!pref())auto();});
+  auto();return {set};})();
 
 /* ---------- home-screen app ---------- */
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));

@@ -92,7 +92,9 @@
       "relSel, unionF": "fields inside the add-relative form",
       "gDefault, gFiles, gRows, gGo": "photo-gallery upload form: default stage select, file input, per-photo rows, submit",
       "lkFind, lkFindF, lkList, lkRel, lkUnion, lkUnionF, lkUnionL, lkOtherF, lkShare, lkShareF, lkShareT, lkText, lkPrev, lkGo": "'Link to someone on the tree' form fields, preview and submit",
-      "lightbox": "full-screen photo viewer, created by script (class 'open')"
+      "lightbox": "full-screen photo viewer, created by script (class 'open')",
+      "barsHide": "header button (chevron up): hide the header and phone tab bar",
+      "barsShow": "floating round menu button shown while the toolbars are hidden; brings them back"
     },
     "theme_buttons": "Every element with class 'themeBtn' toggles light/dark (one in the header, one on the intro as .introTheme). Shows a moon in light mode and a sun in dark mode.",
     "state_classes": {
@@ -104,7 +106,8 @@
       ".sel": "on .node: the selected person",
       "header.searching": "phone search field expanded",
       "#intro.go": "intro zoom in progress",
-      ".reveal, .fade, .flash, .intro": "short animation states on the tree (keep the class names; restyle the effect freely)"
+      ".reveal, .fade, .flash, .intro": "short animation states on the tree (keep the class names; restyle the effect freely)",
+      "body.bars-hidden": "toolbars collapsed (remembered in localStorage clarkBars; short screens start collapsed)"
     },
     "data_attributes": {
       "data-id": "on each .node: the person's id",
