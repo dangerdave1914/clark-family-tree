@@ -125,6 +125,29 @@ r = await fetch(BASE + '/api/submissions', { method: 'POST', headers: { ...fam, 
 const ms = await r.json(); r = await fetch(BASE + `/api/admin/submissions/${ms.id}/approve`, { method: 'POST', headers: admin });
 ok(r.status >= 400 && (await tree()).people['p-t-sib'], 'only the organizer can merge; a relative’s merge request cannot delete anyone');
 await fetch(BASE + `/api/admin/submissions/${ms.id}/decline`, { method: 'POST', headers: admin });
+// undo a wrong link (the Jessica case): a child put under the wrong namesake gets fixed without removing anyone
+const unlink = (b) => fetch(BASE + '/api/admin/unlink', { method: 'POST', headers: { ...admin, 'content-type': 'application/json' }, body: JSON.stringify(b) });
+await W([{ col: 'people', op: 'set', id: 'p-u-sr', data: { first: 'Amos', last: 'Test', suffix: 'Sr.' } },
+  { col: 'people', op: 'set', id: 'p-u-jr', data: { first: 'Amos', middle: 'Lee', last: 'Test', suffix: 'Jr.' } },
+  { col: 'unions', op: 'set', id: 'u-u-bad', data: { a: 'p-u-sr', b: 'p-u-jr' } },
+  { col: 'people', op: 'set', id: 'p-u-kid', data: { first: 'Ida', last: 'Test', parentUnion: 'u-u-bad' } }]);
+let tu = await tree();
+ok(tu.people['p-u-jr'].middle === 'Lee' && tu.people['p-u-jr'].suffix === 'Jr.', 'middle name and suffix are saved');
+r = await unlink({ kind: 'spouse', person: 'p-u-jr', spouse: 'p-u-sr', kids: 'person' });
+tu = await tree(); let ku = tu.unions[tu.people['p-u-kid'].parentUnion] || {};
+ok(r.ok && [ku.a, ku.b].filter(Boolean).join() === 'p-u-jr', 'removing a wrong couple keeps the child with the right parent only');
+r = await unlink({ kind: 'parent', child: 'p-u-kid', parent: 'p-u-jr' });
+tu = await tree(); ok(r.ok && !tu.people['p-u-kid'].parentUnion && tu.people['p-u-kid'] && tu.people['p-u-jr'], 'removing a parent link leaves both people on the tree');
+r = await link({ rel: 'parent', anchor: 'p-u-kid', target: 'p-u-jr' });
+tu = await tree(); ku = tu.unions[tu.people['p-u-kid'].parentUnion] || {};
+ok(r.ok && [ku.a, ku.b].includes('p-u-jr'), 'the link tool still works after an unlink');
+r = await fetch(BASE + '/api/admin/unlink', { method: 'POST', headers: { ...fam, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'parent', child: 'p-u-kid', parent: 'p-u-jr' }) });
+ok(r.status === 401, 'family members cannot unlink');
+r = await fetch(BASE + '/api/submissions', { method: 'POST', headers: { ...fam, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'intake', submitter: 'T', person: { first: 'Zed', middle: 'Q', last: 'Test', suffix: 'III' }, parents: ['p-u-jr'] }) });
+const iu = await r.json(); r = await fetch(BASE + `/api/admin/submissions/${iu.id}/approve`, { method: 'POST', headers: admin });
+tu = await tree(); const zed = Object.entries(tu.people).find(([, p]) => p.first === 'Zed');
+ok(zed && zed[1].middle === 'Q' && zed[1].suffix === 'III', 'the add-yourself form keeps middle name and suffix');
+await W(['p-u-sr', 'p-u-jr', 'p-u-kid', zed && zed[0]].filter(Boolean).map((id) => ({ col: 'people', op: 'delete', id })));
 // clean up
 await W(['p-t-dad', 'p-t-kid', 'p-t-mom', 'p-t-p1', 'p-t-p2', 'p-t-c1', 'p-t-sib'].map((id) => ({ col: 'people', op: 'delete', id })));
 

@@ -145,6 +145,7 @@ html[data-theme=dark] .scene{background:linear-gradient(#232b5e 0%,#5a4a8a 38%,#
 .row{display:flex;gap:10px}.row>.f{flex:1}
 .sub-item{border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:8px}
 .linklist{max-height:38vh;overflow:auto;border:1px solid var(--border);border-radius:12px;margin-bottom:10px}
+.ulist{display:flex;flex-direction:column;gap:6px;margin:6px 0 12px}.urow{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--border,rgba(0,0,0,.15));border-radius:12px;cursor:pointer;line-height:1.35}.urow input{margin-top:3px;flex:none}.urow:has(input:checked){border-color:#b5543c;background:rgba(181,84,60,.08)}
 .lpick{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--border);background:none;padding:9px 11px;cursor:pointer;font:inherit;color:inherit}
 .lpick:last-child{border-bottom:0}
 .lpick:hover,.lpick:focus{background:var(--soft);outline:none}
@@ -464,7 +465,10 @@ function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';cl
 function showMsg(h,p){$('#msg').innerHTML=h?`<div><h2>${esc(h)}</h2><p>${esc(p||'')}</p></div>`:'';}
 
 const valid=id=>!!(id&&P[id]);
-const fullName=id=>{const p=P[id];if(!p)return 'Unknown';return `${p.first||''} ${p.last||''}`.trim()||'Unnamed';};
+const fullName=id=>{const p=P[id];if(!p)return 'Unknown';return [p.first,p.last,p.suffix].filter(Boolean).join(' ')||'Unnamed';};
+/* The whole name, middle included, for the profile heading. */
+const longName=id=>{const p=P[id];if(!p)return 'Unknown';return [p.first,p.middle,p.last,p.suffix].filter(Boolean).join(' ')||'Unnamed';};
+const SUFFIXES=['Jr.','Sr.','II','III','IV','V'];
 const initials=id=>{const p=P[id]||{};return ((p.first||'?')[0]+((p.last||'')[0]||'')).toUpperCase();};
 const years=p=>p.born&&p.died?`${p.born}–${p.died}`:p.died?`d. ${p.died}`:p.born?`b. ${p.born}`:'';
 const trunc=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
@@ -635,7 +639,7 @@ function render(){
     s+=`<g class="node${sel===id?' sel':''}" data-id="${esc(id)}" transform="translate(${q.x},${q.y})"><g class="nin" style="--d:${gg*420+260+(i%20)*22}ms">
       <rect class="card" width="${W}" height="${H}" rx="${H/2}"/><path d="M${W-26},8c8,0 12,6 12,12c-8,0 -12,-5 -12,-12z" fill="${color}" opacity=".85"/>${av}
       <text class="n1" x="60" y="27">${esc(trunc(p.first||'Unnamed',14))}</text>
-      <text class="n2" x="60" y="42">${esc(trunc(p.last||'',15))}</text>
+      <text class="n2" x="60" y="42">${esc(trunc([p.last,p.suffix].filter(Boolean).join(' '),15))}</text>
       <text class="meta" x="60" y="57">${esc(trunc(meta,19))}${hl?` · ◆${hl}`:''}</text>
       ${p.verify?`<circle class="vdot" cx="${W-12}" cy="${H-14}" r="4.5"><title>Needs checking</title></circle>`:''}</g></g>`;i++;}
   const world=$('#world');world.innerHTML=s;
@@ -701,7 +705,7 @@ async function openProfile(id,silent){if(!P[id])return;sel=id;const p=P[id],r=re
   const canSuggest=canWrite!==false;
   $('#drawer').innerHTML=`
    <div class="dh"><div class="avatar">${p.photo?`<img src="${esc(blobUrl(p.photo))}" alt="">`:esc(initials(id))}</div>
-     <div><h2>${esc(fullName(id))}</h2><div class="sub">${esc(meta||'Generation '+(IDX.gen[id]+1))}</div></div>
+     <div><h2>${esc(longName(id))}</h2><div class="sub">${esc(meta||'Generation '+(IDX.gen[id]+1))}</div></div>
      <button class="close" data-act="close" aria-label="Close">×</button></div>
    ${p.verify?`<div class="verify"><b>Needs checking:</b> ${esc(p.verify)}</div>`:''}
    ${p.notes?`<div class="notes">${esc(p.notes)}</div>`:''}
@@ -715,6 +719,7 @@ async function openProfile(id,silent){if(!P[id])return;sel=id;const p=P[id],r=re
        <small>Attested by ${esc((names[h.by]&&names[h.by].name)||'a family member')}${h.at?' · '+new Date(h.at).toLocaleDateString():''}</small></div></div>`).join(''):'<div class="none">No heirlooms recorded yet.</div>'}</div>
    <div class="actions">
      ${canSuggest?`<button class="btn primary" data-act="relative">Add relative</button>${window.ClarkTree?`<button class="btn primary" data-act="link">Link to someone on the tree</button>`:''}<button class="btn" data-act="heirloom">Add heirloom</button><button class="btn" data-act="edit">${canAdmin?'Edit':'Suggest edit'}</button>`:''}
+     ${canAdmin&&(r.parents.length||r.unions.some(u=>u.spouse)||r.children.length)?`<button class="btn" data-act="unlink">Fix links</button>`:''}
      ${canAdmin?`<button class="btn danger" data-act="remove">Remove</button>`:''}
    </div>`;
   $('#drawer').classList.add('open');
@@ -729,7 +734,7 @@ $('#drawer').addEventListener('click',e=>{const g=e.target.closest('[data-go]');
   const lb=e.target.closest('[data-lb]');if(lb){Lightbox.open(sel,+lb.dataset.lb);return;}
   const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act;
   if(act==='close')closeDrawer();else if(act==='relative')personForm('relative',sel);else if(act==='edit')personForm('edit',sel);
-  else if(act==='heirloom')heirloomForm(sel);else if(act==='photos')galleryForm(sel);else if(act==='link')linkForm(sel);else if(act==='remove')removeForm(sel);});
+  else if(act==='heirloom')heirloomForm(sel);else if(act==='photos')galleryForm(sel);else if(act==='link')linkForm(sel);else if(act==='unlink')unlinkForm(sel);else if(act==='remove')removeForm(sel);});
 
 /* ---------- modal & forms ---------- */
 function modal(html,onSubmit){$('#mbox').innerHTML=html;$('#modal').classList.add('open');const f=$('#mbox form');
@@ -741,12 +746,13 @@ $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();}
 addEventListener('keydown',e=>{if(Lightbox.isOpen()){if(e.key==='Escape')Lightbox.close();else if(e.key==='ArrowLeft')Lightbox.step(-1);else if(e.key==='ArrowRight')Lightbox.step(1);return;}if(e.key==='Escape'){if($('#modal').classList.contains('open'))closeModal();else closeDrawer();}});
 
 const personFields=(p={})=>`
-  <div class="row"><div class="f"><label>First name</label><input name="first" required value="${esc(p.first)}"></div><div class="f"><label>Last name</label><input name="last" value="${esc(p.last)}"></div></div>
+  <div class="row"><div class="f"><label>First name</label><input name="first" required value="${esc(p.first)}"></div><div class="f"><label>Middle name</label><input name="middle" value="${esc(p.middle)}"></div></div>
+  <div class="row"><div class="f"><label>Last name</label><input name="last" value="${esc(p.last)}"></div><div class="f sfx"><label>Suffix</label><select name="suffix"><option value="">None</option>${SUFFIXES.map(x=>`<option${p.suffix===x?' selected':''}>${x}</option>`).join('')}${p.suffix&&!SUFFIXES.includes(p.suffix)?`<option selected>${esc(p.suffix)}</option>`:''}</select></div></div>
   <div class="f"><label>Nickname</label><input name="nick" value="${esc(p.nick)}" placeholder="e.g. Mama Big"></div>
   <div class="row"><div class="f"><label>Born (year)</label><input name="born" inputmode="numeric" value="${esc(p.born)}"></div><div class="f"><label>Died (year)</label><input name="died" inputmode="numeric" value="${esc(p.died)}"></div></div>
   <div class="f"><label>Notes &amp; story</label><textarea name="notes" rows="3">${esc(p.notes)}</textarea></div>
   <div class="f"><label>Photo</label><input type="file" name="photo" accept="image/*"></div>`;
-function readPerson(fd){const o={};for(const k of ['first','last','nick','born','died','notes']){const v=(fd.get(k)||'').toString().trim();o[k]=v;}return o;}
+function readPerson(fd){const o={};for(const k of ['first','middle','last','suffix','nick','born','died','notes']){const v=(fd.get(k)||'').toString().trim();o[k]=v;}return o;}
 async function upload(file){if(!file||!file.size)return null;if(!assets){toast('Photo uploads aren’t available for your access level — saved without the photo.');return null;}
   const r=await assets.upload(file);return r.id;}
 
@@ -921,6 +927,24 @@ function linkForm(anchor){const A=P[anchor];const firstA=A.first||fullName(ancho
   $('#lkFind').addEventListener('input',draw);relSel.addEventListener('change',sync);uSel.addEventListener('change',sync);$('#lkShare').addEventListener('change',sync);
   draw();sync();$('#lkFind').focus();}
 
+/* Undo a wrong connection: pick the link that shouldn't be there. Organizer only. */
+function unlinkForm(id){const r=rel(id),first=esc(P[id].first||fullName(id));
+  const rows=[];
+  for(const q of r.parents)rows.push({kind:'parent',child:id,parent:q,label:`<b>${esc(fullName(q))}</b> is not ${first}’s parent`});
+  for(const u of r.unions)if(u.spouse)rows.push({kind:'spouse',person:id,spouse:u.spouse,kids:u.kids.length,label:`<b>${esc(fullName(u.spouse))}</b> was not ${first}’s partner`});
+  for(const k of r.children)rows.push({kind:'parent',child:k,parent:id,label:`<b>${esc(fullName(k))}</b> is not ${first}’s child`});
+  modal(`<form><h2>Fix links for ${esc(fullName(id))}</h2><p class="lead">Pick the connection that was made by mistake. Only that link is removed — nobody is taken off the tree.</p>
+   <div class="ulist">${rows.map((x,i)=>`<label class="urow"><input type="radio" name="pick" value="${i}"${i?'':' checked'}><span>${x.label}</span></label>`).join('')}</div>
+   <div class="f hidden" id="ukF"><label>Their children recorded together stay with…</label><select name="kids" id="ukSel"></select></div>
+   <div class="actions"><button type="submit" class="btn danger">Remove this link</button><button type="button" class="btn ghost" data-cancel>Cancel</button></div></form>`,
+  async fd=>{const x=rows[+fd.get('pick')];if(!x)throw new Error('Pick a link first.');
+    const body=x.kind==='spouse'?{kind:'spouse',person:x.person,spouse:x.spouse,kids:fd.get('kids')||'person'}:{kind:'parent',child:x.child,parent:x.parent};
+    const res=await ClarkTree.api('/api/admin/unlink',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+    await ClarkTree.refresh();toast(res.result==='already'?'That link was already gone.':'Link removed.');setTimeout(()=>openProfile(id),350);});
+  const sync=()=>{const f=$('#mbox form');if(!f)return;const x=rows[+new FormData(f).get('pick')];const show=x&&x.kind==='spouse'&&x.kids;
+    $('#ukF').classList.toggle('hidden',!show);
+    if(show)$('#ukSel').innerHTML=`<option value="person">${esc(fullName(x.person))}</option><option value="spouse">${esc(fullName(x.spouse))}</option>`;};
+  $('#mbox').addEventListener('change',e=>{if(e.target.name==='pick')sync();});sync();}
 function removeForm(id){modal(`<form><h2>Remove ${esc(fullName(id))}?</h2><p class="lead">This takes them off the tree. Their children stay, connected to the other parent if one is recorded. This can’t be undone.</p>
   <div class="actions"><button type="submit" class="btn danger">Remove</button><button type="button" class="btn ghost" data-cancel>Cancel</button></div></form>`,
   async()=>{for(const uid in U){const u=U[uid];const ch={};if(u.a===id)ch.a=null;if(u.b===id)ch.b=null;if(Object.keys(ch).length)await db.collection('unions').doc(uid).update(ch);}
@@ -929,7 +953,7 @@ function removeForm(id){modal(`<form><h2>Remove ${esc(fullName(id))}?</h2><p cla
 /* ---------- review queue ---------- */
 async function openReview(){const items=Object.entries(SUB).sort((a,b)=>(a[1].at||0)-(b[1].at||0));
   let names={};if(user&&items.length){try{names=await user.profiles(items.map(([,s])=>s.by).filter(Boolean))||{};}catch(e){}}
-  const desc=s=>{const n=`${s.data?.first||''} ${s.data?.last||''}`.trim();
+  const desc=s=>{const n=[s.data?.first,s.data?.middle,s.data?.last,s.data?.suffix].filter(Boolean).join(' ');
     if(s.kind==='person')return s.rel&&P[s.anchor]?`Add <b>${esc(n)}</b> as ${esc(s.rel)} of ${esc(fullName(s.anchor))}`:`Add <b>${esc(n)}</b> (not connected)`;
     if(s.kind==='edit')return `Edit <b>${esc(fullName(s.anchor))}</b>: ${esc(Object.entries(s.data||{}).filter(([k,v])=>v&&k!=='photo').map(([k,v])=>k+' → '+v).join(', ')||'photo')}`;
     if(s.kind==='heirloom')return `Heirloom for <b>${esc(fullName(s.anchor))}</b>: ${esc(s.data?.title||'')}<br><small>${esc(trunc(s.data?.story||'',160))}</small>`;return 'Unknown entry';};
@@ -956,7 +980,7 @@ function openUnplaced(){$('#mbox').innerHTML=`<h2>Not yet connected</h2><p class
 /* ---------- search ---------- */
 const q=$('#q'),res=$('#results');
 q.addEventListener('input',()=>{const t=q.value.trim().toLowerCase();if(!t||!IDX){res.style.display='none';return;}
-  const hits=IDX.ids.filter(id=>{const p=P[id];return `${p.first} ${p.last} ${p.nick||''}`.toLowerCase().includes(t);}).slice(0,8);
+  const hits=IDX.ids.filter(id=>{const p=P[id];return `${p.first} ${p.middle||''} ${p.last} ${p.suffix||''} ${p.nick||''}`.toLowerCase().includes(t);}).slice(0,8);
   res.innerHTML=hits.length?hits.map(id=>`<button data-go="${esc(id)}">${esc(fullName(id))}${P[id].nick?` “${esc(P[id].nick)}”`:''}<small>${esc(context(id))}</small></button>`).join(''):'<button disabled>No one by that name yet</button>';
   res.style.display='block';});
 res.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;res.style.display='none';q.value='';const id=b.dataset.go;

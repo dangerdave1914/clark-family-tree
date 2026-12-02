@@ -47,3 +47,6 @@ textarea.field{min-height:150px;resize:vertical}
 
 /* Printing (the organizer's QR card) is always light, so the code scans and saves ink */
 @media print{html[data-theme]{--card:#fff;--ink:#2a3026;--muted:#5c6352;--line:#cfc9b4;--page-bg:#fff;--accent:#4f6b52}}
+
+/* add page: suffix choice */
+.sfx{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}.sfxb{min-width:64px;padding:12px 14px;border-radius:12px;border:2px solid var(--line,rgba(0,0,0,.18));background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}.sfxb.on{border-color:#2f6b3a;background:rgba(47,107,58,.14)}

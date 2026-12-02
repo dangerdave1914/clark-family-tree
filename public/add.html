@@ -30,7 +30,7 @@
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let tree={people:{},unions:{}};
-const blank=()=>({helper:null,helperName:'',first:'',last:'',nick:'',born:'',photo:null,photoUrl:null,
+const blank=()=>({helper:null,helperName:'',first:'',middle:'',last:'',suffix:'',nick:'',born:'',photo:null,photoUrl:null,
   mother:null,motherText:'',father:null,fatherText:'',spouse:null,spouseText:'',keep:{title:'',story:'',photo:null,photoUrl:null}});
 let st=blank(),step=0;
 try{st.helperName=localStorage.getItem('clarkTreeName')||'';}catch(e){}
@@ -39,10 +39,10 @@ try{st.helperName=localStorage.getItem('clarkTreeName')||'';}catch(e){}
 const W={get you(){return st.helper?'they':'you'},get your(){return st.helper?'their':'your'},get You(){return st.helper?'They':'You'},
   get Your(){return st.helper?'Their':'Your'},get are(){return st.helper?'are they':'are you'},get were(){return st.helper?'were they':'were you'},get them(){return st.helper?(st.first||'them'):'you'}};
 
-const name=id=>{const p=tree.people[id];return p?`${p.first||''} ${p.last||''}`.trim():'';};
+const name=id=>{const p=tree.people[id];return p?[p.first,p.last,p.suffix].filter(Boolean).join(' '):'';};
 function context(id){const p=tree.people[id];if(!p)return'';const u=p.parentUnion&&tree.unions[p.parentUnion];
   const par=u?[u.a,u.b].filter(x=>tree.people[x]).map(name):[];
-  const bits=[];if(p.nick)bits.push(`“${p.nick}”`);if(par.length)bits.push('child of '+par.join(' & '));
+  const bits=[];if(p.nick)bits.push(`“${p.nick}”`);if(p.born)bits.push('b. '+p.born);if(par.length)bits.push('child of '+par.join(' & '));
   else{const sp=Object.values(tree.unions).filter(x=>x.a===id||x.b===id).map(x=>x.a===id?x.b:x.a).filter(x=>tree.people[x]).map(name);if(sp.length)bits.push('married to '+sp.join(', '));}
   if(p.died)bits.push('d. '+p.died);return bits.join(' · ');}
 const initials=id=>{const p=tree.people[id]||{};return((p.first||'?')[0]+((p.last||'')[0]||'')).toUpperCase();};
@@ -103,10 +103,12 @@ const screens=[
   wire:()=>{$('#hn').focus();},save:()=>{st.helperName=$('#hn').value.trim();try{localStorage.setItem('clarkTreeName',st.helperName);}catch(e){}},valid:()=>!!$('#hn').value.trim()||'Please type your name.'},
  {id:'name',html:()=>`<h2>What is ${W.your} name?</h2>
    <label class="hint">First name</label><input class="field" id="first" value="${esc(st.first)}" autocomplete="${st.helper?'off':'given-name'}">
+   <label class="hint">Middle name (optional)</label><input class="field" id="middle" value="${esc(st.middle)}" autocomplete="${st.helper?'off':'additional-name'}">
    <label class="hint">Last name</label><input class="field" id="last" value="${esc(st.last)}" autocomplete="${st.helper?'off':'family-name'}">
+   <label class="hint">Jr., Sr., or III? (optional)</label><div class="sfx">${['','Jr.','Sr.','II','III','IV'].map(x=>`<button type="button" class="sfxb${st.suffix===x?' on':''}" data-sfx="${x}">${x||'None'}</button>`).join('')}</div>
    <label class="hint">What does the family call ${W.them}? (optional)</label><input class="field" id="nick" value="${esc(st.nick)}" placeholder="e.g. Little Mac">
    <button class="go" id="next">Next</button><button class="link" id="back">Back</button>`,
-  wire:()=>$('#first').focus(),save:()=>{st.first=$('#first').value.trim();st.last=$('#last').value.trim();st.nick=$('#nick').value.trim();},
+  wire:()=>{$('#first').focus();document.querySelectorAll('[data-sfx]').forEach(b=>b.onclick=()=>{st.suffix=b.dataset.sfx;document.querySelectorAll('[data-sfx]').forEach(x=>x.classList.toggle('on',x===b));});},save:()=>{st.first=$('#first').value.trim();st.middle=$('#middle').value.trim();st.last=$('#last').value.trim();st.nick=$('#nick').value.trim();},
   valid:()=>!!$('#first').value.trim()||'Please type a first name.'},
  {id:'photo',html:()=>`<h2>Let's take ${W.your} picture</h2><p class="hint">Hold the phone at arm's length, in good light.</p>
    ${st.photoUrl?`<img class="photo-preview" src="${st.photoUrl}" alt="">`:''}
@@ -134,7 +136,7 @@ const screens=[
    return `<h2>Does this look right?</h2>
    ${st.photoUrl?`<img class="photo-preview" src="${st.photoUrl}" alt="">`:''}
    <div class="summary">
-    <div><span>Name</span><b>${esc(st.first)} ${esc(st.last)}</b>${st.nick?` “${esc(st.nick)}”`:''}</div>
+    <div><span>Name</span><b>${esc([st.first,st.middle,st.last,st.suffix].filter(Boolean).join(' '))}</b>${st.nick?` “${esc(st.nick)}”`:''}</div>
     <div><span>Born</span>${st.born?esc(st.born):'<span>Not given</span>'}</div>
     <div><span>Mother</span>${rel(st.mother,st.motherText)}</div>
     <div><span>Father</span>${rel(st.father,st.fatherText)}</div>
@@ -170,7 +172,7 @@ async function send(){const b=$('#send');b.disabled=true;b.textContent='Sending�
   try{
     const photo=await upload(st.photo),kphoto=await upload(st.keep.photo);
     const body={kind:'intake',submitter:st.helper?st.helperName:`${st.first} ${st.last}`.trim(),helper:!!st.helper,
-      person:{first:st.first,last:st.last,nick:st.nick,born:st.born,photo},
+      person:{first:st.first,middle:st.middle,last:st.last,suffix:st.suffix,nick:st.nick,born:st.born,photo},
       parents:[st.mother,st.father].filter(Boolean),mother:st.mother,father:st.father,motherText:st.mother?'':st.motherText,fatherText:st.father?'':st.fatherText,
       spouse:st.spouse,spouseText:st.spouse?'':st.spouseText,
       heirloom:st.keep.title?{title:st.keep.title,story:st.keep.story,photo:kphoto}:null};

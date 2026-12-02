@@ -49,7 +49,7 @@ const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(d
 const fail = (message, status = 400) => json({ error: message }, status);
 const newId = (prefix) => `${prefix}-${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`;
 
-const PERSON_FIELDS = ['first', 'last', 'nick', 'born', 'died', 'notes', 'verify', 'photo'];
+const PERSON_FIELDS = ['first', 'middle', 'last', 'suffix', 'nick', 'born', 'died', 'notes', 'verify', 'photo'];
 const MAX_PHOTO_BYTES = 1_500_000; // the pages shrink photos before upload; this is a safety cap
 const MAX_SUBMISSION_BYTES = 20_000;
 const SUBMISSION_KINDS = new Set(['intake', 'person', 'edit', 'heirloom', 'link', 'gallery']);
@@ -94,7 +94,7 @@ function isAdmin(request, env) {
 const clean = (v, max = 2000) => (v === undefined || v === null ? null : String(v).trim().slice(0, max) || null);
 function personRow(r) {
   const o = { first: r.first, last: r.last };
-  for (const k of ['nick', 'born', 'died', 'notes', 'verify', 'photo']) if (r[k]) o[k] = r[k];
+  for (const k of ['middle', 'suffix', 'nick', 'born', 'died', 'notes', 'verify', 'photo']) if (r[k]) o[k] = r[k];
   if (r.parent_union) o.parentUnion = r.parent_union;
   if (r.ord !== null && r.ord !== undefined) o.order = r.ord;
   return o;
@@ -116,8 +116,8 @@ async function loadTree(env) {
 async function getPerson(env, id) { return id ? env.DB.prepare('SELECT * FROM people WHERE id=?').bind(id).first() : null; }
 async function getUnion(env, id) { return id ? env.DB.prepare('SELECT * FROM unions WHERE id=?').bind(id).first() : null; }
 async function insertPerson(env, id, data, parentUnion) {
-  await env.DB.prepare('INSERT INTO people (id,first,last,nick,born,died,notes,verify,photo,parent_union,ord,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,NULL,?)')
-    .bind(id, clean(data.first, 80) || 'Unnamed', clean(data.last, 80), clean(data.nick, 80), clean(data.born, 10), clean(data.died, 10),
+  await env.DB.prepare('INSERT INTO people (id,first,middle,last,suffix,nick,born,died,notes,verify,photo,parent_union,ord,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NULL,?)')
+    .bind(id, clean(data.first, 80) || 'Unnamed', clean(data.middle, 80), clean(data.last, 80), clean(data.suffix, 12), clean(data.nick, 80), clean(data.born, 10), clean(data.died, 10),
       clean(data.notes), clean(data.verify, 500), clean(data.photo, 80), parentUnion || null, Date.now()).run();
 }
 async function approvePhotos(env, ids) {
@@ -165,7 +165,7 @@ async function applyRelative(env, rel, anchorId, unionChoice, data) {
 
 // ---------- linking people who are already on the tree ----------
 // rel says what TARGET is to ANCHOR: 'parent' | 'child' | 'spouse' | 'sibling' | 'same' | 'other'
-const fullName = (p) => (p ? `${p.first || ''} ${p.last || ''}`.trim() : 'someone');
+const fullName = (p) => (p ? [p.first, p.last, p.suffix].filter(Boolean).join(' ') : 'someone');
 async function ancestorsOf(env, id, seen = new Set()) {
   const p = await getPerson(env, id);
   if (!p || !p.parent_union) return seen;
@@ -218,12 +218,51 @@ async function linkChild(env, parentId, childId, unionChoice) {
   await env.DB.prepare('UPDATE people SET parent_union=? WHERE id=?').bind(uid, childId).run();
   return 'linked';
 }
+// Undo a wrong connection. Organizer only.
+//   { kind: 'parent', child, parent }  — that person is not this child's parent.
+//   { kind: 'spouse', person, spouse, kids: 'person' | 'spouse' } — they were not a couple;
+//     any children recorded under the couple stay with the one named in `kids`.
+async function applyUnlink(env, s) {
+  if (s.kind === 'parent') {
+    const child = await getPerson(env, s.child);
+    if (!child) throw new Error('That person is no longer on the tree.');
+    const cu = child.parent_union ? await getUnion(env, child.parent_union) : null;
+    if (!cu || (cu.a !== s.parent && cu.b !== s.parent)) return 'already';
+    const other = cu.a === s.parent ? cu.b : cu.a;
+    let uid = null;
+    if (other) {
+      const solo = await env.DB.prepare('SELECT id FROM unions WHERE (a=?1 AND b IS NULL) OR (b=?1 AND a IS NULL)').bind(other).first();
+      uid = solo ? solo.id : newId('u');
+      if (!solo) await env.DB.prepare('INSERT INTO unions (id,a,b) VALUES (?,?,NULL)').bind(uid, other).run();
+    }
+    await env.DB.prepare('UPDATE people SET parent_union=? WHERE id=?').bind(uid, s.child).run();
+    await tidyUnions(env);
+    return 'unlinked';
+  }
+  if (s.kind === 'spouse') {
+    const u = await unionOf(env, s.person, s.spouse);
+    if (!u) return 'already';
+    const kids = await env.DB.prepare('SELECT COUNT(*) AS n FROM people WHERE parent_union=?').bind(u.id).first();
+    if (!kids || !kids.n) await env.DB.prepare('DELETE FROM unions WHERE id=?').bind(u.id).run();
+    else {
+      const drop = s.kids === 'spouse' ? s.person : s.spouse;
+      const keep = drop === s.person ? s.spouse : s.person;
+      // The kept parent may already have a single-parent group; gather the children there.
+      const solo = await env.DB.prepare('SELECT id FROM unions WHERE id<>?2 AND ((a=?1 AND b IS NULL) OR (b=?1 AND a IS NULL))').bind(keep, u.id).first();
+      if (solo) await env.DB.prepare('UPDATE people SET parent_union=? WHERE parent_union=?').bind(solo.id, u.id).run();
+      await env.DB.prepare(`UPDATE unions SET ${u.a === drop ? 'a' : 'b'}=NULL WHERE id=?`).bind(u.id).run();
+    }
+    await tidyUnions(env);
+    return 'unlinked';
+  }
+  throw new Error('Unknown kind of link.');
+}
 async function mergePeople(env, keepId, dupId) {
   if (keepId === dupId) throw new Error('That’s the same entry.');
   const keep = await getPerson(env, keepId), dup = await getPerson(env, dupId);
   // Fill gaps in the kept record from the duplicate.
   const sets = [], vals = [];
-  for (const k of ['last', 'nick', 'born', 'died', 'notes', 'photo']) if (!keep[k] && dup[k]) { sets.push(`${k}=?`); vals.push(dup[k]); }
+  for (const k of ['middle', 'last', 'suffix', 'nick', 'born', 'died', 'notes', 'photo']) if (!keep[k] && dup[k]) { sets.push(`${k}=?`); vals.push(dup[k]); }
   if (!keep.parent_union && dup.parent_union) { sets.push('parent_union=?'); vals.push(dup.parent_union); }
   else if (keep.parent_union && dup.parent_union && keep.parent_union !== dup.parent_union) {
     const a = await getUnion(env, keep.parent_union), b = await getUnion(env, dup.parent_union);
@@ -374,7 +413,7 @@ async function approveSubmission(env, sub) {
 
 // Direct edits by the organizer from the tree page (add / edit / remove).
 const WRITABLE = {
-  people: { cols: ['first', 'last', 'nick', 'born', 'died', 'notes', 'verify', 'photo', 'parentUnion', 'order'], map: { parentUnion: 'parent_union', order: 'ord' } },
+  people: { cols: ['first', 'middle', 'last', 'suffix', 'nick', 'born', 'died', 'notes', 'verify', 'photo', 'parentUnion', 'order'], map: { parentUnion: 'parent_union', order: 'ord' } },
   unions: { cols: ['a', 'b', 'notes', 'order'], map: { order: 'ord' } },
   heirlooms: { cols: ['person', 'title', 'story', 'photo', 'by', 'at'], map: { by: 'attested_by', at: 'created_at' } },
   gallery: { cols: ['person', 'photo', 'stage', 'year', 'caption', 'by', 'at'], map: { by: 'added_by', at: 'created_at' } },
@@ -487,6 +526,10 @@ export default {
         if (path === '/api/admin/link' && method === 'POST') {
           const body = await request.json();
           const result = await applyLink(env, body);
+          return json({ ok: true, result });
+        }
+        if (path === '/api/admin/unlink' && method === 'POST') {
+          const result = await applyUnlink(env, await request.json());
           return json({ ok: true, result });
         }
         if (path === '/api/admin/write' && method === 'POST') {
