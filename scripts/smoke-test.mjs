@@ -163,6 +163,19 @@ ok(r.ok && mira && otto && mira[1].suffix === 'Jr.' && mira[1].last === 'Cee', '
 ok(mu && [mu.a, mu.b].includes('p-g-gpa') && [mu.a, mu.b].includes('p-g-gma'), 'the placeholder mother sits under the grandparents the relative named');
 ok(/please confirm/i.test(mira[1].verify || '') && /weren’t known/.test(otto.verify || ''), 'placeholders are flagged for checking');
 await W(['p-g-gpa', 'p-g-gma', jeff && jeff[0], mira && mira[0], ...Object.entries(tj.people).filter(([, p]) => p.first === 'Otto' && p.last === 'Cee').map(([id]) => id)].filter(Boolean).map((id) => ({ col: 'people', op: 'delete', id })));
+// "Is this you?": a relative takes over the placeholder someone else made for them
+await W([{ col: 'people', op: 'set', id: 'p-h-kid', data: { first: 'Hal', last: 'Tee' } },
+  { col: 'people', op: 'set', id: 'p-h-mom', data: { first: 'Mae', last: 'Tee', verify: 'Added by Hal Tee as their mother. Please confirm.' } },
+  { col: 'unions', op: 'set', id: 'u-h', data: { a: 'p-h-mom', b: null } }, { col: 'people', op: 'set', id: 'p-h-kid', data: { parentUnion: 'u-h' } }]);
+const before = Object.keys((await tree()).people).length;
+r = await fetch(BASE + '/api/submissions', { method: 'POST', headers: { ...fam, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'intake', submitter: 'Mae', claim: 'p-h-mom',
+  person: { first: 'Mae', middle: 'Lou', last: 'Tee', born: '1950' }, parents: [] }) });
+const cl = await r.json(); r = await fetch(BASE + `/api/admin/submissions/${cl.id}/approve`, { method: 'POST', headers: admin });
+let th = await tree(); const mae = th.people['p-h-mom'];
+ok(r.ok && Object.keys(th.people).length === before && mae.middle === 'Lou' && mae.born === '1950', 'claiming an entry fills it in instead of adding a second person');
+ok(!mae.verify, 'the placeholder’s “please confirm” note is cleared once they confirm');
+ok(th.unions[th.people['p-h-kid'].parentUnion].a === 'p-h-mom', 'their children stay connected');
+await W(['p-h-kid', 'p-h-mom'].map((id) => ({ col: 'people', op: 'delete', id })));
 // clean up
 await W(['p-t-dad', 'p-t-kid', 'p-t-mom', 'p-t-p1', 'p-t-p2', 'p-t-c1', 'p-t-sib'].map((id) => ({ col: 'people', op: 'delete', id })));
 

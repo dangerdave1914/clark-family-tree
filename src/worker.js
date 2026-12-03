@@ -384,6 +384,7 @@ async function placeholderParent(env, text, ups, role, childName) {
 
 // The guided "add yourself" form: one person plus who their parents / spouse are.
 async function applyIntake(env, s, submitter) {
+  if (s.claim) return applyClaim(env, s, submitter);
   const person = s.person || {};
   const checks = [];
   const parents = (Array.isArray(s.parents) ? s.parents : []).filter(Boolean).slice(0, 2);
@@ -402,6 +403,44 @@ async function applyIntake(env, s, submitter) {
   }
   await approvePhotos(env, [person.photo, s.heirloom && s.heirloom.photo]);
   return pid;
+}
+
+// "Is this you?" — yes: the relative takes over the entry that's already there
+// (often a placeholder someone else added) instead of making a second one.
+async function applyClaim(env, s, submitter) {
+  const id = s.claim, person = s.person || {};
+  const cur = await getPerson(env, id);
+  if (!cur) throw new Error('The entry they said was them is no longer on the tree.');
+  const sets = [], vals = [], checks = [];
+  for (const k of ['first', 'middle', 'last', 'suffix', 'nick', 'born', 'photo']) {
+    const v = clean(person[k], k === 'suffix' ? 12 : 80);
+    if (v) { sets.push(`${k}=?`); vals.push(v); }
+  }
+  // Their own parents, only if the tree didn't have any yet.
+  const parents = (Array.isArray(s.parents) ? s.parents : []).filter(Boolean).slice(0, 2);
+  for (const p of parents) if (!(await getPerson(env, p))) throw new Error('A parent they picked is no longer on the tree.');
+  const childName = fullName({ first: clean(person.first, 80) || cur.first, last: clean(person.last, 80) || cur.last });
+  if (!cur.parent_union) {
+    if (!s.mother && clean(s.motherText, 120) && parents.length < 2) parents.push(await placeholderParent(env, s.motherText, s.motherParents, 'mother', childName));
+    if (!s.father && clean(s.fatherText, 120) && parents.length < 2) parents.push(await placeholderParent(env, s.fatherText, s.fatherParents, 'father', childName));
+    const pu = await unionForParents(env, parents.filter((p) => p !== id), checks);
+    if (pu) { sets.push('parent_union=?'); vals.push(pu); }
+  }
+  if (s.spouseText) checks.push(`Spouse named as "${clean(s.spouseText, 120)}" (not on the tree yet).`);
+  // The placeholder note is answered; keep anything else that still needs a look.
+  const leftover = String(cur.verify || '').split(/(?<=\.)\s+/).filter((t) => t && !/^Added by .* Please confirm\.?$/.test(t) && !/^Added by /.test(t) && !/^Please confirm\.?$/.test(t));
+  const verify = [...leftover, ...checks].join(' ') || null;
+  sets.push('verify=?'); vals.push(verify);
+  await env.DB.prepare(`UPDATE people SET ${sets.join(',')} WHERE id=?`).bind(...vals, id).run();
+  if (s.spouse && s.spouse !== id && (await getPerson(env, s.spouse)) && !(await unionOf(env, id, s.spouse)))
+    await env.DB.prepare('INSERT INTO unions (id,a,b) VALUES (?,?,?)').bind(newId('u'), s.spouse, id).run();
+  if (s.heirloom && clean(s.heirloom.title, 200)) {
+    await env.DB.prepare('INSERT INTO heirlooms (id,person,title,story,photo,attested_by,created_at) VALUES (?,?,?,?,?,?,?)')
+      .bind(newId('h'), id, clean(s.heirloom.title, 200), clean(s.heirloom.story, 5000), clean(s.heirloom.photo, 80), submitter, Date.now()).run();
+  }
+  await approvePhotos(env, [person.photo, s.heirloom && s.heirloom.photo]);
+  await tidyUnions(env);
+  return id;
 }
 
 async function approveSubmission(env, sub) {

@@ -82,6 +82,7 @@ async function describe(s){const p=s.payload;let img=null,html='';
     const rel=(id,t,ups)=>id?esc(name(id)):t?`${esc(t)} <b>— new: will be added${ups&&ups.length?` as a child of ${esc(ups.map(name).join(' & '))}`:', not connected higher up'}</b>`:'not given';
     const kp=p.heirloom&&await photo(p.heirloom.photo);
     html=`<h3>${esc([per.first,per.middle,per.last,per.suffix].filter(Boolean).join(' '))}${per.nick?` “${esc(per.nick)}”`:''}</h3>
+     ${p.claim?`<div class="meta" style="color:var(--warn);font-weight:600">Says ${p.helper?'they are':'they are'} ${esc(name(p.claim))}, already on the tree — approving fills in that entry instead of adding a new person.</div>`:''}
      <div class="meta">${p.helper?`Sent in by ${esc(s.submitter)}, helping`:'Added themselves'} · ${new Date(s.at).toLocaleString()}</div>
      <ul><li>Born: ${per.born?esc(per.born):'not given'}</li><li>Mother: ${rel(p.mother,p.motherText,p.motherParents)}</li><li>Father: ${rel(p.father,p.fatherText,p.fatherParents)}</li>
      <li>Married to: ${rel(p.spouse,p.spouseText)}</li></ul>

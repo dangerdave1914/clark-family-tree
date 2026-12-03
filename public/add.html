@@ -31,7 +31,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let tree={people:{},unions:{}};
 const blank=()=>({helper:null,helperName:'',first:'',middle:'',last:'',suffix:'',nick:'',born:'',photo:null,photoUrl:null,
-  kind:'',mother:null,motherText:'',motherParents:[],father:null,fatherText:'',fatherParents:[],spouse:null,spouseText:'',keep:{title:'',story:'',photo:null,photoUrl:null}});
+  kind:'',claim:null,mother:null,motherText:'',motherParents:[],father:null,fatherText:'',fatherParents:[],spouse:null,spouseText:'',keep:{title:'',story:'',photo:null,photoUrl:null}});
 let st=blank(),step=0;
 try{st.helperName=localStorage.getItem('clarkTreeName')||'';}catch(e){}
 
@@ -92,6 +92,23 @@ function wirePicker(field,textField){
   $('#typedName').addEventListener('input',e=>{st[textField]=e.target.value;});
 }
 
+// ---------- "Is this you?": people already on the tree with this name ----------
+const norm=t=>String(t||'').toLowerCase().replace(/[^a-z\s-]/g,' ').split(/[\s-]+/).filter(Boolean);
+const childrenOf=id=>{const us=Object.entries(tree.unions).filter(([,u])=>u.a===id||u.b===id).map(([uid])=>uid);return Object.keys(tree.people).filter(k=>us.includes(tree.people[k].parentUnion));};
+const spousesOf=id=>Object.values(tree.unions).filter(u=>(u.a===id||u.b===id)&&u.a&&u.b).map(u=>u.a===id?u.b:u.a).filter(x=>tree.people[x]);
+const isPlaceholder=id=>/Please confirm/i.test((tree.people[id]||{}).verify||'');
+function matches(){const f=norm(st.first)[0];if(!f)return[];const ls=norm(st.last);
+  return Object.keys(tree.people).filter(id=>{const p=tree.people[id];const pf=norm(p.first)[0],pn=norm(p.nick);
+    if(pf!==f&&!pn.includes(f))return false;const pl=norm(p.last);return !ls.length||!pl.length||ls.some(x=>pl.includes(x));})
+   .sort((a,b)=>isPlaceholder(b)-isPlaceholder(a)).slice(0,5);}
+function whoIs(id){const p=tree.people[id],bits=[];const m=/Added by (.+?) as their (mother|father)/.exec(p.verify||'');
+  if(m)bits.push(`listed as ${m[1]}’s ${m[2]}`);
+  const par=parentsOf(id).map(name);if(par.length)bits.push('child of '+joinNames(par));
+  const kids=childrenOf(id).map(name);if(kids.length&&!m)bits.push((kids.length>3?'parent of '+kids.slice(0,3).join(', ')+'…':'parent of '+joinNames(kids)));
+  const sp=spousesOf(id).map(name);if(sp.length)bits.push('married to '+joinNames(sp));
+  if(p.born)bits.push('born '+p.born);return bits.join(' · ')||'not connected to anyone yet';}
+const claimed=()=>st.claim&&tree.people[st.claim]?st.claim:null;
+
 // ---------- a missing parent's own parents (so they can still be placed) ----------
 const firstWord=t=>(t||'').trim().split(/\s+/)[0]||'them';
 function upPicker(field,text,pron){const chosen=st[field];
@@ -117,6 +134,7 @@ function kidsOf(parents){if(!parents.length)return[];const us=Object.entries(tre
   return Object.keys(tree.people).filter(id=>us.includes(tree.people[id].parentUnion));}
 const joinNames=l=>l.length<3?l.join(' and '):l.slice(0,-1).join(', ')+' and '+l[l.length-1];
 function snapshot(){
+  if(claimed())return claimSnapshot(claimed());
   const sides=[['mother','motherText','motherParents','Mother'],['father','fatherText','fatherParents','Father']].map(([f,t,u,role])=>{
     const id=st[f],text=id?'':st[t].trim();if(!id&&!text)return null;
     return {id,text,role,gp:id?parentsOf(id):st[u].filter(x=>tree.people[x])};}).filter(Boolean);
@@ -147,6 +165,22 @@ function snapshot(){
    <p class="sline">${line}.</p>
    ${lost.length?`<p class="hint">${esc(lost.map(x=>x.text).join(' and '))} will be added as new, but not connected higher up yet. That’s OK — someone who knows can fill it in later.</p>`:''}`;}
 
+function claimSnapshot(id){
+  const me=[st.first,st.middle,st.last,st.suffix].filter(Boolean).join(' ')||name(id);
+  const ini=t=>t.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
+  const card=(cid,role,extra='')=>`<div class="sn${extra}"><span class="face">${cid===id&&st.photoUrl?`<img src="${st.photoUrl}" alt="">`:tree.people[cid].photo?`<img src="/_blob/${esc(tree.people[cid].photo)}" alt="">`:esc(cid===id?ini(me):initials(cid))}</span><b>${esc(cid===id?me:name(cid))}</b><small>${esc(role)}</small></div>`;
+  const par=parentsOf(id),sp=spousesOf(id),kids=childrenOf(id);
+  const k=st.kind==='son'?'son':st.kind==='daughter'?'daughter':'child',pk=st.kind==='son'?'father':st.kind==='daughter'?'mother':'parent';
+  let line=`<b>${esc(me)}</b> — already on the tree`;const bits=[];
+  if(par.length)bits.push(`${k} of ${esc(joinNames(par.map(name)))}`);if(kids.length)bits.push(`${pk} of ${esc(joinNames(kids.slice(0,4).map(name)))}${kids.length>4?' and more':''}`);
+  if(bits.length)line+=' as the '+bits.join(' and ');
+  return `<div class="snap">
+    ${par.length?`<div class="srow"><div class="scards">${par.map(q=>card(q,'Parent')).join('')}</div></div><i class="slink"></i>`:''}
+    <div class="srow"><div class="scards">${card(id,st.helper?'Being confirmed':'You · already here',' me')}${sp.map(q=>card(q,'Married to')).join('')}</div></div>
+    ${kids.length?`<i class="slink"></i><div class="srow"><div class="scards">${kids.slice(0,4).map(q=>card(q,'Child')).join('')}</div></div>${kids.length>4?`<div class="ssib"><span class="schip">+${kids.length-4} more</span></div>`:''}`:''}
+   </div><p class="sline">${line}.</p>
+   <p class="hint">Sending this fills in ${st.helper?'their':'your'} details on that spot. Nothing new is added beside it.</p>`;}
+
 // ---------- the screens ----------
 const screens=[
  {id:'who',html:()=>`<h2>Who are you adding to the tree?</h2>
@@ -166,6 +200,14 @@ const screens=[
    <button class="go" id="next">Next</button><button class="link" id="back">Back</button>`,
   wire:()=>{$('#first').focus();document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{st.kind=st.kind===b.dataset.kind?'':b.dataset.kind;document.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('on',x.dataset.kind===st.kind));});document.querySelectorAll('[data-sfx]').forEach(b=>b.onclick=()=>{st.suffix=b.dataset.sfx;document.querySelectorAll('[data-sfx]').forEach(x=>x.classList.toggle('on',x===b));});},save:()=>{st.first=$('#first').value.trim();st.middle=$('#middle').value.trim();st.last=$('#last').value.trim();st.nick=$('#nick').value.trim();},
   valid:()=>!!$('#first').value.trim()||'Please type a first name.'},
+ {id:'match',skip:()=>!matches().length,html:()=>{const ms=matches();
+   return `<h2>${st.helper?`Is one of these ${esc(st.first)}?`:'Is this you?'}</h2>
+   <p class="hint">Someone may have already put ${st.helper?esc(st.first):'you'} on the tree. If one of these is ${st.helper?'them':'you'}, tap it — ${st.helper?'their':'your'} details will fill in that spot instead of making a second one.</p>
+   ${ms.map(id=>`<button type="button" class="pick ${st.claim===id?'on':''}" data-claim="${esc(id)}">${face(id)}<span><b>${esc(name(id))}${tree.people[id].nick?` “${esc(tree.people[id].nick)}”`:''}</b><small>${esc(whoIs(id))}</small></span></button>`).join('')}
+   <button type="button" class="go secondary" id="notMe">${st.helper?'No — none of these':'No — that’s not me'}</button>
+   <button class="link" id="back">Back</button>`;},
+  wire:()=>{document.querySelectorAll('[data-claim]').forEach(b=>b.onclick=()=>{st.claim=b.dataset.claim;const p=tree.people[st.claim];if(!st.born&&p.born)st.born=p.born;if(!st.nick&&p.nick)st.nick=p.nick;go(next(step));});
+    $('#notMe').onclick=()=>{st.claim=null;go(next(step));};}},
  {id:'photo',html:()=>`<h2>Let's take ${W.your} picture</h2><p class="hint">Hold the phone at arm's length, in good light.</p>
    ${st.photoUrl?`<img class="photo-preview" src="${st.photoUrl}" alt="">`:''}
    <button class="go" id="cam">${st.photoUrl?'Take it again':'Take a picture'}</button>
@@ -177,11 +219,11 @@ const screens=[
    <button class="go" id="next">Next</button><button class="link" id="back">Back</button>`,
   wire:()=>$('#born').focus(),save:()=>{st.born=$('#born').value.replace(/\D/g,'').slice(0,4);},
   valid:()=>{const v=$('#born').value.trim();return !v||/^(1[89]|20)\d\d$/.test(v)||'Please type a four-digit year, or leave it empty.';}},
- {id:'mother',html:()=>picker('mother','motherText',`Who is ${W.your} mother?`,'Tap her name. If she isn’t listed, choose “Not on this list”.','I don’t know — skip'),wire:()=>wirePicker('mother','motherText')},
- {id:'motherUp',skip:()=>!!st.mother||!st.motherText.trim(),html:()=>upPicker('motherParents',st.motherText.trim(),'her'),wire:()=>wireUp('motherParents')},
- {id:'father',html:()=>picker('father','fatherText',`Who is ${W.your} father?`,'Tap his name. If he isn’t listed, choose “Not on this list”.','I don’t know — skip'),wire:()=>wirePicker('father','fatherText')},
- {id:'fatherUp',skip:()=>!!st.father||!st.fatherText.trim(),html:()=>upPicker('fatherParents',st.fatherText.trim(),'his'),wire:()=>wireUp('fatherParents')},
- {id:'spouse',html:()=>picker('spouse','spouseText',`Who ${st.helper?'are they':'are you'} married to?`,'If no one, just skip.','Not married — skip'),wire:()=>wirePicker('spouse','spouseText')},
+ {id:'mother',skip:()=>!!(claimed()&&parentsOf(claimed()).length),html:()=>picker('mother','motherText',`Who is ${W.your} mother?`,'Tap her name. If she isn’t listed, choose “Not on this list”.','I don’t know — skip'),wire:()=>wirePicker('mother','motherText')},
+ {id:'motherUp',skip:()=>!!(claimed()&&parentsOf(claimed()).length)||!!st.mother||!st.motherText.trim(),html:()=>upPicker('motherParents',st.motherText.trim(),'her'),wire:()=>wireUp('motherParents')},
+ {id:'father',skip:()=>!!(claimed()&&parentsOf(claimed()).length),html:()=>picker('father','fatherText',`Who is ${W.your} father?`,'Tap his name. If he isn’t listed, choose “Not on this list”.','I don’t know — skip'),wire:()=>wirePicker('father','fatherText')},
+ {id:'fatherUp',skip:()=>!!(claimed()&&parentsOf(claimed()).length)||!!st.father||!st.fatherText.trim(),html:()=>upPicker('fatherParents',st.fatherText.trim(),'his'),wire:()=>wireUp('fatherParents')},
+ {id:'spouse',skip:()=>!!(claimed()&&spousesOf(claimed()).length),html:()=>picker('spouse','spouseText',`Who ${st.helper?'are they':'are you'} married to?`,'If no one, just skip.','Not married — skip'),wire:()=>wirePicker('spouse','spouseText')},
  {id:'keep',html:()=>`<h2>Is there a family keepsake with a story?</h2>
    <p class="hint">A ring, a quilt, a Bible, a recipe, a photograph — anything that carries a memory. This is optional.</p>
    <label class="hint">What is it?</label><input class="field" id="kt" value="${esc(st.keep.title)}" placeholder="e.g. Mama Big’s cast-iron skillet">
@@ -192,7 +234,7 @@ const screens=[
   wire:()=>{$('#kcam').onclick=()=>{screens[step].save();pickPhoto('keep',true);};},save:()=>{st.keep.title=$('#kt').value.trim();st.keep.story=$('#ks').value.trim();}},
  {id:'review',html:()=>{const rel=(id,t)=>id?esc(name(id)):t?`${esc(t)} <span>(will be added)</span>`:'<span>Not given</span>';
    return `<h2>Is this the right spot on the tree?</h2>
-   <p class="hint">This is where ${st.helper?esc(st.first||'they'):'you'} will appear. New names have a dashed outline.</p>
+   <p class="hint">${claimed()?`This is the spot already waiting for ${st.helper?esc(st.first||'them'):'you'}.`:`This is where ${st.helper?esc(st.first||'they'):'you'} will appear. New names have a dashed outline.`}</p>
    ${snapshot()}
    <details class="more"><summary>See everything ${st.helper?'you’re sending':'you entered'}</summary>
    <div class="summary">
@@ -215,7 +257,7 @@ const screens=[
 ];
 function visible(){return screens.filter(s=>!(s.skip&&s.skip()));}
 function go(i){step=Math.max(0,Math.min(screens.length-1,i));if(screens[step].skip&&screens[step].skip())step+=(i>=step?1:-1);render();window.scrollTo(0,0);}
-function render(){const s=screens[step];$('#screen').innerHTML=s.html();
+function render(){const s=screens[step];if(st.claim&&s.id!=='match'&&!matches().includes(st.claim))st.claim=null;$('#screen').innerHTML=s.html();
   const vis=visible(),idx=vis.indexOf(s);$('#bar').style.width=Math.round(idx/(vis.length-1)*100)+'%';
   $('#stepN').textContent=s.id==='done'?'':`Step ${idx+1} of ${vis.length-1}`;
   const nx=$('#next'),bk=$('#back');
@@ -234,7 +276,7 @@ async function send(){const b=$('#send');b.disabled=true;b.textContent='Sending�
     const body={kind:'intake',submitter:st.helper?st.helperName:`${st.first} ${st.last}`.trim(),helper:!!st.helper,
       person:{first:st.first,middle:st.middle,last:st.last,suffix:st.suffix,nick:st.nick,born:st.born,photo},
       parents:[st.mother,st.father].filter(Boolean),mother:st.mother,father:st.father,motherText:st.mother?'':st.motherText,fatherText:st.father?'':st.fatherText,
-      motherParents:st.mother?[]:st.motherParents,fatherParents:st.father?[]:st.fatherParents,
+      claim:claimed(),motherParents:st.mother?[]:st.motherParents,fatherParents:st.father?[]:st.fatherParents,
       spouse:st.spouse,spouseText:st.spouse?'':st.spouseText,
       heirloom:st.keep.title?{title:st.keep.title,story:st.keep.story,photo:kphoto}:null};
     const r=await fetch('/api/submissions',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),credentials:'same-origin'});
