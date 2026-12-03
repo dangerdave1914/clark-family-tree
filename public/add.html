@@ -99,7 +99,9 @@ const spousesOf=id=>Object.values(tree.unions).filter(u=>(u.a===id||u.b===id)&&u
 const isPlaceholder=id=>/Please confirm/i.test((tree.people[id]||{}).verify||'');
 function matches(){const f=norm(st.first)[0];if(!f)return[];const ls=norm(st.last);
   return Object.keys(tree.people).filter(id=>{const p=tree.people[id];const pf=norm(p.first)[0],pn=norm(p.nick);
-    if(pf!==f&&!pn.includes(f))return false;const pl=norm(p.last);return !ls.length||!pl.length||ls.some(x=>pl.includes(x));})
+    if(pf!==f&&!pn.includes(f))return false;const pl=norm(p.last);
+    /* a placeholder matches on first name alone: her children may list her married name while she types her maiden name */
+    return isPlaceholder(id)||!ls.length||!pl.length||ls.some(x=>pl.includes(x));})
    .sort((a,b)=>isPlaceholder(b)-isPlaceholder(a)).slice(0,5);}
 function whoIs(id){const p=tree.people[id],bits=[];const m=/Added by (.+?) as their (mother|father)/.exec(p.verify||'');
   if(m)bits.push(`listed as ${m[1]}’s ${m[2]}`);
