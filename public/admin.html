@@ -75,15 +75,15 @@ async function api(path,opts={}){const r=await fetch(path,{...opts,headers:{...(
   const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.error||'Something went wrong.');e.status=r.status;throw e;}return d;}
 async function photo(id){if(!id)return null;if(photoUrls[id])return photoUrls[id];
   const r=await fetch('/_blob/'+encodeURIComponent(id),{headers:{authorization:'Bearer '+token}});if(!r.ok)return null;return photoUrls[id]=URL.createObjectURL(await r.blob());}
-const name=id=>{const p=tree.people[id];return p?`${p.first||''} ${p.last||''}`.trim():'(no longer on the tree)';};
+const name=id=>{const p=tree.people[id];return p?[p.first,p.last,p.suffix].filter(Boolean).join(' '):'(no longer on the tree)';};
 
 async function describe(s){const p=s.payload;let img=null,html='';
   if(s.kind==='intake'){const per=p.person||{};img=await photo(per.photo);
-    const rel=(id,t)=>id?esc(name(id)):t?`${esc(t)} <b>— check: not on the tree yet</b>`:'not given';
+    const rel=(id,t,ups)=>id?esc(name(id)):t?`${esc(t)} <b>— new: will be added${ups&&ups.length?` as a child of ${esc(ups.map(name).join(' & '))}`:', not connected higher up'}</b>`:'not given';
     const kp=p.heirloom&&await photo(p.heirloom.photo);
-    html=`<h3>${esc(per.first)} ${esc(per.last||'')}${per.nick?` “${esc(per.nick)}”`:''}</h3>
+    html=`<h3>${esc([per.first,per.middle,per.last,per.suffix].filter(Boolean).join(' '))}${per.nick?` “${esc(per.nick)}”`:''}</h3>
      <div class="meta">${p.helper?`Sent in by ${esc(s.submitter)}, helping`:'Added themselves'} · ${new Date(s.at).toLocaleString()}</div>
-     <ul><li>Born: ${per.born?esc(per.born):'not given'}</li><li>Mother: ${rel(p.mother,p.motherText)}</li><li>Father: ${rel(p.father,p.fatherText)}</li>
+     <ul><li>Born: ${per.born?esc(per.born):'not given'}</li><li>Mother: ${rel(p.mother,p.motherText,p.motherParents)}</li><li>Father: ${rel(p.father,p.fatherText,p.fatherParents)}</li>
      <li>Married to: ${rel(p.spouse,p.spouseText)}</li></ul>
      ${p.heirloom?`<div class="keep">${kp?`<img src="${kp}" alt="">`:''}<div><b>${esc(p.heirloom.title)}</b><br>${esc(p.heirloom.story||'')}</div></div>`:''}`;}
   else if(s.kind==='person'){const d=p.data||{};img=await photo(d.photo);

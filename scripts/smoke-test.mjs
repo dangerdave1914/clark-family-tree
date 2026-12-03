@@ -46,7 +46,8 @@ const t2 = await (await fetch(BASE + '/api/tree', { headers: fam })).json();
 const np = t2.people[ap.person];
 ok(np && np.first === 'Test' && np.born === '1990', 'new person is on the tree');
 const pu = t2.unions[np.parentUnion]; ok(pu && (pu.a === 'p-betty-clark' || pu.b === 'p-betty-clark'), 'placed as Betty Clark’s child');
-ok(/John Doe/.test(np.verify || ''), 'typed-in father is flagged for the organizer to check');
+const jd = pu && [pu.a, pu.b].map((x) => t2.people[x]).find((q) => q && q.first === 'John' && q.last === 'Doe');
+ok(jd && /please confirm/i.test(jd.verify || ''), 'typed-in father is added as a placeholder flagged for the organizer to check');
 ok(Object.values(t2.unions).some((u) => (u.a === 'p-centennial-clark' && u.b === ap.person) || (u.b === 'p-centennial-clark' && u.a === ap.person)), 'marriage to Centennial recorded');
 ok(Object.values(t2.heirlooms).some((h) => h.person === ap.person && h.title === 'Pocket watch' && h.by === 'Test Helper'), 'keepsake recorded with who attested it');
 r = await fetch(BASE + '/_blob/' + ph.id, { headers: fam }); ok(r.ok && r.headers.get('content-type') === 'image/jpeg', 'approved photo now visible to family');
@@ -148,6 +149,20 @@ const iu = await r.json(); r = await fetch(BASE + `/api/admin/submissions/${iu.i
 tu = await tree(); const zed = Object.entries(tu.people).find(([, p]) => p.first === 'Zed');
 ok(zed && zed[1].middle === 'Q' && zed[1].suffix === 'III', 'the add-yourself form keeps middle name and suffix');
 await W(['p-u-sr', 'p-u-jr', 'p-u-kid', zed && zed[0]].filter(Boolean).map((id) => ({ col: 'people', op: 'delete', id })));
+// a parent who isn't on the tree yet is added as a placeholder under the grandparents the relative named
+await W([{ col: 'people', op: 'set', id: 'p-g-gpa', data: { first: 'Amos', last: 'Gee' } }, { col: 'people', op: 'set', id: 'p-g-gma', data: { first: 'Ruth', last: 'Gee' } },
+  { col: 'unions', op: 'set', id: 'u-g-gp', data: { a: 'p-g-gpa', b: 'p-g-gma' } }]);
+r = await fetch(BASE + '/api/submissions', { method: 'POST', headers: { ...fam, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'intake', submitter: 'Jeff', person: { first: 'Jeff', last: 'Cee' },
+  parents: [], motherText: 'Mira Cee Jr.', motherParents: ['p-g-gpa', 'p-g-gma'], fatherText: 'Otto Cee', fatherParents: [] }) });
+const jg = await r.json(); r = await fetch(BASE + `/api/admin/submissions/${jg.id}/approve`, { method: 'POST', headers: admin });
+let tj = await tree(); const jeff = Object.entries(tj.people).find(([, p]) => p.first === 'Jeff' && p.last === 'Cee');
+const ju = jeff && tj.unions[jeff[1].parentUnion]; const mira = ju && [ju.a, ju.b].map((x) => [x, tj.people[x]]).find(([, p]) => p && p.first === 'Mira');
+const otto = ju && [ju.a, ju.b].map((x) => tj.people[x]).find((p) => p && p.first === 'Otto');
+const mu = mira && tj.unions[mira[1].parentUnion];
+ok(r.ok && mira && otto && mira[1].suffix === 'Jr.' && mira[1].last === 'Cee', 'missing parents are added as placeholders (name split into first / last / suffix)');
+ok(mu && [mu.a, mu.b].includes('p-g-gpa') && [mu.a, mu.b].includes('p-g-gma'), 'the placeholder mother sits under the grandparents the relative named');
+ok(/please confirm/i.test(mira[1].verify || '') && /weren’t known/.test(otto.verify || ''), 'placeholders are flagged for checking');
+await W(['p-g-gpa', 'p-g-gma', jeff && jeff[0], mira && mira[0], ...Object.entries(tj.people).filter(([, p]) => p.first === 'Otto' && p.last === 'Cee').map(([id]) => id)].filter(Boolean).map((id) => ({ col: 'people', op: 'delete', id })));
 // clean up
 await W(['p-t-dad', 'p-t-kid', 'p-t-mom', 'p-t-p1', 'p-t-p2', 'p-t-c1', 'p-t-sib'].map((id) => ({ col: 'people', op: 'delete', id })));
 

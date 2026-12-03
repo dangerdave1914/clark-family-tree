@@ -336,31 +336,62 @@ async function applyLink(env, s) {
   return r;
 }
 
+// "Miriam Cox Jr." -> first / last / suffix. Anything fancier is left for the organizer to tidy.
+function splitName(text) {
+  const t = clean(text, 120).replace(/\s+/g, ' ').split(' ').filter(Boolean);
+  let suffix = null;
+  if (t.length > 1 && /^(jr|sr|ii|iii|iv|v)\.?$/i.test(t[t.length - 1])) {
+    const x = t.pop().replace(/\.$/, '').toLowerCase();
+    suffix = x === 'jr' ? 'Jr.' : x === 'sr' ? 'Sr.' : x.toUpperCase();
+  }
+  return { first: t.shift() || 'Unnamed', last: t.join(' ') || null, suffix };
+}
+// The family group for one or two parents: their couple if recorded, otherwise a new one.
+async function unionForParents(env, parents, checks) {
+  if (parents.length === 2) {
+    const u = await unionOf(env, parents[0], parents[1]);
+    if (u) return u.id;
+    const id = newId('u');
+    await env.DB.prepare('INSERT INTO unions (id,a,b) VALUES (?,?,?)').bind(id, parents[0], parents[1]).run();
+    return id;
+  }
+  if (parents.length === 1) {
+    const us = (await env.DB.prepare('SELECT * FROM unions WHERE a=?1 OR b=?1').bind(parents[0]).all()).results;
+    if (us.length === 1) {
+      const other = us[0].a === parents[0] ? us[0].b : us[0].a;
+      if (other && checks) { const o = await getPerson(env, other); checks.push(`Only one parent was picked; placed under ${o ? fullName(o) : 'their recorded partner'} as the other parent.`); }
+      return us[0].id;
+    }
+    const id = newId('u');
+    await env.DB.prepare('INSERT INTO unions (id,a,b) VALUES (?,?,NULL)').bind(id, parents[0]).run();
+    if (us.length > 1 && checks) checks.push('Only one parent was picked and that parent had more than one partner — confirm the other parent.');
+    return id;
+  }
+  return null;
+}
+// A parent who isn't on the tree yet: added as a placeholder ("needs checking"),
+// under their own parents when the relative knew them (e.g. Jeffrey's mother Miriam under Moses & Lucille).
+async function placeholderParent(env, text, ups, role, childName) {
+  const nm = splitName(text);
+  const known = [];
+  for (const id of (Array.isArray(ups) ? ups : []).filter(Boolean).slice(0, 2)) if (await getPerson(env, id)) known.push(id);
+  const pu = await unionForParents(env, known, null);
+  const pid = newId('p');
+  const note = `Added by ${childName} as their ${role}${known.length ? '' : '; their own parents weren’t known'}. Please confirm.`;
+  await insertPerson(env, pid, { ...nm, verify: note }, pu);
+  return pid;
+}
+
 // The guided "add yourself" form: one person plus who their parents / spouse are.
 async function applyIntake(env, s, submitter) {
   const person = s.person || {};
   const checks = [];
   const parents = (Array.isArray(s.parents) ? s.parents : []).filter(Boolean).slice(0, 2);
   for (const p of parents) if (!(await getPerson(env, p))) throw new Error('A parent they picked is no longer on the tree.');
-  let parentUnion = null;
-  if (parents.length === 2) {
-    const u = await env.DB.prepare('SELECT id FROM unions WHERE (a=?1 AND b=?2) OR (a=?2 AND b=?1)').bind(parents[0], parents[1]).first();
-    if (u) parentUnion = u.id;
-    else { parentUnion = newId('u'); await env.DB.prepare('INSERT INTO unions (id,a,b) VALUES (?,?,?)').bind(parentUnion, parents[0], parents[1]).run(); }
-  } else if (parents.length === 1) {
-    const us = (await env.DB.prepare('SELECT * FROM unions WHERE a=?1 OR b=?1').bind(parents[0]).all()).results;
-    if (us.length === 1) {
-      parentUnion = us[0].id;
-      const other = us[0].a === parents[0] ? us[0].b : us[0].a;
-      if (other) { const o = await getPerson(env, other); checks.push(`Only one parent was picked; placed under ${o ? `${o.first} ${o.last || ''}`.trim() : 'their recorded partner'} as the other parent.`); }
-    } else {
-      parentUnion = newId('u');
-      await env.DB.prepare('INSERT INTO unions (id,a,b) VALUES (?,?,NULL)').bind(parentUnion, parents[0]).run();
-      if (us.length > 1) checks.push('Only one parent was picked and that parent had more than one partner — confirm the other parent.');
-    }
-  }
-  if (s.motherText) checks.push(`Mother named as "${clean(s.motherText, 120)}" (not on the tree yet).`);
-  if (s.fatherText) checks.push(`Father named as "${clean(s.fatherText, 120)}" (not on the tree yet).`);
+  const childName = [clean(person.first, 80), clean(person.last, 80)].filter(Boolean).join(' ') || 'a relative';
+  if (!s.mother && clean(s.motherText, 120) && parents.length < 2) parents.push(await placeholderParent(env, s.motherText, s.motherParents, 'mother', childName));
+  if (!s.father && clean(s.fatherText, 120) && parents.length < 2) parents.push(await placeholderParent(env, s.fatherText, s.fatherParents, 'father', childName));
+  const parentUnion = await unionForParents(env, parents, checks);
   if (s.spouseText) checks.push(`Spouse named as "${clean(s.spouseText, 120)}" (not on the tree yet).`);
   const pid = newId('p');
   await insertPerson(env, pid, { ...person, verify: checks.join(' ') || null, notes: person.notes }, parentUnion);

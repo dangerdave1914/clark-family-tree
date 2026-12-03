@@ -50,3 +50,21 @@ textarea.field{min-height:150px;resize:vertical}
 
 /* add page: suffix choice */
 .sfx{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}.sfxb{min-width:64px;padding:12px 14px;border-radius:12px;border:2px solid var(--line,rgba(0,0,0,.18));background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}.sfxb.on{border-color:#2f6b3a;background:rgba(47,107,58,.14)}
+
+/* add page: the "is this the right spot?" snapshot — a plain family close-up */
+.snap{background:var(--soft);border:1px solid var(--line);border-radius:18px;padding:14px 10px;margin:8px 0 10px;text-align:center}
+.srow{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.sgrp{display:flex;flex-direction:column;align-items:center;gap:6px}
+.scards{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.slbl{display:block;font-size:13px;color:var(--muted);letter-spacing:.02em}
+.slink{display:block;width:2px;height:18px;margin:6px auto;background:var(--accent);opacity:.55;border-radius:2px}
+.sn{width:118px;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:10px 6px 8px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.sn .face{width:46px;height:46px;font-size:16px}
+.sn b{font-size:15px;line-height:1.2;overflow-wrap:anywhere}
+.sn small{font-size:13px;color:var(--muted)}
+.sn.new{border-style:dashed;border-color:var(--accent)}
+.sn.me{border-style:solid;border-width:3px;border-color:var(--accent);background:var(--pick-on);box-shadow:var(--card-shadow)}
+.ssib{margin-top:10px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;align-items:center}.ssib .slbl{width:100%}
+.schip{font-size:14px;padding:4px 10px;border-radius:99px;background:var(--card);border:1px solid var(--line)}
+.sline{font-size:19px;line-height:1.4;margin:6px 0 4px}
+.more{margin:6px 0 14px}.more summary{cursor:pointer;color:var(--accent);font-weight:600;padding:6px 0}

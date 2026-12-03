@@ -31,7 +31,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let tree={people:{},unions:{}};
 const blank=()=>({helper:null,helperName:'',first:'',middle:'',last:'',suffix:'',nick:'',born:'',photo:null,photoUrl:null,
-  mother:null,motherText:'',father:null,fatherText:'',spouse:null,spouseText:'',keep:{title:'',story:'',photo:null,photoUrl:null}});
+  kind:'',mother:null,motherText:'',motherParents:[],father:null,fatherText:'',fatherParents:[],spouse:null,spouseText:'',keep:{title:'',story:'',photo:null,photoUrl:null}});
 let st=blank(),step=0;
 try{st.helperName=localStorage.getItem('clarkTreeName')||'';}catch(e){}
 
@@ -92,6 +92,61 @@ function wirePicker(field,textField){
   $('#typedName').addEventListener('input',e=>{st[textField]=e.target.value;});
 }
 
+// ---------- a missing parent's own parents (so they can still be placed) ----------
+const firstWord=t=>(t||'').trim().split(/\s+/)[0]||'them';
+function upPicker(field,text,pron){const chosen=st[field];
+  const all=Object.keys(tree.people).sort((a,b)=>name(a).localeCompare(name(b)));
+  return `<h2>${esc(text)} isn’t on the tree yet. Who are ${pron} parents?</h2>
+   <p class="hint">Tap one or both. That shows where ${esc(firstWord(text))} fits — for example as a daughter of the grandparents. If ${W.you} don’t know, skip.</p>
+   <input class="field" id="find" placeholder="Start typing a name…" autocomplete="off">
+   <div id="list">${multiHtml(all,chosen,'')}</div>
+   <button class="go" id="next">${chosen.length?'Next':'Not sure — skip'}</button>
+   <button class="link" id="back">Back</button>`;}
+function multiHtml(ids,chosen,q){const t=q.trim().toLowerCase();
+  const hits=ids.filter(id=>chosen.includes(id)||!t||`${name(id)} ${tree.people[id].nick||''}`.toLowerCase().includes(t)).slice(0,40);
+  return hits.map(id=>`<button type="button" class="pick ${chosen.includes(id)?'on':''}" data-id="${esc(id)}">${face(id)}<span><b>${esc(name(id))}</b><small>${esc(context(id))}</small></span></button>`).join('')||'<p class="hint">No one by that name yet.</p>';}
+function wireUp(field){const ids=Object.keys(tree.people).sort((a,b)=>name(a).localeCompare(name(b)));
+  const redraw=()=>{$('#list').innerHTML=multiHtml(ids,st[field],$('#find').value);$('#next').textContent=st[field].length?'Next':'Not sure — skip';};
+  $('#find').addEventListener('input',redraw);
+  $('#list').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;const id=b.dataset.id,l=st[field];
+    st[field]=l.includes(id)?l.filter(x=>x!==id):[...l,id].slice(-2);redraw();});}
+
+// ---------- the snapshot: where this person will sit, drawn plainly ----------
+const parentsOf=id=>{const p=tree.people[id];const u=p&&p.parentUnion&&tree.unions[p.parentUnion];return u?[u.a,u.b].filter(x=>tree.people[x]):[];};
+function kidsOf(parents){if(!parents.length)return[];const us=Object.entries(tree.unions).filter(([,u])=>parents.every(q=>u.a===q||u.b===q)).map(([id])=>id);
+  return Object.keys(tree.people).filter(id=>us.includes(tree.people[id].parentUnion));}
+const joinNames=l=>l.length<3?l.join(' and '):l.slice(0,-1).join(', ')+' and '+l[l.length-1];
+function snapshot(){
+  const sides=[['mother','motherText','motherParents','Mother'],['father','fatherText','fatherParents','Father']].map(([f,t,u,role])=>{
+    const id=st[f],text=id?'':st[t].trim();if(!id&&!text)return null;
+    return {id,text,role,gp:id?parentsOf(id):st[u].filter(x=>tree.people[x])};}).filter(Boolean);
+  const me=[st.first,st.middle,st.last,st.suffix].filter(Boolean).join(' ')||'You';
+  const card=(o)=>`<div class="sn${o.isNew?' new':''}${o.me?' me':''}"><span class="face">${o.img?`<img src="${o.img}" alt="">`:o.id&&tree.people[o.id]&&tree.people[o.id].photo?`<img src="/_blob/${esc(tree.people[o.id].photo)}" alt="">`:esc(o.ini)}</span>
+     <b>${esc(o.name)}</b><small>${esc(o.role)}${o.isNew?' · new':''}</small></div>`;
+  const ini=t=>t.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
+  const fromTree=(id,role)=>({id,name:name(id),role,ini:initials(id)});
+  const gpRow=sides.filter(x=>x.gp.length).map(x=>`<div class="sgrp"><span class="slbl">${x.role}’s parents</span><div class="scards">${x.gp.map(id=>card(fromTree(id,'Grandparent'))).join('')}</div></div>`).join('');
+  const parentRow=sides.map(x=>card(x.id?fromTree(x.id,x.role):{name:x.text,role:x.role,ini:ini(x.text),isNew:true})).join('');
+  const sibs=sides.every(x=>x.id)?kidsOf(sides.map(x=>x.id)):[];
+  const youRow=card({name:me,role:st.helper?'Being added':'You',ini:ini(me),img:st.photoUrl,isNew:true,me:true})
+    +(st.spouse?card(fromTree(st.spouse,'Married to')):st.spouseText.trim()?card({name:st.spouseText.trim(),role:'Married to',ini:ini(st.spouseText),isNew:true}):'');
+  const sibRow=sibs.length?`<div class="ssib"><span class="slbl">Brothers &amp; sisters on the tree</span>${sibs.slice(0,6).map(id=>`<span class="schip">${esc(name(id))}</span>`).join('')}${sibs.length>6?`<span class="schip">+${sibs.length-6} more</span>`:''}</div>`:'';
+  // the plain-words line underneath
+  const k=st.kind==='son'?['son','grandson']:st.kind==='daughter'?['daughter','granddaughter']:['child','grandchild'];
+  const pNames=sides.map(x=>x.id?name(x.id):x.text), gNames=[...new Set(sides.flatMap(x=>x.gp.map(name)))];
+  let line=`<b>${esc(me)}</b>`;
+  if(pNames.length)line+=` — ${k[0]} of ${esc(joinNames(pNames))}`;
+  if(gNames.length)line+=`${pNames.length?',':' —'} ${k[1]} of ${esc(joinNames(gNames))}`;
+  if(!pNames.length)line+=` — not connected to anyone yet. The family organizer will help find the right spot.`;
+  const lost=sides.filter(x=>!x.id&&!x.gp.length);
+  return `<div class="snap" aria-label="Where ${esc(me)} will appear on the tree">
+    ${gpRow?`<div class="srow">${gpRow}</div><i class="slink"></i>`:''}
+    ${sides.length?`<div class="srow"><div class="scards">${parentRow}</div></div><i class="slink"></i>`:''}
+    <div class="srow"><div class="scards">${youRow}</div></div>${sibRow}
+   </div>
+   <p class="sline">${line}.</p>
+   ${lost.length?`<p class="hint">${esc(lost.map(x=>x.text).join(' and '))} will be added as new, but not connected higher up yet. That’s OK — someone who knows can fill it in later.</p>`:''}`;}
+
 // ---------- the screens ----------
 const screens=[
  {id:'who',html:()=>`<h2>Who are you adding to the tree?</h2>
@@ -106,9 +161,10 @@ const screens=[
    <label class="hint">Middle name (optional)</label><input class="field" id="middle" value="${esc(st.middle)}" autocomplete="${st.helper?'off':'additional-name'}">
    <label class="hint">Last name</label><input class="field" id="last" value="${esc(st.last)}" autocomplete="${st.helper?'off':'family-name'}">
    <label class="hint">Jr., Sr., or III? (optional)</label><div class="sfx">${['','Jr.','Sr.','II','III','IV'].map(x=>`<button type="button" class="sfxb${st.suffix===x?' on':''}" data-sfx="${x}">${x||'None'}</button>`).join('')}</div>
+   <label class="hint">${st.helper?'Are they a son or a daughter?':'Are you a son or a daughter?'} (optional)</label><div class="sfx">${[['son','Son'],['daughter','Daughter']].map(([v,l])=>`<button type="button" class="sfxb${st.kind===v?' on':''}" data-kind="${v}">${l}</button>`).join('')}</div>
    <label class="hint">What does the family call ${W.them}? (optional)</label><input class="field" id="nick" value="${esc(st.nick)}" placeholder="e.g. Little Mac">
    <button class="go" id="next">Next</button><button class="link" id="back">Back</button>`,
-  wire:()=>{$('#first').focus();document.querySelectorAll('[data-sfx]').forEach(b=>b.onclick=()=>{st.suffix=b.dataset.sfx;document.querySelectorAll('[data-sfx]').forEach(x=>x.classList.toggle('on',x===b));});},save:()=>{st.first=$('#first').value.trim();st.middle=$('#middle').value.trim();st.last=$('#last').value.trim();st.nick=$('#nick').value.trim();},
+  wire:()=>{$('#first').focus();document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{st.kind=st.kind===b.dataset.kind?'':b.dataset.kind;document.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('on',x.dataset.kind===st.kind));});document.querySelectorAll('[data-sfx]').forEach(b=>b.onclick=()=>{st.suffix=b.dataset.sfx;document.querySelectorAll('[data-sfx]').forEach(x=>x.classList.toggle('on',x===b));});},save:()=>{st.first=$('#first').value.trim();st.middle=$('#middle').value.trim();st.last=$('#last').value.trim();st.nick=$('#nick').value.trim();},
   valid:()=>!!$('#first').value.trim()||'Please type a first name.'},
  {id:'photo',html:()=>`<h2>Let's take ${W.your} picture</h2><p class="hint">Hold the phone at arm's length, in good light.</p>
    ${st.photoUrl?`<img class="photo-preview" src="${st.photoUrl}" alt="">`:''}
@@ -122,7 +178,9 @@ const screens=[
   wire:()=>$('#born').focus(),save:()=>{st.born=$('#born').value.replace(/\D/g,'').slice(0,4);},
   valid:()=>{const v=$('#born').value.trim();return !v||/^(1[89]|20)\d\d$/.test(v)||'Please type a four-digit year, or leave it empty.';}},
  {id:'mother',html:()=>picker('mother','motherText',`Who is ${W.your} mother?`,'Tap her name. If she isn’t listed, choose “Not on this list”.','I don’t know — skip'),wire:()=>wirePicker('mother','motherText')},
+ {id:'motherUp',skip:()=>!!st.mother||!st.motherText.trim(),html:()=>upPicker('motherParents',st.motherText.trim(),'her'),wire:()=>wireUp('motherParents')},
  {id:'father',html:()=>picker('father','fatherText',`Who is ${W.your} father?`,'Tap his name. If he isn’t listed, choose “Not on this list”.','I don’t know — skip'),wire:()=>wirePicker('father','fatherText')},
+ {id:'fatherUp',skip:()=>!!st.father||!st.fatherText.trim(),html:()=>upPicker('fatherParents',st.fatherText.trim(),'his'),wire:()=>wireUp('fatherParents')},
  {id:'spouse',html:()=>picker('spouse','spouseText',`Who ${st.helper?'are they':'are you'} married to?`,'If no one, just skip.','Not married — skip'),wire:()=>wirePicker('spouse','spouseText')},
  {id:'keep',html:()=>`<h2>Is there a family keepsake with a story?</h2>
    <p class="hint">A ring, a quilt, a Bible, a recipe, a photograph — anything that carries a memory. This is optional.</p>
@@ -133,8 +191,10 @@ const screens=[
    <button class="go" id="next">Next</button><button class="link" id="back">Back</button>`,
   wire:()=>{$('#kcam').onclick=()=>{screens[step].save();pickPhoto('keep',true);};},save:()=>{st.keep.title=$('#kt').value.trim();st.keep.story=$('#ks').value.trim();}},
  {id:'review',html:()=>{const rel=(id,t)=>id?esc(name(id)):t?`${esc(t)} <span>(will be added)</span>`:'<span>Not given</span>';
-   return `<h2>Does this look right?</h2>
-   ${st.photoUrl?`<img class="photo-preview" src="${st.photoUrl}" alt="">`:''}
+   return `<h2>Is this the right spot on the tree?</h2>
+   <p class="hint">This is where ${st.helper?esc(st.first||'they'):'you'} will appear. New names have a dashed outline.</p>
+   ${snapshot()}
+   <details class="more"><summary>See everything ${st.helper?'you’re sending':'you entered'}</summary>
    <div class="summary">
     <div><span>Name</span><b>${esc([st.first,st.middle,st.last,st.suffix].filter(Boolean).join(' '))}</b>${st.nick?` “${esc(st.nick)}”`:''}</div>
     <div><span>Born</span>${st.born?esc(st.born):'<span>Not given</span>'}</div>
@@ -143,10 +203,10 @@ const screens=[
     <div><span>Married to</span>${rel(st.spouse,st.spouseText)}</div>
     ${st.keep.title?`<div><span>Keepsake</span><b>${esc(st.keep.title)}</b><br>${esc(st.keep.story)}</div>`:''}
     ${st.helper?`<div><span>Sent in by</span>${esc(st.helperName)}</div>`:''}
-   </div>
+   </div></details>
    <p id="err" class="error hidden" role="alert"></p>
-   <button class="go" id="send">Send to the family tree</button>
-   <button class="link" id="back">Go back and change something</button>`;},
+   <button class="go" id="send">${st.helper?'Yes, that’s right — send it':'Yes, this is me — send it'}</button>
+   <button class="go secondary" id="back">Something’s not right — go back</button>`;},
   wire:()=>{$('#send').onclick=send;}},
  {id:'done',html:()=>`<h2>Thank you${st.helper?'':', '+esc(st.first)}!</h2>
    <p class="big" style="font-weight:400">${esc(st.first)} will appear on the tree once the family organizer checks it.</p>
@@ -174,12 +234,13 @@ async function send(){const b=$('#send');b.disabled=true;b.textContent='Sending�
     const body={kind:'intake',submitter:st.helper?st.helperName:`${st.first} ${st.last}`.trim(),helper:!!st.helper,
       person:{first:st.first,middle:st.middle,last:st.last,suffix:st.suffix,nick:st.nick,born:st.born,photo},
       parents:[st.mother,st.father].filter(Boolean),mother:st.mother,father:st.father,motherText:st.mother?'':st.motherText,fatherText:st.father?'':st.fatherText,
+      motherParents:st.mother?[]:st.motherParents,fatherParents:st.father?[]:st.fatherParents,
       spouse:st.spouse,spouseText:st.spouse?'':st.spouseText,
       heirloom:st.keep.title?{title:st.keep.title,story:st.keep.story,photo:kphoto}:null};
     const r=await fetch('/api/submissions',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),credentials:'same-origin'});
     const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'That didn’t send. Please try again.');
     go(screens.findIndex(s=>s.id==='done'));
-  }catch(e){$('#err').textContent=e.message+' Check the internet connection and tap Send again.';$('#err').classList.remove('hidden');b.disabled=false;b.textContent='Send to the family tree';}}
+  }catch(e){$('#err').textContent=e.message+' Check the internet connection and tap Send again.';$('#err').classList.remove('hidden');b.disabled=false;b.textContent='Try sending again';}}
 
 (async()=>{const r=await fetch('/api/tree',{credentials:'same-origin'});
   if(r.status===401){location.href='/join?next=/add';return;}
