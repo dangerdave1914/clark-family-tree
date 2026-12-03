@@ -1703,7 +1703,10 @@ const Paint=(()=>{
    ctx.bezierCurveTo(x+tw*.66,base-th*.68,x+tw*.54,base-th*.28,x+tw*1.06,base+size*.01);
    ctx.closePath();
    ctx.fillStyle=rgba(BK.dark);ctx.fill();
-   ctx.strokeStyle=rgba(BK.ink,.9);ctx.lineWidth=Math.max(1,K*1.2);ctx.stroke();
+   // ink the two sides only: a line across the top read as a shadow strip where the branches begin
+   ctx.strokeStyle=rgba(BK.ink,.9);ctx.lineWidth=Math.max(1,K*1.2);
+   ctx.beginPath();ctx.moveTo(x-tw*1.02,base+size*.01);ctx.bezierCurveTo(x-tw*.54,base-th*.28,x-tw*.64,base-th*.72,x-tw*.52,base-th);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(x+tw*.54,base-th);ctx.bezierCurveTo(x+tw*.66,base-th*.68,x+tw*.54,base-th*.28,x+tw*1.06,base+size*.01);ctx.stroke();
 
    const ribs=26;
    for(let i=0;i<ribs;i++){
@@ -1751,8 +1754,8 @@ const Paint=(()=>{
      grow(x+Math.cos(ang)*tw*.26,topY+size*.02,ang,size*(.44+horiz*.22),tw*(.60-horiz*.12),4);
    }
 
-   const drawLimbs=(filter,col,w,off)=>{ctx.lineCap='round';ctx.lineJoin='round';for(const L of limbs){if(!filter(L))continue;const n=L.pts.length-1;
-     for(let k=0;k<n;k++){const [x0,y0]=L.pts[k],[x1,y1]=L.pts[k+1];ctx.beginPath();ctx.moveTo(x0+off*L.thick,y0-off*L.thick*.5);ctx.lineTo(x1+off*L.thick,y1-off*L.thick*.5);
+   const drawLimbs=(filter,col,w,off,skipJoin)=>{ctx.lineCap='round';ctx.lineJoin='round';for(const L of limbs){if(!filter(L))continue;const n=L.pts.length-1;
+     for(let k=0;k<n;k++){if(skipJoin&&k===0&&L.depth===4)continue;const [x0,y0]=L.pts[k],[x1,y1]=L.pts[k+1];ctx.beginPath();ctx.moveTo(x0+off*L.thick,y0-off*L.thick*.5);ctx.lineTo(x1+off*L.thick,y1-off*L.thick*.5);
        ctx.lineWidth=Math.max(.65,L.thick*(1-k/n*.45)*w);ctx.strokeStyle=col;ctx.stroke();}}};
 
    const leaves=P.leaf;
@@ -1787,10 +1790,19 @@ const Paint=(()=>{
    const out=c=>Math.atan2((c.y-crownY)*1.4,c.x-x);
 
    if(leaves)for(const c of clusters){const baseA=out(c);for(let k=0;k<13;k++){const a=baseA+(r()-.5)*2.8;spray(c.x+(r()-.5)*c.s*.36,c.y+(r()-.5)*c.s*.32,a,c.s*(.52+r()*.42),c.s*.32,backCol,null,leaves.ink,null);}}
-   drawLimbs(()=>true,rgba(BK.ink),1.08,0);
+   drawLimbs(()=>true,rgba(BK.ink),1.08,0,true);
    drawLimbs(()=>true,rgba(BK.dark),.92,0);
    drawLimbs(L=>L.depth>=2,rgba(BK.mid,.95),.48,.16);
    drawLimbs(L=>L.depth>=2,rgba(BK.hi,.75),.20,.30);
+   // Carry the trunk's ribs up into each big limb, starting from the root flare, so trunk and branches read as one piece of wood
+   {const mains=limbs.filter(L=>L.depth===4);ctx.lineCap='round';
+    mains.forEach((L,i)=>{const [mx,my]=L.pts[1],[nx,ny]=L.pts[2];
+      for(const o of [-.32,0,.32]){const u=Math.max(-1,Math.min(1,(mains.length>1?i/(mains.length-1)*2-1:0)*.8+o*.25));
+        const botX=x+u*tw*.96,midX=x+u*tw*.54+Math.sin(u*3.5)*tw*.08,topX=x+u*tw*.48;
+        const col=u>.32?BK.hi:u>-.05?BK.lit:u>-.45?BK.mid:BK.ink;
+        ctx.beginPath();ctx.moveTo(botX,base+size*.008);ctx.bezierCurveTo(midX-tw*.05,base-th*.3,midX,base-th*.65,topX,base-th);
+        ctx.bezierCurveTo(topX+(mx-topX)*.35,base-th-(base-th-my)*.2,mx+o*L.thick*.3,my+L.thick*.3,(mx+nx)/2+o*L.thick*.3,(my+ny)/2);
+        ctx.strokeStyle=rgba(col,u>.2?.8:.72);ctx.lineWidth=Math.max(.65,tw*(u>.25?.038:.028));ctx.stroke();}});}
    if(leaves)for(const c of clusters){const baseA=out(c);
      for(let k=0;k<11;k++){const a=baseA+(r()-.5)*2.5-(k<5?.42:0);spray(c.x+(r()-.5)*c.s*.32,c.y-c.s*.06+(r()-.5)*c.s*.26,a,c.s*(.46+r()*.38),c.s*.31,frontCol,frontVein,leaves.ink,rgba(BK.ink,.85));}
      if(P.blossom)for(let k=0;k<5;k++){const a=-r()*Math.PI,d=c.s*r()*.7;disc(ctx,c.x+Math.cos(a)*d,c.y+Math.sin(a)*d*.55,c.s*.045,P.blossom,1);}}
@@ -1861,7 +1873,7 @@ const Paint=(()=>{
 })();
 /* Paintings are saved on the device after the first time, so later opens show them instantly.
    A new copy is painted only when the screen shape, the theme or the painting itself changes. */
-const PAINT_VER='p11';   // bump to make every device throw away its saved paintings
+const PAINT_VER='p12';   // bump to make every device throw away its saved paintings
 // A painting that came out black or empty (a phone can drop the drawing surface while the app is in the background)
 // must never be saved or shown. Sample a handful of points; real paintings are never near-black at most of them.
 function looksBlank(canvas){try{const x=sceneCtx(canvas),w=canvas.width,h=canvas.height;if(!w||!h)return true;let bad=0;
