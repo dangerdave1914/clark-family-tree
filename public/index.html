@@ -1642,10 +1642,30 @@ const Paint=(()=>{
    }
  }
 
+ function drawKnot(ctx,kx,ky,rx,ry,ang,BK){
+   const ca=Math.cos(ang),sa=Math.sin(ang);
+   // Outer concentric bark rings warping around the knot
+   for(let ring=2;ring>=0;ring--){
+     const s=1+ring*.42;
+     ctx.beginPath();
+     ctx.ellipse(kx,ky,rx*s,ry*s,ang,0,TAU);
+     ctx.strokeStyle=rgba(ring===0?BK.ink:ring===1?BK.lit:BK.mid,.72-ring*.15);
+     ctx.lineWidth=Math.max(.55,rx*(ring===0?.24:.14));
+     ctx.stroke();
+   }
+   // Deep dark knot eye & sunlit lower lip
+   ctx.beginPath();ctx.ellipse(kx,ky,rx*.65,ry*.65,ang,0,TAU);
+   ctx.fillStyle=rgba(BK.ink,.92);ctx.fill();
+   ctx.beginPath();ctx.ellipse(kx+rx*.18*ca,ky+ry*.18*sa,rx*.75,ry*.75,ang,.15,Math.PI-.15);
+   ctx.strokeStyle=rgba(BK.hi,.68);ctx.lineWidth=Math.max(.5,rx*.16);ctx.stroke();
+ }
+
  function oak(ctx,r,P,x,base,size,hero){
-   const tw=size*.38,th=size*.60,crownY=base-th-size*.38,crx=size*1.32,cry=size*.78;
+   const leaves=P.leaf;
+   const tw=size*.37,th=size*.58,crownY=base-th-size*.38,crx=size*(leaves?1.32:1.05),cry=size*(leaves?.78:.84);
    const BK={ink:'#191610',dark:'#2d281d',mid:'#544c37',lit:'#8e8362',hi:'#b8ad88'};
 
+   // Engraved ground shadow & horizontal stippled earth lines
    soft(ctx,x+size*.06,base+size*.022,size*1.45,size*.09,'#182214',.36);
    ctx.strokeStyle=rgba(BK.ink,.36);
    ctx.lineWidth=Math.max(.6,K*.8);
@@ -1656,6 +1676,7 @@ const Paint=(()=>{
      ctx.beginPath();ctx.moveTo(gx-span*.35,gy);ctx.lineTo(gx+span*.35,gy);ctx.stroke();
    }
 
+   // Tapered, curving buttress roots
    const rootSpecs=[];
    for(let i=0;i<9;i++){
      const side=i%2?1:-1;
@@ -1696,72 +1717,90 @@ const Paint=(()=>{
      ctx.stroke();
    }
 
-   ctx.beginPath();
-   ctx.moveTo(x-tw*1.02,base+size*.01);
-   ctx.bezierCurveTo(x-tw*.54,base-th*.28,x-tw*.64,base-th*.72,x-tw*.52,base-th);
-   ctx.lineTo(x+tw*.54,base-th);
-   ctx.bezierCurveTo(x+tw*.66,base-th*.68,x+tw*.54,base-th*.28,x+tw*1.06,base+size*.01);
-   ctx.closePath();
-   ctx.fillStyle=rgba(BK.dark);ctx.fill();
-   // ink the two sides only: a line across the top read as a shadow strip where the branches begin
-   ctx.strokeStyle=rgba(BK.ink,.9);ctx.lineWidth=Math.max(1,K*1.2);
-   ctx.beginPath();ctx.moveTo(x-tw*1.02,base+size*.01);ctx.bezierCurveTo(x-tw*.54,base-th*.28,x-tw*.64,base-th*.72,x-tw*.52,base-th);ctx.stroke();
-   ctx.beginPath();ctx.moveTo(x+tw*.54,base-th);ctx.bezierCurveTo(x+tw*.66,base-th*.68,x+tw*.54,base-th*.28,x+tw*1.06,base+size*.01);ctx.stroke();
-
-   const ribs=26;
-   for(let i=0;i<ribs;i++){
-     const u=(i/(ribs-1))*2-1;
-     const topX=x+u*tw*.48;
-     const midX=x+u*tw*.54 + Math.sin(u*3.5)*tw*.08;
-     const botX=x+u*tw*.96;
-     ctx.beginPath();
-     ctx.moveTo(topX,base-th);
-     ctx.bezierCurveTo(midX,base-th*.65,midX-tw*.05,base-th*.3,botX,base+size*.008);
-     const col=u>.32?BK.hi:u>-.05?BK.lit:u>-.45?BK.mid:BK.ink;
-     ctx.strokeStyle=rgba(col,u>.2?.82:.75);
-     ctx.lineWidth=Math.max(.65,tw*(u>.25?.038:.028));
-     ctx.stroke();
-   }
-   ctx.strokeStyle=rgba(BK.ink,.65);
-   ctx.lineWidth=Math.max(.55,K*.7);
-   for(let i=0;i<42;i++){
-     const t=r(),y=base-t*th*.94;
-     const hw=tw*(.5+(1-t)*.45);
-     const xStart=x-hw*(.35+r()*.62);
-     const xEnd=xStart+hw*(.15+r()*.28);
-     ctx.beginPath();ctx.moveTo(xStart,y);ctx.lineTo(xEnd,y+th*.012);ctx.stroke();
-   }
-
-   const limbs=[],tips=[];
+   // Build gnarled limbs FIRST so the trunk collar merges seamlessly into their exact launch trajectories
+   const limbs=[],tips=[],primaries=[];
    const leafFloorY=base-th*.92;
-   function grow(x0,y0,ang,len,thick,depth){const pts=[[x0,y0]];let px=x0,py=y0,a=ang;const segs=4;
+   function grow(x0,y0,ang,len,thick,depth,rootIdx){
+     const pts=[[x0,y0]];let px=x0,py=y0,a=ang;const segs=4;
      for(let k=0;k<segs;k++){
-       a+=(r()-.5)*.50;
+       a+=(r()-.5)*.48;
        if(py>crownY+cry*.22 && Math.sin(a)>-.1)a-=.42*Math.sign(Math.cos(a)||1);
        const l=len/segs*(.82+r()*.34);px+=Math.cos(a)*l;py+=Math.sin(a)*l;
-       if(py>leafFloorY){py=leafFloorY;a=Math.cos(a)>=0?-.28:-Math.PI+.28;}
+       if(leaves && py>leafFloorY){py=leafFloorY;a=Math.cos(a)>=0?-.28:-Math.PI+.28;}
        const dx=(px-x)/crx,dy=(py-crownY)/cry;
        if(dx*dx+dy*dy>.90){a+=(px>x?-1:1)*.44;if(py>crownY+cry*.26)a-=.38*(px>x?1:-1);}
-       pts.push([px,py]);}
-     limbs.push({pts,thick,depth});
+       pts.push([px,py]);
+     }
+     const L={pts,thick,depth,rootIdx};
+     limbs.push(L);
+     if(depth===4)primaries.push(L);
      if(depth<=1){tips.push({x:px,y:Math.min(py,leafFloorY-size*.06)});return;}
      if(depth===2)tips.push({x:pts[3][0],y:Math.min(pts[3][1],leafFloorY-size*.06),inner:true});
      const kids=depth>2?2+(r()<.48?1:0):2;
-     for(let c=0;c<kids;c++){const spread=(c-(kids-1)/2)*(.48+r()*.22);grow(px,py,a+spread,len*(.65+r()*.11),thick*(.58+r()*.08),depth-1);}}
-   const topY=base-th;
-   for(const m of [-2.42,-2.05,-1.72,-1.38,-1.04,-0.72]){
-     const ang=m+(r()-.5)*.12;const horiz=Math.abs(Math.cos(ang));
-     grow(x+Math.cos(ang)*tw*.26,topY+size*.02,ang,size*(.44+horiz*.22),tw*(.60-horiz*.12),4);
+     for(let c=0;c<kids;c++){const spread=(c-(kids-1)/2)*(.46+r()*.22);grow(px,py,a+spread,len*(.65+r()*.11),thick*(.58+r()*.08),depth-1,rootIdx);}
    }
 
-   const drawLimbs=(filter,col,w,off,skipJoin)=>{ctx.lineCap='round';ctx.lineJoin='round';for(const L of limbs){if(!filter(L))continue;const n=L.pts.length-1;
-     for(let k=0;k<n;k++){if(skipJoin&&k===0&&L.depth===4)continue;const [x0,y0]=L.pts[k],[x1,y1]=L.pts[k+1];ctx.beginPath();ctx.moveTo(x0+off*L.thick,y0-off*L.thick*.5);ctx.lineTo(x1+off*L.thick,y1-off*L.thick*.5);
-       ctx.lineWidth=Math.max(.65,L.thick*(1-k/n*.45)*w);ctx.strokeStyle=col;ctx.stroke();}}};
+   // More compact, upright primary angles in winter so bare branches don't sprawl like a spider
+   const mainAngles=leaves?[-2.40,-2.04,-1.72,-1.38,-1.04,-0.74]:[-2.22,-1.94,-1.68,-1.42,-1.16,-0.90];
+   const topY=base-th;
+   mainAngles.forEach((m,idx)=>{
+     const u=(idx/(mainAngles.length-1))*2-1; // -1 left -> +1 right
+     const ang=m+(r()-.5)*.10;
+     const horiz=Math.abs(Math.cos(ang));
+     const sx0=x+u*tw*.32;
+     const sy0=topY+Math.abs(u)*th*.06;
+     grow(sx0,sy0,ang,size*((leaves?.44:.38)+horiz*.18),tw*(.58-horiz*.10),4,idx);
+   });
 
-   const leaves=P.leaf;
+   // Unified trunk silhouette that rises directly into the outer primary boughs (no flat cup rim!)
+   const leftL=primaries[0],rightL=primaries[primaries.length-1];
+   const lMid=leftL.pts[1],rMid=rightL.pts[1];
+   ctx.beginPath();
+   ctx.moveTo(x-tw*1.02,base+size*.01);
+   ctx.bezierCurveTo(x-tw*.54,base-th*.30,x-tw*.62,base-th*.72,lMid[0]-leftL.thick*.46,lMid[1]+leftL.thick*.2);
+   // Follow the upper saddle across the inner bough bases so there is zero horizontal seam
+   for(let i=0;i<primaries.length;i++){
+     const p0=primaries[i].pts[0],p1=primaries[i].pts[1];
+     ctx.lineTo((p0[0]+p1[0])*.5,(p0[1]+p1[1])*.5);
+   }
+   ctx.lineTo(rMid[0]+rightL.thick*.46,rMid[1]+rightL.thick*.2);
+   ctx.bezierCurveTo(x+tw*.64,base-th*.70,x+tw*.54,base-th*.30,x+tw*1.06,base+size*.01);
+   ctx.closePath();
+   ctx.fillStyle=rgba(BK.dark);ctx.fill();
+
+   // Outline ONLY the left and right outer trunk sides (never across the top)
+   ctx.strokeStyle=rgba(BK.ink,.9);ctx.lineWidth=Math.max(1,K*1.2);
+   ctx.beginPath();
+   ctx.moveTo(x-tw*1.02,base+size*.01);
+   ctx.bezierCurveTo(x-tw*.54,base-th*.30,x-tw*.62,base-th*.72,lMid[0]-leftL.thick*.46,lMid[1]+leftL.thick*.2);
+   ctx.stroke();
+   ctx.beginPath();
+   ctx.moveTo(x+tw*1.06,base+size*.01);
+   ctx.bezierCurveTo(x+tw*.64,base-th*.70,x+tw*.54,base-th*.30,rMid[0]+rightL.thick*.46,rMid[1]+rightL.thick*.2);
+   ctx.stroke();
+
+   // Helper for limbs: skip outer ink stroke on segment 0 of primary limbs so they blend seamlessly out of the trunk
+   const drawLimbs=(filter,col,w,off,skipRootCollar=false)=>{
+     ctx.lineCap='round';ctx.lineJoin='round';
+     for(const L of limbs){
+       if(!filter(L))continue;
+       const n=L.pts.length-1;
+       for(let k=0;k<n;k++){
+         if(skipRootCollar && L.depth===4 && k===0)continue;
+         const [x0,y0]=L.pts[k],[x1,y1]=L.pts[k+1];
+         ctx.beginPath();
+         ctx.moveTo(x0+off*L.thick,y0-off*L.thick*.5);
+         ctx.lineTo(x1+off*L.thick,y1-off*L.thick*.5);
+         ctx.lineWidth=Math.max(.65,L.thick*(1-k/n*.45)*w);
+         ctx.strokeStyle=col;ctx.stroke();
+       }
+     }
+   };
+
+   // 1) Back foliage sprays
    let clusters=[];
    if(leaves){
-     const maxClusterY=leafFloorY-size*.08;
+     const maxClusterY=leafFloorY-size*.18;
      const cand=tips.map(t=>({x:t.x,y:Math.min(t.y,maxClusterY),s:size*(t.inner?.27:.24)*(.86+r()*.3)}));
      for(let i=0;i<14;i++){const a=-Math.PI*(.10+r()*.80),d=.28+Math.sqrt(r())*.62;
        cand.push({x:x+Math.cos(a)*crx*d,y:Math.min(maxClusterY,crownY+Math.sin(a)*cry*d*.82),s:size*(.23+r()*.07)});}
@@ -1790,19 +1829,36 @@ const Paint=(()=>{
    const out=c=>Math.atan2((c.y-crownY)*1.4,c.x-x);
 
    if(leaves)for(const c of clusters){const baseA=out(c);for(let k=0;k<13;k++){const a=baseA+(r()-.5)*2.8;spray(c.x+(r()-.5)*c.s*.36,c.y+(r()-.5)*c.s*.32,a,c.s*(.52+r()*.42),c.s*.32,backCol,null,leaves.ink,null);}}
-   drawLimbs(()=>true,rgba(BK.ink),1.08,0,true);
-   drawLimbs(()=>true,rgba(BK.dark),.92,0);
-   drawLimbs(L=>L.depth>=2,rgba(BK.mid,.95),.48,.16);
-   drawLimbs(L=>L.depth>=2,rgba(BK.hi,.75),.20,.30);
-   // Carry the trunk's ribs up into each big limb, starting from the root flare, so trunk and branches read as one piece of wood
-   {const mains=limbs.filter(L=>L.depth===4);ctx.lineCap='round';
-    mains.forEach((L,i)=>{const [mx,my]=L.pts[1],[nx,ny]=L.pts[2];
-      for(const o of [-.32,0,.32]){const u=Math.max(-1,Math.min(1,(mains.length>1?i/(mains.length-1)*2-1:0)*.8+o*.25));
-        const botX=x+u*tw*.96,midX=x+u*tw*.54+Math.sin(u*3.5)*tw*.08,topX=x+u*tw*.48;
-        const col=u>.32?BK.hi:u>-.05?BK.lit:u>-.45?BK.mid:BK.ink;
-        ctx.beginPath();ctx.moveTo(botX,base+size*.008);ctx.bezierCurveTo(midX-tw*.05,base-th*.3,midX,base-th*.65,topX,base-th);
-        ctx.bezierCurveTo(topX+(mx-topX)*.35,base-th-(base-th-my)*.2,mx+o*L.thick*.3,my+L.thick*.3,(mx+nx)/2+o*L.thick*.3,(my+ny)/2);
-        ctx.strokeStyle=rgba(col,u>.2?.8:.72);ctx.lineWidth=Math.max(.65,tw*(u>.25?.038:.028));ctx.stroke();}});}
+
+   // 2) Limbs base & shading (skipping collar outline at trunk junction so wood flows continuously)
+   drawLimbs(()=>true,rgba(BK.ink),1.06,0,true);
+   drawLimbs(()=>true,rgba(BK.dark),.92,0,false);
+   drawLimbs(L=>L.depth>=2,rgba(BK.mid,.95),.48,.16,false);
+   drawLimbs(L=>L.depth>=2,rgba(BK.hi,.75),.20,.30,false);
+
+   // 3) Organic wood grain flowing continuously from root flare UP INTO the diverging primary branches
+   const grainCount=22;
+   for(let i=0;i<grainCount;i++){
+     const u=(i/(grainCount-1))*2-1; // -1 left -> +1 right
+     const targetL=primaries[Math.min(primaries.length-1,Math.floor(((u+1)*.5)*primaries.length))];
+     const p0=targetL.pts[0],p1=targetL.pts[1],p2=targetL.pts[2];
+     const botX=x+u*tw*.94;
+     const midX=x+u*tw*.50+Math.sin(u*3.2)*tw*.07;
+     const offset=(u-((targetL.rootIdx/(primaries.length-1))*2-1))*targetL.thick*.35;
+     ctx.beginPath();
+     ctx.moveTo(botX,base+size*.006);
+     ctx.bezierCurveTo(midX,base-th*.42,p0[0]+offset,p0[1]+th*.06,p1[0]+offset*.8,p1[1]);
+     ctx.quadraticCurveTo(p1[0]+(p2[0]-p1[0])*.45+offset*.5,p1[1]+(p2[1]-p1[1])*.45,p2[0]+offset*.3,p2[1]);
+     const col=u>.32?BK.hi:u>-.05?BK.lit:u>-.45?BK.mid:BK.ink;
+     ctx.strokeStyle=rgba(col,u>.2?.78:.70);
+     ctx.lineWidth=Math.max(.6,tw*(u>.25?.032:.024));
+     ctx.stroke();
+   }
+
+   // 4) One small knot off to the side (two side by side read as a face)
+   drawKnot(ctx,x+tw*.30,base-th*.36,tw*.07,th*.055,.22,BK);
+
+   // 5) Foreground intaglio leaf sprays with crisp outlines & internal venation
    if(leaves)for(const c of clusters){const baseA=out(c);
      for(let k=0;k<11;k++){const a=baseA+(r()-.5)*2.5-(k<5?.42:0);spray(c.x+(r()-.5)*c.s*.32,c.y-c.s*.06+(r()-.5)*c.s*.26,a,c.s*(.46+r()*.38),c.s*.31,frontCol,frontVein,leaves.ink,rgba(BK.ink,.85));}
      if(P.blossom)for(let k=0;k<5;k++){const a=-r()*Math.PI,d=c.s*r()*.7;disc(ctx,c.x+Math.cos(a)*d,c.y+Math.sin(a)*d*.55,c.s*.045,P.blossom,1);}}
@@ -1810,7 +1866,7 @@ const Paint=(()=>{
      ctx.lineCap='round';for(const L of limbs){const n=L.pts.length-1;for(let k=0;k<n;k++){const [x0,y0]=L.pts[k],[x1,y1]=L.pts[k+1];if(Math.abs(y1-y0)>Math.abs(x1-x0)*1.6)continue;
        ctx.beginPath();ctx.moveTo(x0,y0-L.thick*.42);ctx.lineTo(x1,y1-L.thick*.38);ctx.lineWidth=Math.max(.8,L.thick*.32);ctx.strokeStyle=rgba(P.snow,.95);ctx.stroke();}}
      for(const t of tips){disc(ctx,t.x,t.y-2*K,size*.018,P.snow,.9);}}
-   if(SEASON.holiday)lights(ctx,r,limbs,size,x,crownY,SEASON.holiday==='christmas');
+   if(SEASON.holiday){const treeTop=Math.min(...limbs.flatMap(L=>L.pts.map(q=>q[1])));lights(ctx,r,limbs,size,x,treeTop+cryOf(size)-size*.02,SEASON.holiday==='christmas');}
    return {x,y:crownY};
  }
  const cryOf=size=>size*.78;
@@ -1873,7 +1929,7 @@ const Paint=(()=>{
 })();
 /* Paintings are saved on the device after the first time, so later opens show them instantly.
    A new copy is painted only when the screen shape, the theme or the painting itself changes. */
-const PAINT_VER='p12';   // bump to make every device throw away its saved paintings
+const PAINT_VER='p13';   // bump to make every device throw away its saved paintings
 // A painting that came out black or empty (a phone can drop the drawing surface while the app is in the background)
 // must never be saved or shown. Sample a handful of points; real paintings are never near-black at most of them.
 function looksBlank(canvas){try{const x=sceneCtx(canvas),w=canvas.width,h=canvas.height;if(!w||!h)return true;let bad=0;
