@@ -17,6 +17,7 @@ import indexHtml from '../public/index.html';
 import joinHtml from '../public/join.html';
 import addHtml from '../public/add.html';
 import planHtml from '../public/plan.html';
+import meHtml from '../public/me.html';
 import adminHtml from '../public/admin.html';
 import familyCss from '../public/family.css';
 import shimJs from '../public/shim.js';
@@ -32,6 +33,7 @@ const PAGES = {
   '/': [indexHtml, 'text/html; charset=utf-8'], '/index.html': [indexHtml, 'text/html; charset=utf-8'],
   '/join': [joinHtml, 'text/html; charset=utf-8'], '/join.html': [joinHtml, 'text/html; charset=utf-8'],
   '/add': [addHtml, 'text/html; charset=utf-8'], '/add.html': [addHtml, 'text/html; charset=utf-8'],
+  '/me': [meHtml, 'text/html; charset=utf-8'],
   '/plan': [planHtml, 'text/html; charset=utf-8'], '/plan.html': [planHtml, 'text/html; charset=utf-8'],
   '/admin': [adminHtml, 'text/html; charset=utf-8'], '/admin.html': [adminHtml, 'text/html; charset=utf-8'],
   '/family.css': [familyCss, 'text/css; charset=utf-8'],
@@ -144,6 +146,19 @@ async function isMember(request, env) {
   if (!env.FAMILY_CODE) return false;
   const c = readCookie(request, 'fam');
   return !!c && safeEqual(c, await memberCookieValue(env));
+}
+// ---------- personal sign-in ----------
+const INVITE_DAYS = 14;
+const sha256 = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+const randomToken = () => { const b = crypto.getRandomValues(new Uint8Array(24)); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+// Which person on the tree this phone is signed in as, or null.
+async function whoAmI(request, env) {
+  const c = readCookie(request, 'who');
+  if (!c || c.length > 64) return null;
+  const row = await env.DB.prepare('SELECT s.person, s.last_seen FROM sessions s JOIN people p ON p.id = s.person WHERE s.id_hash=? AND s.revoked=0').bind(await sha256(c)).first();
+  if (!row) return null;
+  if (Date.now() - row.last_seen > 864e5) await env.DB.prepare('UPDATE sessions SET last_seen=? WHERE id_hash=?').bind(Date.now(), await sha256(c)).run();
+  return row.person;
 }
 function isAdmin(request, env) {
   if (!env.ADMIN_TOKEN) return false;
@@ -321,6 +336,9 @@ async function applyUnlink(env, s) {
 async function mergePeople(env, keepId, dupId) {
   if (keepId === dupId) throw new Error('That’s the same entry.');
   const keep = await getPerson(env, keepId), dup = await getPerson(env, dupId);
+  if (!keep || !dup) throw new Error('One of those entries is no longer on the tree.');
+  // a relative signed in as the duplicate stays signed in, now as the kept entry
+  await env.DB.batch([env.DB.prepare('UPDATE sessions SET person=? WHERE person=?').bind(keepId, dupId), env.DB.prepare('UPDATE invites SET person=? WHERE person=?').bind(keepId, dupId)]);
   // Fill gaps in the kept record from the duplicate.
   const sets = [], vals = [];
   for (const k of ['middle', 'last', 'suffix', 'nick', 'born', 'died', 'notes', 'photo']) if (!keep[k] && dup[k]) { sets.push(`${k}=?`); vals.push(dup[k]); }
@@ -584,7 +602,37 @@ export default {
         const v = await memberCookieValue(env);
         return json({ ok: true }, 200, { 'set-cookie': `fam=${v}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax` });
       }
-      if (path === '/api/me') return json({ member: await isMember(request, env), admin: isAdmin(request, env) });
+      if (path === '/api/me') {
+        const person = await whoAmI(request, env);
+        const p = person ? await getPerson(env, person) : null;
+        return json({ member: await isMember(request, env), admin: isAdmin(request, env), person, name: p ? fullName(p) : null });
+      }
+      // A personal link: one use, then this phone is signed in as that relative (and joined to the family).
+      if (path === '/api/claim-invite' && method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const t = String(body.token || '');
+        if (!t || t.length > 64) return fail('That link isn’t complete. Ask the organizer for a new one.');
+        const inv = await env.DB.prepare('SELECT * FROM invites WHERE token_hash=?').bind(await sha256(t)).first();
+        if (!inv) return fail('That link isn’t valid. Ask the organizer for a new one.', 404);
+        if (inv.used_at) return fail('That link was already used. Ask the organizer for a new one.', 410);
+        if (inv.expires_at < Date.now()) return fail('That link has expired. Ask the organizer for a new one.', 410);
+        const p = await getPerson(env, inv.person);
+        if (!p) return fail('That person is no longer on the tree.', 404);
+        const sid = randomToken(), now = Date.now();
+        await env.DB.batch([
+          env.DB.prepare('UPDATE invites SET used_at=? WHERE token_hash=? AND used_at IS NULL').bind(now, inv.token_hash),
+          env.DB.prepare('INSERT INTO sessions (id_hash,person,created_at,last_seen,revoked) VALUES (?,?,?,?,0)').bind(await sha256(sid), inv.person, now, now),
+        ]);
+        const headers = new Headers(JSON_HEADERS);
+        headers.append('set-cookie', `who=${sid}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`);
+        if (env.FAMILY_CODE) headers.append('set-cookie', `fam=${await memberCookieValue(env)}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`);
+        return new Response(JSON.stringify({ ok: true, person: inv.person, name: fullName(p) }), { status: 200, headers });
+      }
+      if (path === '/api/signout-me' && method === 'POST') {
+        const c = readCookie(request, 'who');
+        if (c) await env.DB.prepare('UPDATE sessions SET revoked=1 WHERE id_hash=?').bind(await sha256(c)).run();
+        return json({ ok: true }, 200, { 'set-cookie': 'who=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax' });
+      }
 
       const member = await isMember(request, env);
       const admin = isAdmin(request, env);
@@ -655,6 +703,28 @@ export default {
       if (path.startsWith('/api/admin/')) {
         if (!admin) return fail('Organizer password needed.', 401);
         if (path === '/api/admin/check') return json({ ok: true });
+        if (path === '/api/admin/invite' && method === 'POST') {
+          const b = await request.json().catch(() => ({}));
+          const p = await getPerson(env, b.person);
+          if (!p) return fail('That person is no longer on the tree.', 404);
+          const t = randomToken(), now = Date.now();
+          await env.DB.prepare('INSERT INTO invites (token_hash,person,created_at,expires_at,used_at) VALUES (?,?,?,?,NULL)').bind(await sha256(t), p.id, now, now + INVITE_DAYS * 864e5).run();
+          return json({ ok: true, url: `${url.origin}/me?t=${t}`, name: fullName(p), days: INVITE_DAYS });
+        }
+        if (path === '/api/admin/signin-status' && method === 'GET') {
+          const id = url.searchParams.get('person');
+          const s = await env.DB.prepare('SELECT COUNT(*) AS n, MAX(last_seen) AS seen FROM sessions WHERE person=? AND revoked=0').bind(id).first();
+          const i = await env.DB.prepare('SELECT COUNT(*) AS n FROM invites WHERE person=? AND used_at IS NULL AND expires_at>?').bind(id, Date.now()).first();
+          return json({ phones: s.n, lastSeen: s.seen, openLinks: i.n });
+        }
+        if (path === '/api/admin/signout-person' && method === 'POST') {
+          const b = await request.json().catch(() => ({}));
+          await env.DB.batch([
+            env.DB.prepare('UPDATE sessions SET revoked=1 WHERE person=?').bind(b.person),
+            env.DB.prepare('DELETE FROM invites WHERE person=? AND used_at IS NULL').bind(b.person),
+          ]);
+          return json({ ok: true });
+        }
         if (path === '/api/admin/intakes' && method === 'GET') {
           const rows = (await env.DB.prepare('SELECT * FROM intakes ORDER BY created_at DESC LIMIT 200').all()).results;
           return json({ intakes: rows.map(intakeView), routeInfo: INTAKE_ROUTES });

@@ -201,6 +201,28 @@ r = await post(`/api/admin/intakes/${iid}`, { status: 'referred', notes: 'Sent t
 il = await (await fetch(BASE + '/api/admin/intakes', { headers: admin })).json();
 ok(r.ok && il.intakes.find((x) => x.id === iid).status === 'referred', 'the organizer can mark where an intake stands');
 await fetch(BASE + `/api/admin/intakes/${iid}`, { method: 'DELETE', headers: admin });
+// personal sign-in: a one-time link signs a phone in as that relative
+await W([{ col: 'people', op: 'set', id: 'p-si', data: { first: 'Sigrid', last: 'Test' } }]);
+r = await fetch(BASE + '/api/admin/invite', { method: 'POST', headers: { ...fam, 'content-type': 'application/json' }, body: JSON.stringify({ person: 'p-si' }) });
+ok(r.status === 401, 'family members cannot make sign-in links');
+r = await fetch(BASE + '/api/admin/invite', { method: 'POST', headers: { ...admin, 'content-type': 'application/json' }, body: JSON.stringify({ person: 'p-si' }) });
+const inv = await r.json(); const tok = new URL(inv.url).searchParams.get('t');
+ok(r.ok && tok && inv.url.includes('/me?t='), 'the organizer can make a personal link');
+const claim = () => fetch(BASE + '/api/claim-invite', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: tok }) });
+r = await claim();
+const cookies = r.headers.getSetCookie ? r.headers.getSetCookie() : [r.headers.get('set-cookie')];
+const jar = cookies.map((c) => c.split(';')[0]).join('; ');
+ok(r.ok && jar.includes('who=') && jar.includes('fam='), 'tapping the link signs the phone in and joins the family');
+let me = await (await fetch(BASE + '/api/me', { headers: { cookie: jar } })).json();
+ok(me.person === 'p-si' && me.member && me.name === 'Sigrid Test', 'the app knows who this phone belongs to');
+r = await claim();
+ok(r.status === 410, 'a personal link works only once');
+me = await (await fetch(BASE + '/api/me', { headers: fam })).json();
+ok(!me.person, 'the shared family code alone does not say who someone is');
+await fetch(BASE + '/api/admin/signout-person', { method: 'POST', headers: { ...admin, 'content-type': 'application/json' }, body: JSON.stringify({ person: 'p-si' }) });
+me = await (await fetch(BASE + '/api/me', { headers: { cookie: jar } })).json();
+ok(!me.person, 'the organizer can sign a relative out of every phone');
+await W([{ col: 'people', op: 'delete', id: 'p-si' }]);
 // clean up
 await W(['p-t-dad', 'p-t-kid', 'p-t-mom', 'p-t-p1', 'p-t-p2', 'p-t-c1', 'p-t-sib'].map((id) => ({ col: 'people', op: 'delete', id })));
 

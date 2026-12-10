@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Welcome · Clark Family Tree</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script>(function(){var t=null;try{t=localStorage.getItem('clarkTheme');}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;})();</script>
+<link rel="stylesheet" href="/family.css">
+</head>
+<body>
+<main class="wrap">
+  <section class="card" id="screen" aria-live="polite"><h2>Signing you in…</h2></section>
+</main>
+<script>
+/* A personal link from the family organizer. One tap, and this phone knows who you are on the tree. */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+(async()=>{
+  const t=new URLSearchParams(location.search).get('t');
+  history.replaceState(null,'','/me');   // keep the one-time code out of the address bar and history
+  if(!t){const r=await fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).catch(()=>({}));
+    $('#screen').innerHTML=r.person?`<h2>You’re signed in as ${esc(r.name)}.</h2><a class="go" href="/">Open the family tree</a>`
+      :`<h2>This link is missing its code.</h2><p class="hint">Ask the family organizer to send your personal link again.</p><a class="go secondary" href="/">Open the family tree</a>`;return;}
+  try{
+    const r=await fetch('/api/claim-invite',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:t}),credentials:'same-origin'});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(d.error||'That link didn’t work.');
+    try{localStorage.setItem('clarkTreeName',d.name);}catch(e){}
+    const first=esc(d.name.split(' ')[0]);
+    $('#screen').innerHTML=`<h2>Welcome, ${first}.</h2>
+      <p class="big" style="font-weight:400">This phone now knows it’s you on the family tree. You won’t need a code again on this phone.</p>
+      <p class="hint">Not ${first}? Tell the family organizer — they can sign this phone out.</p>
+      <a class="go" href="/">Open the family tree</a>`;
+  }catch(e){
+    $('#screen').innerHTML=`<h2>That link didn’t work</h2><p class="big" style="font-weight:400">${esc(e.message)}</p>
+      <p class="hint">Each personal link works once, on one phone, for 14 days.</p><a class="go secondary" href="/">Open the family tree</a>`;}
+})();
+</script>
+</body>
+</html>

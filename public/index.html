@@ -145,6 +145,8 @@ html[data-theme=dark] .scene{background:linear-gradient(#232b5e 0%,#5a4a8a 38%,#
 .row{display:flex;gap:10px}.row>.f{flex:1}
 .sub-item{border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:8px}
 .linklist{max-height:38vh;overflow:auto;border:1px solid var(--border);border-radius:12px;margin-bottom:10px}
+.siNote{font-size:14px;color:var(--muted,#6b6455);margin:8px 0;line-height:1.4}
+.meBadge{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--accent,#2f6b3a);color:#fff;margin:2px 0 6px}
 .ulist{display:flex;flex-direction:column;gap:6px;margin:6px 0 12px}.urow{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--border,rgba(0,0,0,.15));border-radius:12px;cursor:pointer;line-height:1.35}.urow input{margin-top:3px;flex:none}.urow:has(input:checked){border-color:#b5543c;background:rgba(181,84,60,.08)}
 .lpick{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--border);background:none;padding:9px 11px;cursor:pointer;font:inherit;color:inherit}
 .lpick:last-child{border-bottom:0}
@@ -452,6 +454,8 @@ const PALETTE=['#5f9d52','#86bd68','#d98fa0','#7aa7c7','#c9a24a','#9a7bc0'];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let db=null,user=null,assets=null,canAdmin=false,canWrite=null,myId=null;
+let ME=null; /* the tree person this phone is signed in as (personal link), if any */
+if(window.ClarkTree&&ClarkTree.me)ClarkTree.me().then(m=>{ME=(m&&m.person)||null;});
 let P={},U={},HL={},GL={},SUB={};
 // Stages of life for gallery photos (keep in step with STAGES in the worker)
 const STAGES=[['baby','Baby'],['child','Childhood'],['teen','Teen years'],['school','School & sports'],['young','Young adult'],['wedding','Wedding'],['family','Raising a family'],['work','Work & service'],['later','Later years'],['other','Other']];
@@ -707,7 +711,7 @@ async function openProfile(id,silent){if(!P[id])return;sel=id;const p=P[id],r=re
   const canSuggest=canWrite!==false;
   $('#drawer').innerHTML=`
    <div class="dh"><div class="avatar">${p.photo?`<img src="${esc(blobUrl(p.photo))}" alt="">`:esc(initials(id))}</div>
-     <div><h2>${esc(longName(id))}</h2><div class="sub">${esc(meta||'Generation '+(IDX.gen[id]+1))}</div></div>
+     <div><h2>${esc(longName(id))}</h2>${ME===id?'<span class="meBadge">This is you</span>':''}<div class="sub">${esc(meta||'Generation '+(IDX.gen[id]+1))}</div></div>
      <button class="close" data-act="close" aria-label="Close">×</button></div>
    ${p.verify?`<div class="verify"><b>Needs checking:</b> ${esc(p.verify)}</div>`:''}
    ${p.notes?`<div class="notes">${esc(p.notes)}</div>`:''}
@@ -722,6 +726,8 @@ async function openProfile(id,silent){if(!P[id])return;sel=id;const p=P[id],r=re
    <div class="actions">
      ${canSuggest?`<button class="btn primary" data-act="relative">Add relative</button>${window.ClarkTree?`<button class="btn primary" data-act="link">Link to someone on the tree</button>`:''}<button class="btn" data-act="heirloom">Add heirloom</button><button class="btn" data-act="edit">${canAdmin?'Edit':'Suggest edit'}</button>`:''}
      ${canSuggest?`<a class="btn" href="/plan?person=${encodeURIComponent(id)}" style="text-decoration:none">Estate help</a>`:''}
+     ${canAdmin&&window.ClarkTree?`<button class="btn" data-act="signin">Sign-in link</button>`:''}
+     ${ME===id?`<button class="btn" data-act="signoutme">Sign out of this phone</button>`:''}
      ${canAdmin&&(r.parents.length||r.unions.some(u=>u.spouse)||r.children.length)?`<button class="btn" data-act="unlink">Fix links</button>`:''}
      ${canAdmin?`<button class="btn danger" data-act="remove">Remove</button>`:''}
    </div>`;
@@ -737,7 +743,7 @@ $('#drawer').addEventListener('click',e=>{const g=e.target.closest('[data-go]');
   const lb=e.target.closest('[data-lb]');if(lb){Lightbox.open(sel,+lb.dataset.lb);return;}
   const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act;
   if(act==='close')closeDrawer();else if(act==='relative')personForm('relative',sel);else if(act==='edit')personForm('edit',sel);
-  else if(act==='heirloom')heirloomForm(sel);else if(act==='photos')galleryForm(sel);else if(act==='link')linkForm(sel);else if(act==='unlink')unlinkForm(sel);else if(act==='remove')removeForm(sel);});
+  else if(act==='heirloom')heirloomForm(sel);else if(act==='photos')galleryForm(sel);else if(act==='link')linkForm(sel);else if(act==='unlink')unlinkForm(sel);else if(act==='signin')signinForm(sel);else if(act==='signoutme')signOutMe();else if(act==='remove')removeForm(sel);});
 
 /* ---------- modal & forms ---------- */
 function modal(html,onSubmit){$('#mbox').innerHTML=html;$('#modal').classList.add('open');const f=$('#mbox form');
@@ -948,6 +954,30 @@ function unlinkForm(id){const r=rel(id),first=esc(P[id].first||fullName(id));
     $('#ukF').classList.toggle('hidden',!show);
     if(show)$('#ukSel').innerHTML=`<option value="person">${esc(fullName(x.person))}</option><option value="spouse">${esc(fullName(x.spouse))}</option>`;};
   $('#mbox').addEventListener('change',e=>{if(e.target.name==='pick')sync();});sync();}
+/* Personal sign-in link: the organizer makes a one-time link for this relative and sends it to them. */
+async function signinForm(id){const first=esc(P[id].first||fullName(id));
+  let st={phones:0,openLinks:0};try{st=await ClarkTree.api('/api/admin/signin-status?person='+encodeURIComponent(id));}catch(e){}
+  modal(`<form><h2>Sign-in link for ${esc(fullName(id))}</h2>
+    <p class="lead">Send ${first} a personal link. When they tap it, their phone knows it’s them on the tree — no code to remember. Each link works once, on one phone, for 14 days.</p>
+    <p class="siNote" id="siStat">${st.phones?`Signed in on ${st.phones} phone${st.phones>1?'s':''}${st.lastSeen?` · last seen ${new Date(st.lastSeen).toLocaleDateString()}`:''}.`:'Not signed in on any phone yet.'}${st.openLinks?` ${st.openLinks} unused link${st.openLinks>1?'s':''} out.`:''}</p>
+    <div id="siOut" class="hidden"><input class="field" id="siUrl" readonly style="width:100%;font-size:14px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn primary" id="siCopy">Copy link</button><a class="btn" id="siText" style="text-decoration:none">Text it</a></div>
+      <p class="siNote">Send it only to ${first}. Anyone who taps it first is signed in as ${first}.</p></div>
+    <div class="actions"><button type="submit" class="btn primary">Make a link</button>
+      ${st.phones||st.openLinks?`<button type="button" class="btn danger" id="siRevoke">Sign out all phones</button>`:''}
+      <button type="button" class="btn ghost" data-cancel>Done</button></div></form>`,
+  async()=>{});
+  const f=$('#mbox form');
+  f.addEventListener('submit',async e=>{e.stopImmediatePropagation();e.preventDefault();const b=f.querySelector('[type=submit]');b.disabled=true;
+    try{const r=await ClarkTree.api('/api/admin/invite',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({person:id})});
+      $('#siUrl').value=r.url;$('#siOut').classList.remove('hidden');
+      $('#siText').href='sms:?&body='+encodeURIComponent(`Here’s your personal link to The Clark Family & Kin tree. Tap it once on your phone: ${r.url}`);
+      b.textContent='Make another link';}catch(err){toast(err.message||'Couldn’t make a link.');}b.disabled=false;},true);
+  $('#siCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#siUrl').value);toast('Link copied.');}catch(e){$('#siUrl').select();}};
+  const rv=$('#siRevoke');if(rv)rv.onclick=async()=>{try{await ClarkTree.api('/api/admin/signout-person',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({person:id})});
+    toast(`${P[id].first||'They'} is signed out everywhere.`);closeModal();}catch(e){toast(e.message);}};}
+async function signOutMe(){try{await fetch('/api/signout-me',{method:'POST',credentials:'same-origin'});}catch(e){}
+  ME=null;if(window.ClarkTree)ClarkTree.resetMe();toast('This phone is signed out. You can still see the tree.');closeDrawer&&closeDrawer();}
 function removeForm(id){modal(`<form><h2>Remove ${esc(fullName(id))}?</h2><p class="lead">This takes them off the tree. Their children stay, connected to the other parent if one is recorded. This can’t be undone.</p>
   <div class="actions"><button type="submit" class="btn danger">Remove</button><button type="button" class="btn ghost" data-cancel>Cancel</button></div></form>`,
   async()=>{for(const uid in U){const u=U[uid];const ch={};if(u.a===id)ch.a=null;if(u.b===id)ch.b=null;if(Object.keys(ch).length)await db.collection('unions').doc(uid).update(ch);}

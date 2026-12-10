@@ -102,7 +102,10 @@
       return { id: r.id, url: '/_blob/' + r.id };
     },
   };
-  window.ClarkTree = { api, shrink, refresh: () => { loading = refresh(); return loading; }, isAdmin: () => !!adminToken };
+  // Who this phone is signed in as (a personal link from the organizer), if anyone.
+  let mePromise = null;
+  const me = () => (mePromise = mePromise || fetch('/api/me', { credentials: 'same-origin' }).then((r) => r.json()).catch(() => ({})));
+  window.ClarkTree = { api, shrink, refresh: () => { loading = refresh(); return loading; }, isAdmin: () => !!adminToken, me, resetMe: () => { mePromise = null; } };
   window.claude = { use: async (name) => (name === 'db' ? db : name === 'user' ? user : name === 'assets' ? assets : null) };
 
   // Organizer: the "Review" button opens the review page; show how many entries are waiting.
