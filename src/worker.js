@@ -16,6 +16,7 @@
 import indexHtml from '../public/index.html';
 import joinHtml from '../public/join.html';
 import addHtml from '../public/add.html';
+import planHtml from '../public/plan.html';
 import adminHtml from '../public/admin.html';
 import familyCss from '../public/family.css';
 import shimJs from '../public/shim.js';
@@ -31,6 +32,7 @@ const PAGES = {
   '/': [indexHtml, 'text/html; charset=utf-8'], '/index.html': [indexHtml, 'text/html; charset=utf-8'],
   '/join': [joinHtml, 'text/html; charset=utf-8'], '/join.html': [joinHtml, 'text/html; charset=utf-8'],
   '/add': [addHtml, 'text/html; charset=utf-8'], '/add.html': [addHtml, 'text/html; charset=utf-8'],
+  '/plan': [planHtml, 'text/html; charset=utf-8'], '/plan.html': [planHtml, 'text/html; charset=utf-8'],
   '/admin': [adminHtml, 'text/html; charset=utf-8'], '/admin.html': [adminHtml, 'text/html; charset=utf-8'],
   '/family.css': [familyCss, 'text/css; charset=utf-8'],
   '/shim.js': [shimJs, 'text/javascript; charset=utf-8'],
@@ -52,6 +54,65 @@ const newId = (prefix) => `${prefix}-${crypto.randomUUID().replace(/-/g, '').sli
 const PERSON_FIELDS = ['first', 'middle', 'last', 'suffix', 'nick', 'born', 'died', 'notes', 'verify', 'photo'];
 const MAX_PHOTO_BYTES = 1_500_000; // the pages shrink photos before upload; this is a safety cap
 const MAX_SUBMISSION_BYTES = 20_000;
+
+// ---------- estate intake: sorting a family's situation into the kind of help to talk to a lawyer about ----------
+// This is routing, not legal advice: every route says what families in a similar spot usually discuss,
+// and the attorney decides what's actually needed. SAMPLE WORDING — have an Alabama estate attorney review before real use.
+const INTAKE_ROUTES = {
+  'estate-settlement': {
+    title: 'Settling an estate after a death',
+    line: 'When someone has passed, families usually start with a probate attorney in the county where the person lived. They handle the court steps, paying final bills, and passing property on.',
+    attorney: 'Probate / estate administration attorney',
+    gather: ['Death certificate', 'The original will, if there is one', 'Deeds and recent property tax notices', 'Recent bank, retirement and insurance statements', 'A list of bills that were still owed'],
+  },
+  'land-title': {
+    title: 'Family land and who owns it',
+    line: 'Land that was passed down without a will, is still in a late relative\u2019s name, or is shared by many relatives often needs an attorney who handles real estate title and heirs\u2019 property.',
+    attorney: 'Real estate / title attorney with heirs\u2019 property experience',
+    gather: ['The deed or a recent property tax notice', 'The county (and state) the land is in', 'A list of relatives who may share it \u2014 the family tree helps here'],
+  },
+  'mediation': {
+    title: 'Help reaching agreement',
+    line: 'When family members see things differently, a mediator can help everyone reach an agreement before it goes to court. A lawyer then turns the agreement into the legal papers.',
+    attorney: 'Registered mediator, alongside the attorney',
+    gather: ['Who is involved and how to reach them', 'What each side would like to see happen'],
+  },
+  'trust-talk': {
+    title: 'A conversation about whether a trust makes sense',
+    line: 'Families with situations like this usually talk with an estate planning attorney about a will and whether a trust would help. The attorney decides what fits.',
+    attorney: 'Estate planning attorney',
+    gather: ['Deeds for any land or homes', 'Rough list of accounts and what they\u2019re worth', 'Business papers, if there is a business', 'Names of who you\u2019d want in charge'],
+  },
+  'simple-plan': {
+    title: 'A basic estate plan',
+    line: 'Families in a situation like this usually start with an estate planning attorney about a will, a power of attorney and a health care directive.',
+    attorney: 'Estate planning attorney',
+    gather: ['A rough list of what you own', 'Names of who you\u2019d want in charge and who should inherit', 'Any old will or papers you already have'],
+  },
+};
+const RANGE_HIGH = '>500k';
+function routeIntake(d) {
+  const a = d.assets || {}, land = d.land || {}, fam = d.family || {};
+  const routes = [], why = [];
+  if (d.reason === 'passed') routes.push('estate-settlement');
+  if (d.reason === 'land' || land.passedDown === 'yes' || land.deceasedName === 'yes' || land.share === '6+') routes.push('land-title');
+  if (d.reason === 'dispute' || d.tension === 'some' || d.tension === 'contest') routes.push('mediation');
+  if (d.reason === 'plan') {
+    if (land.otherStates === 'yes') why.push('property in more than one state');
+    if (fam.minor === 'yes') why.push('a child under 18');
+    if (fam.special === 'yes') why.push('a family member with special needs');
+    if (fam.blended === 'yes') why.push('children from more than one relationship');
+    if (a.business && !['none', 'unsure', ''].includes(a.business)) why.push('a business');
+    if (Object.values(a).includes(RANGE_HIGH)) why.push('larger assets');
+    routes.push(why.length ? 'trust-talk' : 'simple-plan');
+  }
+  if (!routes.length) routes.push('simple-plan');
+  // the reason they came leads: a planning route first when they're planning ahead
+  if (d.reason === 'plan') routes.unshift(routes.pop());
+  return { routes: [...new Set(routes)], why };
+}
+const intakeView = (r) => ({ id: r.id, subject: r.subject, subjectName: r.subject_name, submitter: r.submitter, status: r.status, notes: r.notes,
+  createdAt: r.created_at, updatedAt: r.updated_at, data: JSON.parse(r.data || '{}'), routes: JSON.parse(r.routes || '[]') });
 const SUBMISSION_KINDS = new Set(['intake', 'person', 'edit', 'heirloom', 'link', 'gallery']);
 // Stages of life a gallery photo can be filed under (keep in step with the tree page).
 const STAGES = new Set(['baby', 'child', 'teen', 'school', 'young', 'wedding', 'family', 'work', 'later', 'other']);
@@ -561,6 +622,21 @@ export default {
         return json({ id });
       }
 
+      if ((path === '/api/intakes' || path === '/api/intakes/preview') && method === 'POST') {
+        if (!member && !admin) return fail('Open the family link first.', 401);
+        const text = await request.text();
+        if (text.length > MAX_SUBMISSION_BYTES) return fail('That entry is too long.', 413);
+        let d; try { d = JSON.parse(text); } catch { return fail('Bad entry.'); }
+        const r = routeIntake(d);
+        const routes = r.routes.map((k) => ({ key: k, ...INTAKE_ROUTES[k] }));
+        if (path === '/api/intakes/preview') return json({ routes, why: r.why });
+        if (!d.consent) return fail('Please check the box to let us share this with an attorney.');
+        const subject = d.subject && (await getPerson(env, d.subject)) ? d.subject : null;
+        const id = newId('i'), now = Date.now();
+        await env.DB.prepare("INSERT INTO intakes (id,subject,subject_name,submitter,data,routes,status,notes,created_at,updated_at) VALUES (?,?,?,?,?,?,'new',NULL,?,?)")
+          .bind(id, subject, clean(d.subjectName, 120), clean(d.contact && d.contact.name, 100), JSON.stringify(d), JSON.stringify(r.routes), now, now).run();
+        return json({ ok: true, id, routes, why: r.why });
+      }
       if (path === '/api/submissions' && method === 'POST') {
         if (!member && !admin) return fail('Open the family link first.', 401);
         const text = await request.text();
@@ -579,6 +655,23 @@ export default {
       if (path.startsWith('/api/admin/')) {
         if (!admin) return fail('Organizer password needed.', 401);
         if (path === '/api/admin/check') return json({ ok: true });
+        if (path === '/api/admin/intakes' && method === 'GET') {
+          const rows = (await env.DB.prepare('SELECT * FROM intakes ORDER BY created_at DESC LIMIT 200').all()).results;
+          return json({ intakes: rows.map(intakeView), routeInfo: INTAKE_ROUTES });
+        }
+        const im = path.match(/^\/api\/admin\/intakes\/([\w-]+)$/);
+        if (im && method === 'POST') {
+          const b = await request.json().catch(() => ({}));
+          const status = ['new', 'reviewed', 'referred', 'closed'].includes(b.status) ? b.status : null;
+          if (!status) return fail('Bad status.');
+          const res = await env.DB.prepare('UPDATE intakes SET status=?, notes=?, updated_at=? WHERE id=?').bind(status, clean(b.notes, 4000), Date.now(), im[1]).run();
+          if (!res.meta.changes) return fail('That intake is gone.', 404);
+          return json({ ok: true });
+        }
+        if (im && method === 'DELETE') {
+          await env.DB.prepare('DELETE FROM intakes WHERE id=?').bind(im[1]).run();
+          return json({ ok: true });
+        }
         if (path === '/api/admin/joinlink') return json({ code: env.FAMILY_CODE || null, url: `${url.origin}/join?code=${encodeURIComponent(env.FAMILY_CODE || '')}` });
         if (path === '/api/admin/submissions' && method === 'GET') {
           const rows = (await env.DB.prepare("SELECT * FROM submissions WHERE status='pending' ORDER BY created_at").all()).results;

@@ -176,6 +176,31 @@ ok(r.ok && Object.keys(th.people).length === before && mae.middle === 'Lou' && m
 ok(!mae.verify, 'the placeholder’s “please confirm” note is cleared once they confirm');
 ok(th.unions[th.people['p-h-kid'].parentUnion].a === 'p-h-mom', 'their children stay connected');
 await W(['p-h-kid', 'p-h-mom'].map((id) => ({ col: 'people', op: 'delete', id })));
+// estate intake: routing, consent, organizer-only access
+const post = (path, body, h = fam) => fetch(BASE + path, { method: 'POST', headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+r = await post('/api/intakes/preview', { reason: 'plan', assets: { home: '100-500k' }, family: {}, land: {} });
+let pv = await r.json();
+ok(r.ok && pv.routes.map((x) => x.key).join() === 'simple-plan', 'a simple situation routes to a basic estate plan');
+r = await post('/api/intakes/preview', { reason: 'plan', assets: { land: '>500k' }, family: { minor: 'yes' }, land: { otherStates: 'yes' } });
+pv = await r.json();
+ok(pv.routes[0].key === 'trust-talk' && pv.why.includes('a child under 18'), 'land in two states and a minor child route to a trust conversation, with the reasons');
+r = await post('/api/intakes/preview', { reason: 'passed', land: { passedDown: 'yes' }, tension: 'contest' });
+pv = await r.json();
+ok(['estate-settlement', 'land-title', 'mediation'].every((k) => pv.routes.some((x) => x.key === k)), 'a death with passed-down land and a fight routes to probate, land title and mediation');
+r = await post('/api/intakes', { reason: 'plan', subjectName: 'Test Person', contact: { name: 'T', phone: '1' } });
+ok(r.status === 400, 'an intake is not sent without consent to share');
+r = await post('/api/intakes', { reason: 'plan', subjectName: 'Test Person', contact: { name: 'T', phone: '1' }, consent: true });
+const iid = (await r.json()).id;
+ok(r.ok && iid, 'a family member can send an estate intake');
+r = await fetch(BASE + '/api/admin/intakes', { headers: fam });
+ok(r.status === 401, 'family members cannot read estate intakes');
+r = await fetch(BASE + '/api/admin/intakes', { headers: admin });
+let il = await r.json();
+ok(il.intakes.some((x) => x.id === iid && x.status === 'new' && x.routes[0] === 'simple-plan'), 'the organizer sees the intake with its route');
+r = await post(`/api/admin/intakes/${iid}`, { status: 'referred', notes: 'Sent to attorney' }, admin);
+il = await (await fetch(BASE + '/api/admin/intakes', { headers: admin })).json();
+ok(r.ok && il.intakes.find((x) => x.id === iid).status === 'referred', 'the organizer can mark where an intake stands');
+await fetch(BASE + `/api/admin/intakes/${iid}`, { method: 'DELETE', headers: admin });
 // clean up
 await W(['p-t-dad', 'p-t-kid', 'p-t-mom', 'p-t-p1', 'p-t-p2', 'p-t-c1', 'p-t-sib'].map((id) => ({ col: 'people', op: 'delete', id })));
 

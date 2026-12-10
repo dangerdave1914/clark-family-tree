@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#f3efe0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141726" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="noindex">
+<title>Estate help · Clark Family Tree</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script>(function(){var t=null;try{t=localStorage.getItem('clarkTheme');}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;})();</script>
+<link rel="stylesheet" href="/family.css">
+<style>
+.opts{display:flex;flex-direction:column;gap:10px;margin:8px 0 16px}
+.opt{display:flex;gap:12px;align-items:center;text-align:left;width:100%;padding:16px;border-radius:16px;border:2px solid var(--line);background:var(--card);color:inherit;font:inherit;font-size:18px;cursor:pointer}
+.opt small{display:block;color:var(--muted);font-size:15px;margin-top:2px}
+.opt.on{border-color:var(--accent);background:var(--pick-on)}
+.opt .ic{font-size:26px;flex:none;width:34px;text-align:center}
+.qrow{padding:12px 0;border-bottom:1px solid var(--line)}.qrow:last-child{border-bottom:0}
+.qrow>b{display:block;font-size:17px;margin-bottom:8px}
+.qrow .sfx{margin:0}
+.qrow .sfxb{min-width:0;padding:10px 12px;font-size:15px}
+.fromtree{background:var(--soft);border-radius:14px;padding:12px 14px;margin:6px 0 12px;line-height:1.5}
+.route{border:2px solid var(--line);border-radius:16px;padding:14px;margin:10px 0;background:var(--card)}
+.route h3{margin:0 0 6px;font:500 21px Fraunces,Georgia,serif}
+.route .who{font-size:14px;color:var(--muted);margin-top:8px}
+.route ul{margin:8px 0 0;padding-left:20px}
+.sample{font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--warn,#a5541f);font-weight:600}
+.notice{font-size:15px;color:var(--muted);line-height:1.45;background:var(--soft);border-radius:12px;padding:10px 12px;margin:10px 0}
+.consent{display:flex;gap:10px;align-items:flex-start;font-size:16px;line-height:1.4;margin:12px 0}
+.consent input{width:22px;height:22px;flex:none;margin-top:2px}
+.sumtbl{width:100%;border-collapse:collapse;font-size:15px}.sumtbl td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}.sumtbl td:first-child{color:var(--muted);width:42%}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top"><a href="/">See the tree</a><span id="stepN" class="hint" style="margin:0"></span></div>
+  <div class="progress"><i id="bar" style="width:0"></i></div>
+  <section class="card" id="screen" aria-live="polite"><p>Loading the family…</p></section>
+</main>
+<script>
+/* Estate intake: a few plain questions that sort a family's situation into the kind of help to talk to a lawyer about.
+   It is routing, not legal advice — the attorney decides what is actually needed. Value ranges only, never account numbers. */
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tree={people:{},unions:{}};
+const blank=()=>({reason:'',who:'',subject:null,subjectText:'',
+  docs:{will:'',trust:'',poa:'',health:''},originalWhere:'',
+  family:{extra:'',blended:'',minor:'',special:'',leaveOut:''},
+  assets:{home:'',land:'',accounts:'',insurance:'',business:'',vehicles:'',heirlooms:''},
+  land:{where:'',otherStates:'',passedDown:'',deceasedName:'',share:''},
+  tension:'',contact:{name:'',phone:'',email:'',best:''},consent:false});
+let st=blank(),step=0,preview=null;
+try{st.contact.name=localStorage.getItem('clarkTreeName')||'';}catch(e){}
+
+// ---- the tree ----
+const name=id=>{const p=tree.people[id];return p?[p.first,p.last,p.suffix].filter(Boolean).join(' '):'';};
+const initials=id=>{const p=tree.people[id]||{};return((p.first||'?')[0]+((p.last||'')[0]||'')).toUpperCase();};
+const face=id=>{const p=tree.people[id];return `<span class="face">${p&&p.photo?`<img src="/_blob/${esc(p.photo)}" alt="">`:esc(initials(id))}</span>`;};
+const parentsOf=id=>{const p=tree.people[id];const u=p&&p.parentUnion&&tree.unions[p.parentUnion];return u?[u.a,u.b].filter(x=>tree.people[x]):[];};
+const unionsOf=id=>Object.entries(tree.unions).filter(([,u])=>u.a===id||u.b===id);
+const spousesOf=id=>unionsOf(id).map(([,u])=>u.a===id?u.b:u.a).filter(x=>x&&tree.people[x]);
+const childrenOf=id=>{const us=unionsOf(id).map(([k])=>k);return Object.keys(tree.people).filter(k=>us.includes(tree.people[k].parentUnion));};
+const context=id=>{const p=tree.people[id],b=[];if(p.nick)b.push(`“${p.nick}”`);if(p.born)b.push('b. '+p.born);const par=parentsOf(id).map(name);if(par.length)b.push('child of '+par.join(' & '));return b.join(' · ');};
+const joinNames=l=>l.length<3?l.join(' and '):l.slice(0,-1).join(', ')+' and '+l[l.length-1];
+const subjectName=()=>st.subject?name(st.subject):st.subjectText.trim();
+const subjFirst=()=>st.subject?(tree.people[st.subject].first||name(st.subject)):(st.subjectText.trim().split(/\s+/)[0]||'them');
+const self=()=>st.reason==='plan'&&st.who==='self';
+// "you" or the person's name, depending on whose situation this is
+const Y={get your(){return self()?'your':esc(subjFirst())+'’s'},get you(){return self()?'you':esc(subjFirst())},get You(){return self()?'You':esc(subjFirst())}};
+
+// ---- small building blocks ----
+const opts=(field,list)=>`<div class="opts">${list.map(([v,ic,l,sub])=>`<button type="button" class="opt${get(field)===v?' on':''}" data-set="${field}" data-v="${v}"><span class="ic">${ic}</span><span>${l}${sub?`<small>${sub}</small>`:''}</span></button>`).join('')}</div>`;
+const chips=(field,list)=>`<div class="sfx">${list.map(([v,l])=>`<button type="button" class="sfxb${get(field)===v?' on':''}" data-set="${field}" data-v="${v}">${l}</button>`).join('')}</div>`;
+const YNU=[['yes','Yes'],['no','No'],['unsure','Not sure']];
+const RANGES=[['none','None'],['<100k','Under $100k'],['100-500k','$100k–$500k'],['>500k','Over $500k'],['unsure','Not sure']];
+const RANGE_LABEL=Object.fromEntries(RANGES);
+function get(path){return path.split('.').reduce((o,k)=>o&&o[k],st);}
+function set(path,v){const ks=path.split('.'),last=ks.pop();ks.reduce((o,k)=>o[k],st)[last]=v;}
+function wireSets(autoNext){$$('[data-set]').forEach(b=>b.onclick=()=>{set(b.dataset.set,b.dataset.v);
+  $$(`[data-set="${b.dataset.set}"]`).forEach(x=>x.classList.toggle('on',x===b));if(autoNext)setTimeout(()=>go(next(step)),160);});}
+
+const REASONS=[['plan','📝','Planning ahead','A will, who’s in charge, who gets what'],['passed','🕊️','Someone has passed','Settling their estate'],
+  ['land','🌳','A question about family land','Passed-down land, a deed in a late relative’s name'],['dispute','🤝','Family members disagree','About an estate, land or keepsakes']];
+
+const screens=[
+ {id:'reason',html:()=>`<h2>What brings you here?</h2>
+   <p class="hint">A few plain questions. At the end you’ll see what kind of help families in a similar spot usually talk to a lawyer about. Nothing here is legal advice.</p>
+   ${opts('reason',REASONS)}`,wire:()=>wireSets(true)},
+ {id:'who',skip:()=>st.reason!=='plan',html:()=>`<h2>Whose plan is this?</h2>
+   ${opts('who',[['self','🙋','My own','I’m planning for myself'],['helping','👪','Someone in my family','I’m helping a parent or relative']])}
+   <button class="link" id="back">Back</button>`,wire:()=>wireSets(true)},
+ {id:'subject',html:()=>{const q=st.reason==='passed'?'Who passed away?':st.reason==='land'?'Who did the land come from, or whose is it now?':st.reason==='dispute'?'Whose estate or property is this about?':self()?'Find yourself on the tree':'Whose plan is it?';
+   return `<h2>${q}</h2><input class="field" id="find" placeholder="Start typing a name…" autocomplete="off">
+   <div id="list">${pickList('')}</div>
+   <label class="hint" for="subjText">Not on the tree? Type the name</label><input class="field" id="subjText" value="${esc(st.subjectText)}" autocomplete="off">
+   <button class="go" id="next">Next</button><button class="link" id="back">Back</button>`;},
+  valid:()=>(st.subject||$('#subjText').value.trim())?true:'Pick someone or type a name.',
+  save:()=>{st.subjectText=$('#subjText').value.trim();if(st.subjectText)st.subject=null;},
+  wire:()=>{$('#find').addEventListener('input',e=>{$('#list').innerHTML=pickList(e.target.value);});
+    $('#list').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;st.subject=b.dataset.id;$('#subjText').value='';st.subjectText='';
+      $$('#list [data-id]').forEach(x=>x.classList.toggle('on',x===b));});
+    $('#subjText').addEventListener('input',()=>{if($('#subjText').value.trim()){st.subject=null;$$('#list [data-id]').forEach(x=>x.classList.remove('on'));}});}},
+ {id:'docs',html:()=>`<h2>What papers ${self()?'do you':'does '+Y.you} already have?</h2>
+   <p class="hint">Just what you know. “Not sure” is a fine answer.</p>
+   ${[['will','A will'],['trust','A trust'],['poa','A power of attorney (someone can handle money matters)'],['health','A health care directive or living will']].map(([k,l])=>`<div class="qrow"><b>${l}</b>${chips('docs.'+k,YNU)}</div>`).join('')}
+   <div id="whereBox" class="${Object.values(st.docs).includes('yes')?'':'hidden'}"><label class="hint" for="where">Where are the signed originals kept? (optional)</label>
+   <input class="field" id="where" value="${esc(st.originalWhere)}" placeholder="e.g. Aunt Ruth’s safe, the lawyer’s office"></div>
+   <button class="go" id="next">Next</button><button class="link" id="back">Back</button>`,
+  save:()=>{st.originalWhere=$('#where').value.trim();},
+  wire:()=>{wireSets(false);$$('[data-set^="docs."]').forEach(b=>b.addEventListener('click',()=>$('#whereBox').classList.toggle('hidden',!Object.values(st.docs).includes('yes'))));}},
+ {id:'family',html:()=>{const sp=st.subject?spousesOf(st.subject).map(name):[],kids=st.subject?childrenOf(st.subject).map(name):[];
+   return `<h2>${self()?'Your':Y.your} family</h2>
+   ${st.subject&&(sp.length||kids.length)?`<div class="fromtree"><b>From the family tree</b><br>${sp.length?`Married to ${esc(joinNames(sp))}<br>`:''}${kids.length?`Children: ${esc(joinNames(kids))}`:''}</div>`:''}
+   <label class="hint" for="extra">${st.subject&&(sp.length||kids.length)?'Anyone missing? (optional)':'Spouse and children (optional)'}</label>
+   <input class="field" id="extra" value="${esc(st.family.extra)}" placeholder="Names, separated by commas">
+   ${[['blended','Children from more than one relationship?'],['minor','Any child under 18?'],['special','Anyone who will need care or support for life?'],['leaveOut','Anyone '+(self()?'you want':'they want')+' to leave out or give less?']].map(([k,l])=>`<div class="qrow"><b>${l}</b>${chips('family.'+k,YNU)}</div>`).join('')}
+   <button class="go" id="next">Next</button><button class="link" id="back">Back</button>`;},
+  save:()=>{st.family.extra=$('#extra').value.trim();},wire:()=>wireSets(false)},
+ {id:'assets',html:()=>`<h2>What ${self()?'do you':'does '+Y.you} own, roughly?</h2>
+   <p class="hint">A rough range is all we need — no account numbers. It just helps match the right kind of lawyer.</p>
+   ${[['home','🏠 Home'],['land','🌳 Other land or property'],['accounts','🏦 Bank and retirement accounts'],['insurance','📄 Life insurance'],['business','🏪 A business'],['vehicles','🚗 Vehicles'],['heirlooms','💍 Heirlooms and valuables']].map(([k,l])=>`<div class="qrow"><b>${l}</b>${chips('assets.'+k,RANGES)}</div>`).join('')}
+   <button class="go" id="next">Next</button><button class="link" id="back">Back</button>`,wire:()=>wireSets(false)},
+ {id:'land',skip:()=>!(st.reason==='land'||!['','none'].includes(st.assets.home)||!['','none'].includes(st.assets.land)),
+  html:()=>`<h2>About the land and home</h2>
+   <label class="hint" for="lwhere">Which county (and state) is it in?</label><input class="field" id="lwhere" value="${esc(st.land.where)}" placeholder="e.g. Jefferson County, AL">
+   ${[['otherStates','Is any of it in another state?',YNU],['passedDown','Was it passed down without a will?',YNU],['deceasedName','Is the deed still in the name of someone who has passed?',YNU],
+      ['share','How many relatives share it, or could claim a share?',[['1','Just one'],['2-5','2 to 5'],['6+','6 or more'],['unsure','Not sure']]]].map(([k,l,o])=>`<div class="qrow"><b>${l}</b>${chips('land.'+k,o)}</div>`).join('')}
+   <button class="go" id="next">Next</button><button class="link" id="back">Back</button>`,
+  save:()=>{st.land.where=$('#lwhere').value.trim();},wire:()=>wireSets(false)},
+ {id:'tension',html:()=>`<h2>How is the family feeling about it?</h2>
+   ${opts('tension',[['agree','🙂','Everyone mostly agrees',''],['some','😐','Some disagreement',''],['contest','😟','Someone may fight it','Could end up in court'],['unsure','🤷','Not sure yet','']])}
+   <button class="link" id="back">Back</button>`,wire:()=>wireSets(true)},
+ {id:'contact',html:()=>`<h2>How should the attorney reach you?</h2>
+   <label class="hint" for="cname">Your name</label><input class="field" id="cname" value="${esc(st.contact.name)}" autocomplete="name">
+   <label class="hint" for="cphone">Phone</label><input class="field" id="cphone" type="tel" value="${esc(st.contact.phone)}" autocomplete="tel">
+   <label class="hint" for="cemail">Email (optional)</label><input class="field" id="cemail" type="email" value="${esc(st.contact.email)}" autocomplete="email">
+   <label class="hint" for="cbest">Best time to call (optional)</label><input class="field" id="cbest" value="${esc(st.contact.best)}" placeholder="e.g. weekday evenings">
+   <button class="go" id="next">Next</button><button class="link" id="back">Back</button>`,
+  valid:()=>$('#cname').value.trim()&&($('#cphone').value.trim()||$('#cemail').value.trim())?true:'Add your name and a phone number or email.',
+  save:()=>{st.contact={name:$('#cname').value.trim(),phone:$('#cphone').value.trim(),email:$('#cemail').value.trim(),best:$('#cbest').value.trim()};
+    try{localStorage.setItem('clarkTreeName',st.contact.name);}catch(e){}}},
+ {id:'review',html:()=>`<h2>Here’s where to start</h2>
+   <p class="sample">Sample wording — still being reviewed by an attorney</p>
+   <div id="routes"><p class="hint">Sorting it out…</p></div>
+   <details class="more"><summary>See everything you answered</summary>${summary()}</details>
+   <p class="notice">This isn’t legal advice — it’s a starting point for choosing the right kind of lawyer. The attorney decides what’s actually needed and sets their own fee. What you share here goes to the family organizer and the attorney you’re matched with; it isn’t private the way a conversation with your own lawyer is, so don’t include account numbers.</p>
+   <label class="consent"><input type="checkbox" id="consent"${st.consent?' checked':''}> <span>Yes, share this with the family organizer and an attorney so they can contact me.</span></label>
+   <p id="err" class="error hidden" role="alert"></p>
+   <button class="go" id="send">Send it</button><button class="go secondary" id="back">Go back and change something</button>`,
+  wire:()=>{$('#consent').onchange=e=>{st.consent=e.target.checked;};$('#send').onclick=send;loadPreview();}},
+ {id:'done',html:()=>`<h2>Sent. Thank you${st.contact.name?', '+esc(st.contact.name.split(' ')[0]):''}.</h2>
+   <p class="big" style="font-weight:400">The family organizer will look it over and connect you with an attorney. While you wait, start gathering the papers on the list.</p>
+   <div id="routes">${routesHtml(preview)}</div>
+   <a class="go secondary" href="/">Back to the family tree</a>`},
+];
+
+function pickList(q){const t=q.trim().toLowerCase();
+  const ids=Object.keys(tree.people).filter(id=>id===st.subject||!t||`${name(id)} ${tree.people[id].nick||''}`.toLowerCase().includes(t))
+    .sort((a,b)=>name(a).localeCompare(name(b))).slice(0,40);
+  return ids.map(id=>`<button type="button" class="pick ${st.subject===id?'on':''}" data-id="${esc(id)}">${face(id)}<span><b>${esc(name(id))}</b><small>${esc(context(id))}</small></span></button>`).join('')||'<p class="hint">No one by that name yet.</p>';}
+
+function routesHtml(p){if(!p)return '';
+  return p.routes.map(r=>`<div class="route"><h3>${esc(r.title)}</h3><p style="margin:0">${esc(r.line)}</p>
+    ${r.key==='trust-talk'&&p.why&&p.why.length?`<p class="hint" style="margin:8px 0 0">Why: ${esc(joinNames(p.why))}.</p>`:''}
+    <div class="who">Talk to: ${esc(r.attorney)}</div>
+    <b style="display:block;margin-top:10px;font-size:15px">Papers to gather</b><ul>${r.gather.map(g=>`<li>${esc(g)}</li>`).join('')}</ul></div>`).join('');}
+
+function payload(){return {...st,subjectName:subjectName()};}
+async function loadPreview(){try{const r=await fetch('/api/intakes/preview',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload()),credentials:'same-origin'});
+  preview=await r.json();if(!r.ok)throw new Error(preview.error);$('#routes').innerHTML=routesHtml(preview);}
+  catch(e){$('#routes').innerHTML='<p class="error">Couldn’t sort that right now. You can still send it.</p>';}}
+
+function summary(){const R=REASONS.find(x=>x[0]===st.reason),yn=v=>({yes:'Yes',no:'No',unsure:'Not sure'}[v]||'—');
+  const rows=[['About',R?R[2]:'—'],['Whose',esc(subjectName())],['Will / trust',`${yn(st.docs.will)} / ${yn(st.docs.trust)}`],['Power of attorney / health directive',`${yn(st.docs.poa)} / ${yn(st.docs.health)}`]];
+  if(st.originalWhere)rows.push(['Originals kept',esc(st.originalWhere)]);
+  const fam=[st.family.blended==='yes'&&'children from more than one relationship',st.family.minor==='yes'&&'a child under 18',st.family.special==='yes'&&'someone needing lifelong support',st.family.leaveOut==='yes'&&'someone to leave out'].filter(Boolean);
+  rows.push(['Family notes',fam.length?esc(joinNames(fam)):'—']);
+  const A={home:'Home',land:'Other land',accounts:'Accounts',insurance:'Life insurance',business:'Business',vehicles:'Vehicles',heirlooms:'Heirlooms'};
+  for(const [k,l] of Object.entries(A))if(st.assets[k])rows.push([l,RANGE_LABEL[st.assets[k]]]);
+  if(st.land.where)rows.push(['Land is in',esc(st.land.where)]);
+  if(st.land.passedDown)rows.push(['Passed down without a will',yn(st.land.passedDown)]);
+  if(st.land.deceasedName)rows.push(['Deed in a late relative’s name',yn(st.land.deceasedName)]);
+  const T={agree:'Mostly agrees',some:'Some disagreement',contest:'Someone may fight it',unsure:'Not sure'};rows.push(['Family',T[st.tension]||'—']);
+  rows.push(['Contact',esc([st.contact.name,st.contact.phone,st.contact.email].filter(Boolean).join(' · '))]);
+  return `<table class="sumtbl">${rows.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`;}
+
+async function send(){if(!st.consent){const e=$('#err');e.textContent='Please check the box so the organizer and an attorney can contact you.';e.classList.remove('hidden');return;}
+  const b=$('#send');b.disabled=true;b.textContent='Sending…';$('#err').classList.add('hidden');
+  try{const r=await fetch('/api/intakes',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload()),credentials:'same-origin'});
+    const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'That didn’t send.');preview=d;go(screens.findIndex(s=>s.id==='done'));}
+  catch(e){$('#err').textContent=e.message+' Check the internet connection and tap Send again.';$('#err').classList.remove('hidden');b.disabled=false;b.textContent='Try sending again';}}
+
+// ---- moving between screens (same pattern as the add-yourself form) ----
+function visible(){return screens.filter(s=>!(s.skip&&s.skip()));}
+function next(i){let j=i+1;while(screens[j]&&screens[j].skip&&screens[j].skip())j++;return j;}
+function prev(i){let j=i-1;while(j>0&&screens[j].skip&&screens[j].skip())j--;return j;}
+function go(i){step=Math.max(0,Math.min(screens.length-1,i));render();window.scrollTo(0,0);}
+function alertMsg(m){let e=$('#screen .error:not(#err)');if(!e){e=document.createElement('p');e.className='error';e.setAttribute('role','alert');$('#screen').insertBefore(e,$('#next'));}e.textContent=m;}
+function render(){const s=screens[step];$('#screen').innerHTML=s.html();
+  const vis=visible(),idx=vis.indexOf(s);$('#bar').style.width=Math.round(idx/(vis.length-1)*100)+'%';
+  $('#stepN').textContent=s.id==='done'?'':`Step ${idx+1} of ${vis.length-1}`;
+  const nx=$('#next'),bk=$('#back');
+  if(nx)nx.onclick=()=>{if(s.valid){const v=s.valid();if(v!==true){alertMsg(v);return;}}s.save&&s.save();go(next(step));};
+  if(bk)bk.onclick=()=>{s.save&&s.save();go(prev(step));};
+  s.wire&&s.wire();}
+
+(async()=>{const r=await fetch('/api/tree',{credentials:'same-origin'});
+  if(r.status===401){location.href='/join?next=/plan';return;}
+  if(r.ok)tree=await r.json();
+  const pre=new URLSearchParams(location.search).get('person');if(pre&&tree.people[pre])st.subject=pre;
+  render();})();
+</script>
+</body>
+</html>

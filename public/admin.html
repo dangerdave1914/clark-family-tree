@@ -32,6 +32,11 @@ body{font-size:17px}
 .printcard{text-align:center}
 @media print{body{background:#fff}.noprint{display:none!important}.card{box-shadow:none;border:0}.printcard h2{font-size:34px}}
 .galRev{display:flex;gap:10px;overflow-x:auto;padding:6px 0}.galRev figure{margin:0;flex:none;width:120px;font-size:13px}.galRev img,.galRev .miss{width:120px;height:120px;object-fit:cover;border-radius:10px;display:block;background:#ddd}.galRev figcaption{margin-top:4px;line-height:1.3}
+.case h3{margin:0 0 2px;font:500 22px Fraunces,Georgia,serif}.case .routes{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.case .chip{font-size:14px;padding:4px 10px;border-radius:99px;background:var(--pick-on);border:1px solid var(--accent)}
+.case table{width:100%;border-collapse:collapse;font-size:15px;margin-top:6px}.case td{padding:5px 4px;border-bottom:1px solid var(--line);vertical-align:top}.case td:first-child{color:var(--muted);width:40%}
+.case select,.case textarea{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:inherit;margin-top:6px}
+.st-new{color:var(--danger)}
 </style>
 </head>
 <body>
@@ -54,6 +59,12 @@ body{font-size:17px}
       <a class="go secondary" href="/">Open the tree to edit it directly</a>
     </div>
     <div id="list"></div>
+
+    <div class="card noprint">
+      <div class="top"><h2 style="margin:0">Estate intakes <span class="badge" id="icount">0</span></h2></div>
+      <p class="hint">Families who asked for estate help. Read the case, then mark where it stands. Routes are sample wording until an attorney reviews them.</p>
+    </div>
+    <div id="ilist"></div>
 
     <div class="card printcard">
       <h2>Join The Clark Family &amp; Kin</h2>
@@ -102,7 +113,37 @@ async function describe(s){const p=s.payload;let img=null,html='';
      <div class="galRev">${items.map((it,k)=>`<figure>${urls[k]?`<img src="${urls[k]}" alt="">`:'<div class="miss">missing</div>'}<figcaption><b>${esc(L[it.stage]||'Other')}</b>${it.year?' · '+esc(it.year):''}${it.caption?`<br>${esc(it.caption)}`:''}</figcaption></figure>`).join('')}</div>`;}
   return {img,html};}
 
-async function load(){
+const YN={yes:'Yes',no:'No',unsure:'Not sure'},RG={none:'None','<100k':'Under $100k','100-500k':'$100k–$500k','>500k':'Over $500k',unsure:'Not sure'};
+const REASON={plan:'Planning ahead',passed:'Someone has passed',land:'Family land',dispute:'Family disagreement'};
+const TENS={agree:'Mostly agrees',some:'Some disagreement',contest:'Someone may fight it',unsure:'Not sure'};
+function caseHtml(x,info){const d=x.data||{},a=d.assets||{},l=d.land||{},f=d.family||{},c=d.contact||{},dc=d.docs||{};
+  const rows=[['About',REASON[d.reason]||'—'],['Whose',esc(x.subjectName||'')+(x.subject?' (on the tree)':'')],
+    ['Will / trust / POA / health',[dc.will,dc.trust,dc.poa,dc.health].map(v=>YN[v]||'—').join(' / ')]];
+  if(d.originalWhere)rows.push(['Originals kept',esc(d.originalWhere)]);
+  const fl=[f.blended==='yes'&&'blended family',f.minor==='yes'&&'child under 18',f.special==='yes'&&'lifelong support needed',f.leaveOut==='yes'&&'someone left out'].filter(Boolean);
+  if(f.extra)rows.push(['Family added',esc(f.extra)]);if(fl.length)rows.push(['Family flags',esc(fl.join(', '))]);
+  for(const [k,lab] of [['home','Home'],['land','Other land'],['accounts','Accounts'],['insurance','Life insurance'],['business','Business'],['vehicles','Vehicles'],['heirlooms','Heirlooms']])if(a[k])rows.push([lab,RG[a[k]]||'—']);
+  if(l.where||l.passedDown||l.deceasedName||l.share)rows.push(['Land',esc([l.where,l.otherStates==='yes'&&'some in another state',l.passedDown==='yes'&&'passed down without a will',l.deceasedName==='yes'&&'deed in a late relative’s name',l.share&&('shared by '+l.share)].filter(Boolean).join(' · '))]);
+  rows.push(['Family mood',TENS[d.tension]||'—']);
+  rows.push(['Contact',esc([c.name,c.phone,c.email,c.best&&('best: '+c.best)].filter(Boolean).join(' · '))]);
+  return `<div class="card case" data-iid="${esc(x.id)}"><h3>${esc(x.subjectName||'Unnamed')}</h3>
+    <div class="meta" style="color:var(--muted)">from ${esc(x.submitter||'a family member')} · ${new Date(x.createdAt).toLocaleDateString()} · <b class="st-${esc(x.status)}">${esc(x.status)}</b></div>
+    <div class="routes">${x.routes.map(k=>`<span class="chip">${esc((info[k]||{}).title||k)}</span>`).join('')}</div>
+    <table>${rows.map(([p,q])=>`<tr><td>${p}</td><td>${q}</td></tr>`).join('')}</table>
+    <label class="hint" style="display:block;margin-top:10px">Where it stands</label>
+    <select data-status>${[['new','New'],['reviewed','Reviewed'],['referred','Sent to an attorney'],['closed','Closed']].map(([v,t])=>`<option value="${v}"${x.status===v?' selected':''}>${t}</option>`).join('')}</select>
+    <textarea data-notes rows="2" placeholder="Notes (which attorney, follow-up…)">${esc(x.notes||'')}</textarea>
+    <p class="error hidden"></p><div class="btns"><button class="go" data-save>Save</button><button class="go danger" data-del>Delete</button></div></div>`;}
+async function loadIntakes(){const r=await api('/api/admin/intakes');
+  $('#icount').textContent=r.intakes.filter(x=>x.status==='new').length;
+  $('#ilist').innerHTML=r.intakes.map(x=>caseHtml(x,r.routeInfo)).join('')||'<div class="card"><p>No estate intakes yet.</p></div>';}
+$('#ilist').addEventListener('click',async e=>{const b=e.target.closest('[data-save],[data-del]');if(!b)return;const card=b.closest('[data-iid]'),id=card.dataset.iid;
+  try{if(b.hasAttribute('data-del')){if(!confirm('Delete this intake for good?'))return;await api(`/api/admin/intakes/${id}`,{method:'DELETE'});}
+    else await api(`/api/admin/intakes/${id}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({status:card.querySelector('[data-status]').value,notes:card.querySelector('[data-notes]').value})});
+    await loadIntakes();}
+  catch(err){const p=card.querySelector('.error');p.textContent=err.message;p.classList.remove('hidden');}});
+
+async function load(){loadIntakes().catch(()=>{});
   const [t,s]=await Promise.all([api('/api/tree'),api('/api/admin/submissions')]);tree=t;
   $('#count').textContent=s.submissions.length;
   const parts=await Promise.all(s.submissions.map(async x=>{const d=await describe(x);

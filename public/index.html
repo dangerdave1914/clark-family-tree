@@ -721,6 +721,7 @@ async function openProfile(id,silent){if(!P[id])return;sel=id;const p=P[id],r=re
        <small>Attested by ${esc((names[h.by]&&names[h.by].name)||'a family member')}${h.at?' · '+new Date(h.at).toLocaleDateString():''}</small></div></div>`).join(''):'<div class="none">No heirlooms recorded yet.</div>'}</div>
    <div class="actions">
      ${canSuggest?`<button class="btn primary" data-act="relative">Add relative</button>${window.ClarkTree?`<button class="btn primary" data-act="link">Link to someone on the tree</button>`:''}<button class="btn" data-act="heirloom">Add heirloom</button><button class="btn" data-act="edit">${canAdmin?'Edit':'Suggest edit'}</button>`:''}
+     ${canSuggest?`<a class="btn" href="/plan?person=${encodeURIComponent(id)}" style="text-decoration:none">Estate help</a>`:''}
      ${canAdmin&&(r.parents.length||r.unions.some(u=>u.spouse)||r.children.length)?`<button class="btn" data-act="unlink">Fix links</button>`:''}
      ${canAdmin?`<button class="btn danger" data-act="remove">Remove</button>`:''}
    </div>`;
