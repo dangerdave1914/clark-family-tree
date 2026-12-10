@@ -145,6 +145,8 @@ html[data-theme=dark] .scene{background:linear-gradient(#232b5e 0%,#5a4a8a 38%,#
 .row{display:flex;gap:10px}.row>.f{flex:1}
 .sub-item{border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:8px}
 .linklist{max-height:38vh;overflow:auto;border:1px solid var(--border);border-radius:12px;margin-bottom:10px}
+.pass{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.pass small{display:block;width:100%;font-size:12.5px;opacity:.75}.passTo{font-size:15px}.passTo .chip{margin:0 2px}
+.btn.passBtn{padding:6px 12px;font-size:14px}
 .siNote{font-size:14px;color:var(--muted,#6b6455);margin:8px 0;line-height:1.4}
 .meBadge{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--accent,#2f6b3a);color:#fff;margin:2px 0 6px}
 .ulist{display:flex;flex-direction:column;gap:6px;margin:6px 0 12px}.urow{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--border,rgba(0,0,0,.15));border-radius:12px;cursor:pointer;line-height:1.35}.urow input{margin-top:3px;flex:none}.urow:has(input:checked){border-color:#b5543c;background:rgba(181,84,60,.08)}
@@ -456,7 +458,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let db=null,user=null,assets=null,canAdmin=false,canWrite=null,myId=null;
 let ME=null; /* the tree person this phone is signed in as (personal link), if any */
 if(window.ClarkTree&&ClarkTree.me)ClarkTree.me().then(m=>{ME=(m&&m.person)||null;});
-let P={},U={},HL={},GL={},SUB={};
+let P={},U={},HL={},GL={},SUB={},DS={};
 // Stages of life for gallery photos (keep in step with STAGES in the worker)
 const STAGES=[['baby','Baby'],['child','Childhood'],['teen','Teen years'],['school','School & sports'],['young','Young adult'],['wedding','Wedding'],['family','Raising a family'],['work','Work & service'],['later','Later years'],['other','Other']];
 const STAGE_LABEL=Object.fromEntries(STAGES),STAGE_ORD=Object.fromEntries(STAGES.map(([k],i)=>[k,i]));
@@ -720,9 +722,10 @@ async function openProfile(id,silent){if(!P[id])return;sel=id;const p=P[id],r=re
    <div class="sec"><h3>Spouse${spouses.length>1?'s':''}</h3>${chips(spouses)}</div>
    <div class="sec"><h3>Children</h3>${chips(r.children)}${unknownKids.length?'<div class="none" style="margin-top:4px">Some with other parent not recorded</div>':''}</div>
    <div class="sec"><h3>Siblings</h3>${chips(r.siblings)}</div>
+   ${receivingSection(id)}
    <div class="sec"><h3>Heirlooms &amp; stories</h3>
      ${hs.length?hs.map(([hid,h])=>`<div class="heir">${h.photo?`<img src="${esc(blobUrl(h.photo))}" alt="">`:''}<div><b>${esc(h.title||'Untitled')}</b><p>${esc(h.story||'')}</p>
-       <small>Attested by ${esc((names[h.by]&&names[h.by].name)||'a family member')}${h.at?' · '+new Date(h.at).toLocaleDateString():''}</small></div></div>`).join(''):'<div class="none">No heirlooms recorded yet.</div>'}</div>
+       <small>Attested by ${esc((names[h.by]&&names[h.by].name)||'a family member')}${h.at?' · '+new Date(h.at).toLocaleDateString():''}</small>${passLine(hid,id)}</div></div>`).join(''):'<div class="none">No heirlooms recorded yet.</div>'}</div>
    <div class="actions">
      ${canSuggest?`<button class="btn primary" data-act="relative">Add relative</button>${window.ClarkTree?`<button class="btn primary" data-act="link">Link to someone on the tree</button>`:''}<button class="btn" data-act="heirloom">Add heirloom</button><button class="btn" data-act="edit">${canAdmin?'Edit':'Suggest edit'}</button>`:''}
      ${canSuggest?`<a class="btn" href="/plan?person=${encodeURIComponent(id)}" style="text-decoration:none">Estate help</a>`:''}
@@ -743,7 +746,7 @@ $('#drawer').addEventListener('click',e=>{const g=e.target.closest('[data-go]');
   const lb=e.target.closest('[data-lb]');if(lb){Lightbox.open(sel,+lb.dataset.lb);return;}
   const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act;
   if(act==='close')closeDrawer();else if(act==='relative')personForm('relative',sel);else if(act==='edit')personForm('edit',sel);
-  else if(act==='heirloom')heirloomForm(sel);else if(act==='photos')galleryForm(sel);else if(act==='link')linkForm(sel);else if(act==='unlink')unlinkForm(sel);else if(act==='signin')signinForm(sel);else if(act==='signoutme')signOutMe();else if(act==='remove')removeForm(sel);});
+  else if(act==='heirloom')heirloomForm(sel);else if(act==='photos')galleryForm(sel);else if(act==='link')linkForm(sel);else if(act==='unlink')unlinkForm(sel);else if(act==='signin')signinForm(sel);else if(act==='signoutme')signOutMe();else if(act==='pass')passForm(a.dataset.h);else if(act==='remove')removeForm(sel);});
 
 /* ---------- modal & forms ---------- */
 function modal(html,onSubmit){$('#mbox').innerHTML=html;$('#modal').classList.add('open');const f=$('#mbox form');
@@ -935,6 +938,37 @@ function linkForm(anchor){const A=P[anchor];const firstA=A.first||fullName(ancho
   list.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;target=target===b.dataset.pick?null:b.dataset.pick;draw();sync();});
   $('#lkFind').addEventListener('input',draw);relSel.addEventListener('change',sync);uSel.addEventListener('change',sync);$('#lkShare').addEventListener('change',sync);
   draw();sync();$('#lkFind').focus();}
+
+/* ---------- passing heirlooms down (a recorded wish, not a will) ---------- */
+const desigFor=hid=>Object.entries(DS).find(([,d])=>d.heirloom===hid);
+const canPassDown=owner=>canAdmin||ME===owner;
+const recName=d=>d.recipient&&P[d.recipient]?fullName(d.recipient):(d.recipientText||'someone');
+function passLine(hid,owner){const e=desigFor(hid),d=e&&e[1];
+  const btn=canPassDown(owner)&&window.ClarkTree?`<button class="btn passBtn" data-act="pass" data-h="${esc(hid)}">${d?'Change':'Pass it down…'}</button>`:'';
+  if(!d)return btn?`<div class="pass">${btn}</div>`:'';
+  const who=d.recipient&&P[d.recipient]?`<button class="chip" data-go="${esc(d.recipient)}">${esc(fullName(d.recipient))}</button>`:`<b>${esc(recName(d))}</b>`;
+  return `<div class="pass"><span class="passTo">Set to pass to ${who}</span>
+    <small>${d.hidden?'🔒 Private until '+esc(P[owner].first||'they')+' passes — only you can see this · ':''}${d.setBy==='organizer'?'Recorded by the organizer on their behalf · ':''}A wish, not a will</small>${btn}</div>`;}
+function receivingSection(id){const mine=Object.values(DS).filter(d=>d.recipient===id&&HL[d.heirloom]);
+  if(!mine.length)return '';
+  return `<div class="sec"><h3>Set to receive</h3>${mine.map(d=>`<div class="none" style="color:inherit">${esc(HL[d.heirloom].title||'An heirloom')} — from <button class="chip" data-go="${esc(d.owner)}">${esc(fullName(d.owner))}</button></div>`).join('')}</div>`;}
+function passForm(hid){const h=HL[hid],owner=h.person,cur=(desigFor(hid)||[])[1]||{},first=esc(P[owner].first||fullName(owner));
+  const others=Object.keys(P).filter(k=>k!==owner).sort((a,b)=>fullName(a).localeCompare(fullName(b)));
+  modal(`<form><h2>Pass down “${esc(h.title||'this heirloom')}”</h2>
+    <p class="lead">${ME===owner?'Who should this go to?':`Who does ${first} want this to go to?`}</p>
+    <div class="f"><label>Goes to</label><select name="recipient"><option value="">Someone not on the tree…</option>${others.map(k=>`<option value="${esc(k)}"${cur.recipient===k?' selected':''}>${esc(fullName(k))}</option>`).join('')}</select></div>
+    <div class="f" id="pfText"><label>Their name</label><input name="recipientText" value="${esc(cur.recipientText||'')}"></div>
+    <div class="siNote" style="margin:10px 0 4px">Who can see this</div><div class="ulist">
+      <label class="urow"><input type="radio" name="visibility" value="family"${cur.visibility!=='after'?' checked':''}><span><b>The whole family, now</b><br>Everyone on the tree sees who it’s set to go to.</span></label>
+      <label class="urow"><input type="radio" name="visibility" value="after"${cur.visibility==='after'?' checked':''}><span><b>Private until ${ME===owner?'I pass':first+' passes'}</b><br>Only ${ME===owner?'you':first} and the organizer can see it until then.</span></label></div>
+    <div class="f"><label>A note (optional)</label><input name="note" value="${esc(cur.note||'')}" placeholder="e.g. for her wedding day"></div>
+    <p class="siNote">This records a wish. It isn’t a will — if a will says otherwise, the will decides.${canAdmin&&ME!==owner?' It will show as recorded by the organizer on '+first+'’s behalf.':''}</p>
+    <div class="actions"><button type="submit" class="btn primary">Save</button>${cur.heirloom?'<button type="button" class="btn danger" id="pfDel">Remove</button>':''}<button type="button" class="btn ghost" data-cancel>Cancel</button></div></form>`,
+  async fd=>{const body={heirloom:hid,recipient:fd.get('recipient')||null,recipientText:fd.get('recipient')?'':(fd.get('recipientText')||'').trim(),visibility:fd.get('visibility'),note:(fd.get('note')||'').trim()};
+    await ClarkTree.api('/api/designations',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+    await ClarkTree.refresh();toast('Saved.');setTimeout(()=>openProfile(owner),300);});
+  const sel=$('#mbox select[name=recipient]'),sync=()=>$('#pfText').classList.toggle('hidden',!!sel.value);sel.onchange=sync;sync();
+  const del=$('#pfDel');if(del)del.onclick=async()=>{try{await ClarkTree.api('/api/designations/'+encodeURIComponent(hid),{method:'DELETE'});await ClarkTree.refresh();closeModal();toast('Removed.');setTimeout(()=>openProfile(owner),300);}catch(e){toast(e.message);}};}
 
 /* Undo a wrong connection: pick the link that shouldn't be there. Organizer only. */
 function unlinkForm(id){const r=rel(id),first=esc(P[id].first||fullName(id));
@@ -2072,7 +2106,7 @@ function subscribe(col,target,key){let timer=setTimeout(()=>{if(key&&!loaded[key
   if(user){try{canAdmin=!!(await user.canEdit());}catch(e){}try{const c=await user.can('data.write');canWrite=c===null||c===undefined?null:!!c;}catch(e){}try{myId=await user.id();}catch(e){}}
   if(canAdmin)canWrite=true;
   $('#addBtn').classList.toggle('hidden',!canAdmin);$('#reviewBtn').classList.toggle('hidden',!canAdmin);
-  subscribe('people',P,'people');subscribe('unions',U,'unions');subscribe('heirlooms',HL,null);subscribe('gallery',GL,null);
+  subscribe('people',P,'people');subscribe('unions',U,'unions');subscribe('heirlooms',HL,null);subscribe('gallery',GL,null);subscribe('designations',DS,null);
   if(canAdmin)subscribe('submissions',SUB,null);
 })();
 </script>

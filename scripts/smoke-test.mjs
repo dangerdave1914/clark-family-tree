@@ -223,6 +223,33 @@ await fetch(BASE + '/api/admin/signout-person', { method: 'POST', headers: { ...
 me = await (await fetch(BASE + '/api/me', { headers: { cookie: jar } })).json();
 ok(!me.person, 'the organizer can sign a relative out of every phone');
 await W([{ col: 'people', op: 'delete', id: 'p-si' }]);
+// passing heirlooms down: only the owner (or organizer), and private ones stay private on the server
+await W([{ col: 'people', op: 'set', id: 'p-ow', data: { first: 'Opal', last: 'Test' } }, { col: 'people', op: 'set', id: 'p-rc', data: { first: 'Remy', last: 'Test' } },
+  { col: 'heirlooms', op: 'set', id: 'h-ring', data: { person: 'p-ow', title: 'Ring' } }, { col: 'heirlooms', op: 'set', id: 'h-quilt', data: { person: 'p-ow', title: 'Quilt' } }]);
+const linkFor = async (pid) => { const j = await (await fetch(BASE + '/api/admin/invite', { method: 'POST', headers: { ...admin, 'content-type': 'application/json' }, body: JSON.stringify({ person: pid }) })).json();
+  const rr = await fetch(BASE + '/api/claim-invite', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: new URL(j.url).searchParams.get('t') }) });
+  return (rr.headers.getSetCookie ? rr.headers.getSetCookie() : [rr.headers.get('set-cookie')]).map((c) => c.split(';')[0]).join('; '); };
+const opal = await linkFor('p-ow'), remy = await linkFor('p-rc');
+const desig = (h, b) => fetch(BASE + '/api/designations', { method: 'POST', headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify(b) });
+r = await desig(fam, { heirloom: 'h-ring', recipient: 'p-rc', visibility: 'family' });
+ok(r.status === 403, 'someone who isn’t the owner cannot pass an heirloom down');
+r = await desig({ cookie: remy }, { heirloom: 'h-ring', recipient: 'p-rc', visibility: 'family' });
+ok(r.status === 403, 'the recipient cannot assign it to themselves');
+r = await desig({ cookie: opal }, { heirloom: 'h-ring', recipient: 'p-rc', visibility: 'family' });
+ok(r.ok, 'the owner can pass an heirloom down');
+r = await desig({ cookie: opal }, { heirloom: 'h-quilt', recipientText: 'A cousin not on the tree', visibility: 'after' });
+const seen = async (h) => Object.values((await (await fetch(BASE + '/api/tree', { headers: h })).json()).designations || {});
+let fv = await seen(fam);
+ok(fv.some((d) => d.heirloom === 'h-ring' && d.recipient === 'p-rc' && d.setBy === 'owner') && !fv.some((d) => d.heirloom === 'h-quilt'),
+  'the family sees the open designation, and the private one never reaches their phones');
+ok((await seen({ cookie: opal })).some((d) => d.heirloom === 'h-quilt' && d.hidden), 'the owner sees their private designation');
+ok(!(await seen({ cookie: remy })).some((d) => d.heirloom === 'h-quilt'), 'other relatives do not');
+await W([{ col: 'people', op: 'set', id: 'p-ow', data: { first: 'Opal', last: 'Test', died: '2026' } }]);
+ok((await seen(fam)).some((d) => d.heirloom === 'h-quilt' && !d.hidden), 'once the owner has passed, the private designation is shown to the family');
+r = await desig(admin, { heirloom: 'h-ring', recipient: 'p-rc', visibility: 'family' });
+ok(r.ok && (await seen(fam)).find((d) => d.heirloom === 'h-ring').setBy === 'organizer', 'the organizer can record one, marked as on the owner’s behalf');
+await fetch(BASE + '/api/designations/h-ring', { method: 'DELETE', headers: admin }); await fetch(BASE + '/api/designations/h-quilt', { method: 'DELETE', headers: admin });
+await W([{ col: 'heirlooms', op: 'delete', id: 'h-ring' }, { col: 'heirlooms', op: 'delete', id: 'h-quilt' }, { col: 'people', op: 'delete', id: 'p-ow' }, { col: 'people', op: 'delete', id: 'p-rc' }]);
 // clean up
 await W(['p-t-dad', 'p-t-kid', 'p-t-mom', 'p-t-p1', 'p-t-p2', 'p-t-c1', 'p-t-sib'].map((id) => ({ col: 'people', op: 'delete', id })));
 

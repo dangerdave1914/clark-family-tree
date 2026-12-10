@@ -17,7 +17,7 @@
 
   // ---- tree data, shared by every "collection" listener ----
   let tree = null, loading = null;
-  const listeners = { people: [], unions: [], heirlooms: [], gallery: [], submissions: [] };
+  const listeners = { people: [], unions: [], heirlooms: [], gallery: [], submissions: [], designations: [] };
   function snapshot(col) {
     const obj = (tree && tree[col]) || {};
     const docs = Object.entries(obj).map(([id, v]) => ({ id, exists: true, data: () => v, metadata: { fromCache: false, hasPendingWrites: false } }));

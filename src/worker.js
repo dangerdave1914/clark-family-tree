@@ -189,6 +189,21 @@ async function loadTree(env) {
   for (const r of g.results) gallery[r.id] = { person: r.person, photo: r.photo, stage: r.stage, year: r.year, caption: r.caption, by: r.added_by, at: r.created_at };
   return { people, unions, heirlooms, gallery };
 }
+// Who may see which designation. 'family' ones: everyone in the family. 'after' ones: hidden until the owner has
+// passed (a death date on the tree), except from the owner themself and the organizer. Filtered here, on the server,
+// so hidden ones never reach other phones.
+async function visibleDesignations(env, tree, me, admin) {
+  const rows = (await env.DB.prepare('SELECT * FROM designations').all()).results;
+  const out = {};
+  for (const r of rows) {
+    const owner = tree.people[r.owner];
+    const passed = !!(owner && owner.died);
+    if (!(r.visibility === 'family' || passed || admin || me === r.owner)) continue;
+    out[r.id] = { heirloom: r.heirloom, owner: r.owner, recipient: r.recipient, recipientText: r.recipient_text, visibility: r.visibility,
+      note: r.note, setBy: r.set_by, at: r.updated_at, hidden: r.visibility === 'after' && !passed };
+  }
+  return out;
+}
 async function getPerson(env, id) { return id ? env.DB.prepare('SELECT * FROM people WHERE id=?').bind(id).first() : null; }
 async function getUnion(env, id) { return id ? env.DB.prepare('SELECT * FROM unions WHERE id=?').bind(id).first() : null; }
 async function insertPerson(env, id, data, parentUnion) {
@@ -338,7 +353,8 @@ async function mergePeople(env, keepId, dupId) {
   const keep = await getPerson(env, keepId), dup = await getPerson(env, dupId);
   if (!keep || !dup) throw new Error('One of those entries is no longer on the tree.');
   // a relative signed in as the duplicate stays signed in, now as the kept entry
-  await env.DB.batch([env.DB.prepare('UPDATE sessions SET person=? WHERE person=?').bind(keepId, dupId), env.DB.prepare('UPDATE invites SET person=? WHERE person=?').bind(keepId, dupId)]);
+  await env.DB.batch([env.DB.prepare('UPDATE sessions SET person=? WHERE person=?').bind(keepId, dupId), env.DB.prepare('UPDATE invites SET person=? WHERE person=?').bind(keepId, dupId),
+    env.DB.prepare('UPDATE designations SET owner=? WHERE owner=?').bind(keepId, dupId), env.DB.prepare('UPDATE designations SET recipient=? WHERE recipient=?').bind(keepId, dupId)]);
   // Fill gaps in the kept record from the duplicate.
   const sets = [], vals = [];
   for (const k of ['middle', 'last', 'suffix', 'nick', 'born', 'died', 'notes', 'photo']) if (!keep[k] && dup[k]) { sets.push(`${k}=?`); vals.push(dup[k]); }
@@ -647,7 +663,36 @@ export default {
       }
       if (path === '/api/tree' && method === 'GET') {
         if (!member && !admin) return fail('Open the family link first.', 401);
-        return json(await loadTree(env));
+        const t = await loadTree(env);
+        t.designations = await visibleDesignations(env, t, admin ? null : await whoAmI(request, env), admin);
+        return json(t);
+      }
+      // Pass an heirloom down: only its owner (signed in as themselves) or the organizer, marked as such.
+      if (path === '/api/designations' && method === 'POST') {
+        const b = await request.json().catch(() => ({}));
+        const h = await env.DB.prepare('SELECT * FROM heirlooms WHERE id=?').bind(String(b.heirloom || '')).first();
+        if (!h) return fail('That heirloom is no longer on the tree.', 404);
+        const me = admin ? null : await whoAmI(request, env);
+        if (!admin && me !== h.person) return fail('Only the owner can decide who this passes to. Ask the family organizer for your personal sign-in link.', 403);
+        const recipient = b.recipient && (await getPerson(env, b.recipient)) ? b.recipient : null;
+        const recipientText = recipient ? null : clean(b.recipientText, 120);
+        if (!recipient && !recipientText) return fail('Pick who it goes to, or type their name.');
+        if (recipient === h.person) return fail('That’s the owner — pick who it passes to.');
+        const visibility = b.visibility === 'after' ? 'after' : 'family';
+        const setBy = admin && me !== h.person ? 'organizer' : 'owner', now = Date.now();
+        await env.DB.prepare(`INSERT INTO designations (id,heirloom,owner,recipient,recipient_text,visibility,note,set_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)
+          ON CONFLICT(heirloom) DO UPDATE SET owner=excluded.owner, recipient=excluded.recipient, recipient_text=excluded.recipient_text, visibility=excluded.visibility,
+          note=excluded.note, set_by=excluded.set_by, updated_at=excluded.updated_at`)
+          .bind(newId('ds'), h.id, h.person, recipient, recipientText, visibility, clean(b.note, 500), setBy, now, now).run();
+        return json({ ok: true });
+      }
+      const dm = path.match(/^\/api\/designations\/([\w-]+)$/);
+      if (dm && method === 'DELETE') {
+        const d = await env.DB.prepare('SELECT * FROM designations WHERE heirloom=? OR id=?').bind(dm[1], dm[1]).first();
+        if (!d) return json({ ok: true });
+        if (!admin && (await whoAmI(request, env)) !== d.owner) return fail('Only the owner can change this.', 403);
+        await env.DB.prepare('DELETE FROM designations WHERE id=?').bind(d.id).run();
+        return json({ ok: true });
       }
 
       const blob = path.match(/^\/(?:api\/photos|_blob)\/([\w-]{1,80})$/);
