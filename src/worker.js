@@ -204,6 +204,22 @@ async function visibleDesignations(env, tree, me, admin) {
   }
   return out;
 }
+// ---------- private plans: the owner's own rules decide who sees what. No organizer path. ----------
+const PRIVATE_KINDS = ['trust', 'money', 'land', 'insurance', 'business', 'other'];
+async function privateView(env, me) {
+  const rows = (await env.DB.prepare('SELECT i.*, p.died AS owner_died FROM private_items i LEFT JOIN people p ON p.id = i.owner').all()).results;
+  const mine = [], toMe = [], family = [];
+  for (const r of rows) {
+    const passed = !!r.owner_died;
+    const full = { id: r.id, owner: r.owner, kind: r.kind, title: r.title, details: r.details, recipient: r.recipient, recipientText: r.recipient_text,
+      timing: r.timing, recipientSees: r.recipient_sees, familySees: r.family_sees, at: r.updated_at };
+    if (me && r.owner === me) { mine.push(full); continue; }
+    if (me && r.recipient === me && (r.recipient_sees === 'now' || passed)) { toMe.push({ ...full, recipientSees: undefined, familySees: undefined }); continue; }
+    if (r.family_sees === 'now' || (r.family_sees === 'after' && passed))
+      family.push({ id: r.id, owner: r.owner, kind: r.kind, title: r.title, recipient: r.recipient, recipientText: r.recipient_text });   // never details
+  }
+  return { me: me || null, mine, toMe, family };
+}
 async function getPerson(env, id) { return id ? env.DB.prepare('SELECT * FROM people WHERE id=?').bind(id).first() : null; }
 async function getUnion(env, id) { return id ? env.DB.prepare('SELECT * FROM unions WHERE id=?').bind(id).first() : null; }
 async function insertPerson(env, id, data, parentUnion) {
@@ -354,7 +370,8 @@ async function mergePeople(env, keepId, dupId) {
   if (!keep || !dup) throw new Error('One of those entries is no longer on the tree.');
   // a relative signed in as the duplicate stays signed in, now as the kept entry
   await env.DB.batch([env.DB.prepare('UPDATE sessions SET person=? WHERE person=?').bind(keepId, dupId), env.DB.prepare('UPDATE invites SET person=? WHERE person=?').bind(keepId, dupId),
-    env.DB.prepare('UPDATE designations SET owner=? WHERE owner=?').bind(keepId, dupId), env.DB.prepare('UPDATE designations SET recipient=? WHERE recipient=?').bind(keepId, dupId)]);
+    env.DB.prepare('UPDATE designations SET owner=? WHERE owner=?').bind(keepId, dupId), env.DB.prepare('UPDATE designations SET recipient=? WHERE recipient=?').bind(keepId, dupId),
+    env.DB.prepare('UPDATE private_items SET owner=? WHERE owner=?').bind(keepId, dupId), env.DB.prepare('UPDATE private_items SET recipient=? WHERE recipient=?').bind(keepId, dupId)]);
   // Fill gaps in the kept record from the duplicate.
   const sets = [], vals = [];
   for (const k of ['middle', 'last', 'suffix', 'nick', 'born', 'died', 'notes', 'photo']) if (!keep[k] && dup[k]) { sets.push(`${k}=?`); vals.push(dup[k]); }
@@ -666,6 +683,51 @@ export default {
         const t = await loadTree(env);
         t.designations = await visibleDesignations(env, t, admin ? null : await whoAmI(request, env), admin);
         return json(t);
+      }
+      // Private plans. Note: no isAdmin() branch anywhere here, on purpose — the organizer gets the same view as any relative.
+      if (path === '/api/private' && method === 'GET') {
+        if (!member && !admin) return fail('Open the family link first.', 401);
+        return json(await privateView(env, await whoAmI(request, env)));
+      }
+      if (path === '/api/private' && method === 'POST') {
+        const me = await whoAmI(request, env);
+        if (!me) return fail('Private plans need your personal sign-in link, so only you can see them.', 403);
+        const b = await request.json().catch(() => ({}));
+        if (b.id) {
+          const own = await env.DB.prepare('SELECT owner FROM private_items WHERE id=?').bind(String(b.id)).first();
+          if (!own || own.owner !== me) return fail('Only the owner can change this.', 403);
+        }
+        const title = clean(b.title, 140);
+        if (!title) return fail('Give it a short name, like “Life insurance” or “The land on Hwy 80”.');
+        const recipient = b.recipient && (await getPerson(env, b.recipient)) ? b.recipient : null;
+        const recipientText = recipient ? null : clean(b.recipientText, 120);
+        if (!recipient && !recipientText) return fail('Pick who it goes to, or type their name.');
+        if (recipient === me) return fail('Pick who it goes to — not yourself.');
+        const kind = PRIVATE_KINDS.includes(b.kind) ? b.kind : 'other';
+        const timing = b.timing === 'life' ? 'life' : 'after';
+        const rs = b.recipientSees === 'now' ? 'now' : 'after';
+        const fs = ['now', 'after'].includes(b.familySees) ? b.familySees : 'no';
+        const now = Date.now();
+        if (b.id) {
+          const cur = await env.DB.prepare('SELECT owner FROM private_items WHERE id=?').bind(String(b.id)).first();
+          if (!cur || cur.owner !== me) return fail('Only the owner can change this.', 403);
+          await env.DB.prepare('UPDATE private_items SET kind=?,title=?,details=?,recipient=?,recipient_text=?,timing=?,recipient_sees=?,family_sees=?,updated_at=? WHERE id=?')
+            .bind(kind, title, clean(b.details, 2000), recipient, recipientText, timing, rs, fs, now, String(b.id)).run();
+          return json({ ok: true, id: b.id });
+        }
+        const id = newId('pv');
+        await env.DB.prepare('INSERT INTO private_items (id,owner,kind,title,details,recipient,recipient_text,timing,recipient_sees,family_sees,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+          .bind(id, me, kind, title, clean(b.details, 2000), recipient, recipientText, timing, rs, fs, now, now).run();
+        return json({ ok: true, id });
+      }
+      const pvm = path.match(/^\/api\/private\/([\w-]+)$/);
+      if (pvm && method === 'DELETE') {
+        const me = await whoAmI(request, env);
+        const cur = await env.DB.prepare('SELECT owner FROM private_items WHERE id=?').bind(pvm[1]).first();
+        if (!cur) return json({ ok: true });
+        if (!me || cur.owner !== me) return fail('Only the owner can remove this.', 403);
+        await env.DB.prepare('DELETE FROM private_items WHERE id=?').bind(pvm[1]).run();
+        return json({ ok: true });
       }
       // Pass an heirloom down: only its owner (signed in as themselves) or the organizer, marked as such.
       if (path === '/api/designations' && method === 'POST') {

@@ -250,6 +250,35 @@ r = await desig(admin, { heirloom: 'h-ring', recipient: 'p-rc', visibility: 'fam
 ok(r.ok && (await seen(fam)).find((d) => d.heirloom === 'h-ring').setBy === 'organizer', 'the organizer can record one, marked as on the owner’s behalf');
 await fetch(BASE + '/api/designations/h-ring', { method: 'DELETE', headers: admin }); await fetch(BASE + '/api/designations/h-quilt', { method: 'DELETE', headers: admin });
 await W([{ col: 'heirlooms', op: 'delete', id: 'h-ring' }, { col: 'heirlooms', op: 'delete', id: 'h-quilt' }, { col: 'people', op: 'delete', id: 'p-ow' }, { col: 'people', op: 'delete', id: 'p-rc' }]);
+// private plans: the owner's rules decide; the organizer has no way in
+await W([{ col: 'people', op: 'set', id: 'p-po', data: { first: 'Pearl', last: 'Test' } }, { col: 'people', op: 'set', id: 'p-pr', data: { first: 'Reese', last: 'Test' } },
+  { col: 'people', op: 'set', id: 'p-px', data: { first: 'Xena', last: 'Test' } }]);
+const pearl = await linkFor('p-po'), reese = await linkFor('p-pr'), xena = await linkFor('p-px');
+const pvPost = (h, b) => fetch(BASE + '/api/private', { method: 'POST', headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify(b) });
+const view = async (h) => (await fetch(BASE + '/api/private', { headers: h })).json();
+r = await pvPost(admin, { title: 'Trust', recipient: 'p-pr' });
+ok(r.status === 403, 'the organizer cannot create a private plan for anyone');
+r = await pvPost({ cookie: pearl }, { kind: 'trust', title: 'Family trust', details: 'Papers at the lawyer', recipient: 'p-pr', timing: 'after', recipientSees: 'after', familySees: 'no' });
+const pvId = (await r.json()).id;
+await pvPost({ cookie: pearl }, { kind: 'land', title: 'Hwy 80 land', details: 'Secret detail', recipient: 'p-pr', timing: 'life', recipientSees: 'now', familySees: 'now' });
+let vw = await view({ cookie: pearl });
+ok(vw.mine.length === 2 && vw.mine[0].details, 'the owner sees all of their plans in full');
+vw = await view(admin);
+ok(!vw.mine.length && !vw.toMe.length && !vw.family.some((x) => x.title === 'Family trust') && !JSON.stringify(vw).includes('Papers at the lawyer'), 'the organizer sees nothing private');
+vw = await view({ cookie: reese });
+ok(vw.toMe.some((x) => x.title === 'Hwy 80 land' && x.details === 'Secret detail') && !vw.toMe.some((x) => x.title === 'Family trust'), 'the recipient sees only what the owner allowed now');
+vw = await view({ cookie: xena });
+ok(vw.family.some((x) => x.title === 'Hwy 80 land' && x.recipient === 'p-pr' && !('details' in x)) && !JSON.stringify(vw).includes('Family trust'), 'other relatives see only "who receives it" where allowed, never details');
+r = await pvPost({ cookie: reese }, { id: pvId, title: 'Mine now', recipient: 'p-pr' });
+ok(r.status === 403, 'the recipient cannot change the owner’s plan');
+r = await fetch(BASE + '/api/private/' + pvId, { method: 'DELETE', headers: admin });
+ok(r.status === 403, 'the organizer cannot remove a private plan');
+await W([{ col: 'people', op: 'set', id: 'p-po', data: { first: 'Pearl', last: 'Test', died: '2026' } }]);
+vw = await view({ cookie: reese });
+ok(vw.toMe.some((x) => x.title === 'Family trust'), 'after the owner passes, the recipient sees the plan held until then');
+vw = await view({ cookie: xena });
+ok(!JSON.stringify(vw).includes('Family trust'), 'a plan the family was never allowed to see stays hidden');
+await W(['p-po', 'p-pr', 'p-px'].map((id) => ({ col: 'people', op: 'delete', id })));
 // clean up
 await W(['p-t-dad', 'p-t-kid', 'p-t-mom', 'p-t-p1', 'p-t-p2', 'p-t-c1', 'p-t-sib'].map((id) => ({ col: 'people', op: 'delete', id })));
 
