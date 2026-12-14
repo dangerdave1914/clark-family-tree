@@ -279,6 +279,43 @@ ok(vw.toMe.some((x) => x.title === 'Family trust'), 'after the owner passes, the
 vw = await view({ cookie: xena });
 ok(!JSON.stringify(vw).includes('Family trust'), 'a plan the family was never allowed to see stays hidden');
 await W(['p-po', 'p-pr', 'p-px'].map((id) => ({ col: 'people', op: 'delete', id })));
+// home-screen app: carrying membership and sign-in into the installed app or out of Facebook's browser
+const cookiesOf = (rr) => (rr.headers.getSetCookie ? rr.headers.getSetCookie() : [rr.headers.get('set-cookie')]).filter(Boolean).map((c) => c.split(';')[0]);
+r = await fetch(BASE + '/api/handoff'); ok(r.status === 401, 'a stranger cannot get a handoff link');
+const famH = await (await fetch(BASE + '/api/handoff?personal=1', { headers: fam })).json();
+ok(/^f\./.test(famH.token), 'a family-only phone hands off family membership only');
+r = await fetch(BASE + '/?h=' + famH.token + '&x=1', { redirect: 'manual' });
+ok(r.status === 302 && r.headers.get('location') === '/?x=1', 'the token is dropped from the address');
+const jar1 = cookiesOf(r).join('; ');
+ok(/^fam=/.test(jar1) && (await fetch(BASE + '/api/tree', { headers: { cookie: jar1 } })).ok, 'a fresh app is let into the tree');
+r = await fetch(BASE + '/?h=f.' + '0'.repeat(32), { redirect: 'manual' });
+ok(r.status === 302 && !cookiesOf(r).length, 'a forged token gets nothing');
+await W([{ col: 'people', op: 'set', id: 'p-ho', data: { first: 'Hollis', last: 'Test' } }]);
+const hollis = await linkFor('p-ho');
+const persH = await (await fetch(BASE + '/api/handoff?personal=1', { headers: { cookie: hollis } })).json();
+const plainH = await (await fetch(BASE + '/api/handoff', { headers: { cookie: hollis } })).json();
+ok(/^[0-9a-f]{64}\./.test(persH.token) && /^f\./.test(plainH.token), 'a copied link carries membership only; a direct handoff carries the sign-in');
+r = await fetch(BASE + '/?h=' + persH.token, { redirect: 'manual' });
+const jar2 = cookiesOf(r).join('; ');
+let me2 = await (await fetch(BASE + '/api/me', { headers: { cookie: jar2 } })).json();
+ok(me2.member && me2.person === 'p-ho', 'the new app is signed in as the same relative');
+r = await fetch(BASE + '/?h=' + persH.token, { redirect: 'manual', headers: { cookie: jar2 } });
+ok(!cookiesOf(r).length, 'opening the app again does not mint new sign-ins');
+const ios = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+let html = await (await fetch(BASE + '/', { headers: { cookie: hollis, 'user-agent': ios } })).text();
+const mh = /manifest\.webmanifest\?h=([^"]+)"/.exec(html);
+ok(mh && mh[1] === persH.token, 'on iPhone the page points to a manifest that carries the sign-in');
+const man = await (await fetch(BASE + '/manifest.webmanifest?h=' + persH.token)).json();
+ok(man.start_url === '/?h=' + persH.token && man.id === '/' && man.short_name === 'Clark & Kin', 'that manifest opens the app with the handoff');
+html = await (await fetch(BASE + '/', { headers: { cookie: hollis, 'user-agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' } })).text();
+ok(html.includes('<link rel="manifest" href="/manifest.webmanifest">'), 'Android keeps the plain manifest (its app shares Chrome’s sign-in)');
+html = await (await fetch(BASE + '/', { headers: { 'user-agent': ios } })).text();
+ok(!html.includes('?h='), 'a stranger’s page carries no handoff');
+await fetch(BASE + '/api/admin/signout-person', { method: 'POST', headers: { ...admin, 'content-type': 'application/json' }, body: JSON.stringify({ person: 'p-ho' }) });
+r = await fetch(BASE + '/?h=' + persH.token, { redirect: 'manual' });
+me2 = await (await fetch(BASE + '/api/me', { headers: { cookie: cookiesOf(r).join('; ') } })).json();
+ok(!me2.person, 'after "sign out all phones", the handoff no longer signs anyone in');
+await W([{ col: 'people', op: 'delete', id: 'p-ho' }]);
 // clean up
 await W(['p-t-dad', 'p-t-kid', 'p-t-mom', 'p-t-p1', 'p-t-p2', 'p-t-c1', 'p-t-sib'].map((id) => ({ col: 'people', op: 'delete', id })));
 

@@ -8,11 +8,11 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Clark Family">
+<meta name="apple-mobile-web-app-title" content="Clark &amp; Kin">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f3efe0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141726" media="(prefers-color-scheme: dark)">
-<title>Clark Family Tree</title>
+<title>The Clark Family &amp; Kin</title>
 <script>(function(){var t=null;try{t=localStorage.getItem('clarkTheme');}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;})();</script>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -261,7 +261,12 @@ header{padding-top:max(10px,env(safe-area-inset-top));padding-left:max(14px,env(
 @media (max-width:420px){#intro .introtext h1{font-size:clamp(34px,10.5vw,46px)}#intro .introtext{padding-top:40px}}
 #installTip{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:35;display:flex;gap:10px;align-items:center;max-width:460px;margin:0 auto;padding:12px 12px 12px 16px;border-radius:16px;background:rgba(250,247,237,.97);border:1px solid var(--border);box-shadow:0 12px 34px rgba(30,30,20,.22);font-size:14px;color:var(--ink)}
 #installTip>div{flex:1;display:flex;flex-direction:column;gap:2px}#installTip b{font-weight:600}#installTip span{color:var(--muted)}
-#installTip .ghost{background:none;border:0;opacity:.6}
+#installTip .ghost{background:none;border:0;opacity:.6;align-self:flex-start}
+#installTip{align-items:flex-start}#installTip .itIcon{width:44px;height:44px;border-radius:11px;flex:none;margin-top:2px}
+#installTip .itBody{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
+#installTip ol{margin:4px 0 2px;padding-left:20px;display:flex;flex-direction:column;gap:5px;line-height:1.35}#installTip ol b{font-weight:600}
+#installTip .itBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}#installTip .itBtns:empty{display:none}
+#installTip .ico{display:inline-block;min-width:1.3em;padding:0 4px;border:1px solid var(--border);border-radius:6px;text-align:center;font-size:.92em}
 html[data-theme=dark] #installTip{background:rgba(24,27,44,.97);border-color:#3d4460;color:#fbf4e6}html[data-theme=dark] #installTip span{color:#d9cfbd}
 @media (max-width:720px){
  header{flex-wrap:nowrap;gap:8px;padding-bottom:8px;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(248,245,235,.96)!important}
@@ -291,6 +296,7 @@ html[data-theme=dark] #installTip{background:rgba(24,27,44,.97);border-color:#3d
  #dock .btn::before,#dock .seg button::before{content:'';width:24px;height:24px;background:currentColor;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
  #v2::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%2021v-6%27/%3E%3Cpath%20d%3D%27M12%2015l-4-3M12%2015l4-3%27/%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%278%27%20r%3D%275%27/%3E%3Ccircle%20cx%3D%276.5%27%20cy%3D%2711%27%20r%3D%272.5%27/%3E%3Ccircle%20cx%3D%2717.5%27%20cy%3D%2711%27%20r%3D%272.5%27/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%2021v-6%27/%3E%3Cpath%20d%3D%27M12%2015l-4-3M12%2015l4-3%27/%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%278%27%20r%3D%275%27/%3E%3Ccircle%20cx%3D%276.5%27%20cy%3D%2711%27%20r%3D%272.5%27/%3E%3Ccircle%20cx%3D%2717.5%27%20cy%3D%2711%27%20r%3D%272.5%27/%3E%3C/svg%3E")}
  #v3::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%203l8%204.5v9L12%2021l-8-4.5v-9z%27/%3E%3Cpath%20d%3D%27M12%2012l8-4.5M12%2012L4%207.5M12%2012v9%27/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%203l8%204.5v9L12%2021l-8-4.5v-9z%27/%3E%3Cpath%20d%3D%27M12%2012l8-4.5M12%2012L4%207.5M12%2012v9%27/%3E%3C/svg%3E")}
+ #getAppBtn::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%276.5%27%20y%3D%272.5%27%20width%3D%2711%27%20height%3D%2719%27%20rx%3D%272.5%27%2F%3E%3Cpath%20d%3D%27M12%207.5v7%27%2F%3E%3Cpath%20d%3D%27M9%2011.5l3%203%203-3%27%2F%3E%3Cpath%20d%3D%27M11%2018.5h2%27%2F%3E%3C%2Fsvg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%276.5%27%20y%3D%272.5%27%20width%3D%2711%27%20height%3D%2719%27%20rx%3D%272.5%27%2F%3E%3Cpath%20d%3D%27M12%207.5v7%27%2F%3E%3Cpath%20d%3D%27M9%2011.5l3%203%203-3%27%2F%3E%3Cpath%20d%3D%27M11%2018.5h2%27%2F%3E%3C%2Fsvg%3E")}
  #fit::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%209V4h5M20%209V4h-5M4%2015v5h5M20%2015v5h-5%27/%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%272.5%27/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%209V4h5M20%209V4h-5M4%2015v5h5M20%2015v5h-5%27/%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%272.5%27/%3E%3C/svg%3E")}
  #unplacedBtn::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%279%27/%3E%3Cpath%20d%3D%27M9.5%209.5a2.5%202.5%200%201%201%203.5%202.3c-.6.3-1%20.8-1%201.5v.4%27/%3E%3Cpath%20d%3D%27M12%2017h.01%27/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%279%27/%3E%3Cpath%20d%3D%27M9.5%209.5a2.5%202.5%200%201%201%203.5%202.3c-.6.3-1%20.8-1%201.5v.4%27/%3E%3Cpath%20d%3D%27M12%2017h.01%27/%3E%3C/svg%3E")}
  #reviewBtn::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%2013l2.5-8h11L20%2013v6H4z%27/%3E%3Cpath%20d%3D%27M4%2013h4.5l1%202h5l1-2H20%27/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%2013l2.5-8h11L20%2013v6H4z%27/%3E%3Cpath%20d%3D%27M4%2013h4.5l1%202h5l1-2H20%27/%3E%3C/svg%3E")}
@@ -311,7 +317,7 @@ html[data-theme=dark] #installTip{background:rgba(24,27,44,.97);border-color:#3d
 }
 @media (max-width:380px){#dock .btn,#dock .seg button{font-size:10px!important;letter-spacing:-.1px}}
 /* opened from the home screen: no browser bar, so nothing to nag about */
-@media (display-mode:standalone){#installTip{display:none!important}}
+@media (display-mode:standalone){#installTip,#getAppBtn{display:none!important}}
 
 /* ---------- photo gallery: "Through the years" ---------- */
 .galh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.galh h3{margin:0}
@@ -434,13 +440,14 @@ body.bars-hidden .hint{opacity:0}
     <button class="btn hidden" id="unplacedBtn">Unplaced <span class="badge" id="unplacedN">0</span></button>
     <button class="btn hidden" id="reviewBtn">Review <span class="badge" id="reviewN">0</span></button>
     <button class="btn primary hidden" id="addBtn">Add person</button>
+    <button class="btn hidden" id="getAppBtn" type="button">Get the app</button>
     <a class="btn primary hidden" id="addSelfBtn" href="/add" style="text-decoration:none">Add yourself</a>
   </nav>
   <button class="btn themeBtn" type="button" aria-label="Switch to night">☾</button>
   <button class="btn iconBtn" id="barsHide" type="button" aria-label="Hide the toolbars" title="Hide toolbars"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
 </header>
 <button id="barsShow" type="button" aria-label="Show the toolbars" title="Show toolbars"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-<div id="installTip" class="hidden" role="dialog" aria-label="Put the tree on your home screen"><div><b>Put the tree on your home screen</b><span id="installHow">It opens full screen, like an app.</span></div><button class="btn primary" id="installGo">Install</button><button class="btn ghost" id="installX" aria-label="Not now">✕</button></div>
+<div id="installTip" class="hidden" role="dialog" aria-labelledby="installTitle"><img class="itIcon" src="/icons/icon-192.png" alt=""><div class="itBody"><b id="installTitle">Put the tree on your home screen</b><span id="installHow">It opens full screen, like an app.</span><ol id="installSteps" class="hidden"></ol><div class="itBtns"><button class="btn primary" id="installGo">Install</button><button class="btn hidden" id="installAlt"></button></div></div><button class="btn ghost" id="installX" aria-label="Not now">✕</button></div>
 <div id="stage"><svg id="svg"><g id="world"></g></svg></div>
 <div id="three"></div><div id="threeLegend">Every branch holds a story · Select a portrait to explore</div><div id="portraitHover" role="tooltip"></div>
 <div id="msg"><div><h2>Opening the family tree…</h2><p>Gathering everyone.</p></div></div>
@@ -1117,20 +1124,52 @@ const Bars=(()=>{const KEY='clarkBars';const pref=()=>{try{return localStorage.g
 /* ---------- home-screen app ---------- */
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 const Install=(()=>{let deferred=null,want=false;
+  const ua=navigator.userAgent;
   const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const ios=/iphone|ipad|ipod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const ipad=ios&&!/iphone|ipod/i.test(ua);
+  const android=/android/i.test(ua);
+  const inApp=(()=>{if(/FBAN|FBAV|FB_IAB|FBIOS|Messenger/i.test(ua))return 'Facebook';if(/Instagram/i.test(ua))return 'Instagram';if(/Snapchat/i.test(ua))return 'Snapchat';
+    if(/musical_ly|BytedanceWebview|TikTok/i.test(ua))return 'TikTok';if(/Line\//i.test(ua))return 'Line';if(/GSA\//i.test(ua))return 'the Google app';if(/; wv\)/.test(ua))return 'this app';return '';})();
+  const iosOther=ios&&!inApp&&/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+  const samsung=/SamsungBrowser/i.test(ua);
   const dismissed=()=>{try{return +localStorage.getItem('clarkInstallX')>Date.now();}catch(_){return false;}};
-  function show(){if(standalone||dismissed()||!want)return;
-    if(deferred){$('#installHow').textContent='It opens full screen, like an app.';$('#installGo').classList.remove('hidden');}
-    else if(ios){$('#installHow').innerHTML='Tap <b>Share</b> <span aria-hidden="true">⎙</span> below, then <b>Add to Home Screen</b>.';$('#installGo').classList.add('hidden');}
-    else return;
-    $('#installTip').classList.remove('hidden');}
+  const SHARE='<span class="ico" aria-hidden="true">⎙</span>',MORE='<span class="ico" aria-hidden="true">•••</span>',DOTS='<span class="ico" aria-hidden="true">⋮</span>';
+  function paint(){const how=$('#installHow'),ol=$('#installSteps'),go=$('#installGo'),alt=$('#installAlt');
+    const steps=a=>{ol.innerHTML=a.map(x=>'<li>'+x+'</li>').join('');ol.classList.toggle('hidden',!a.length);};
+    $('#installTitle').textContent='Put the tree on your home screen';go.classList.add('hidden');alt.classList.add('hidden');steps([]);
+    if(inApp){$('#installTitle').textContent='Open this in your phone’s browser first';
+      how.textContent=`You’re inside ${inApp}’s built-in browser. It can’t add apps to your home screen.`;
+      if(android){go.textContent='Open in my browser';go.classList.remove('hidden');go.onclick=openOutside;
+        steps([`If nothing happens, tap ${DOTS} at the top and choose <b>Open in Chrome</b> (or <b>Open in browser</b>).`]);}
+      else{steps([`Tap ${MORE} or the compass at the bottom corner.`,'Choose <b>Open in Safari</b> (or <b>Open in browser</b>).','You’ll see this note again there, with the last steps.']);
+        alt.textContent='Copy the link instead';alt.classList.remove('hidden');alt.onclick=copyLink;}
+      return true;}
+    if(deferred){how.textContent='It opens full screen, like an app — no app store, nothing to pay.';go.textContent='Install';go.classList.remove('hidden');go.onclick=installNow;return true;}
+    if(ios&&!iosOther){how.textContent='It opens full screen, like an app. Your sign-in comes with it.';
+      steps([ipad?`Tap Share ${SHARE} at the top right.`:`Tap Share ${SHARE} at the bottom of the screen. On newer iPhones, tap ${MORE} first, then <b>Share</b>.`,
+        'Scroll down and tap <b>Add to Home Screen</b>.','Tap <b>Add</b>. The tree is now an app icon.']);return true;}
+    if(iosOther){how.textContent='It opens full screen, like an app.';
+      steps([`Tap Share ${SHARE} in the address bar.`,'Tap <b>Add to Home Screen</b>, then <b>Add</b>.','Don’t see it? Open this page in Safari and try there.']);return true;}
+    if(android){how.textContent='It opens full screen, like an app — no app store, nothing to pay.';
+      steps(samsung?['Tap the menu <span class="ico" aria-hidden="true">≡</span> at the bottom right.','Tap <b>Add page to</b>, then <b>Home screen</b>.']
+        :[`Tap ${DOTS} at the top right.`,'Tap <b>Add to Home screen</b> or <b>Install app</b>.','Tap <b>Install</b> or <b>Add</b>.']);return true;}
+    return false;}
+  function show(force){if(standalone)return;if(!force&&(dismissed()||!want))return;if(!paint())return;$('#installTip').classList.remove('hidden');}
   function hide(days){$('#installTip').classList.add('hidden');if(days)try{localStorage.setItem('clarkInstallX',Date.now()+days*864e5);}catch(_){}}
-  addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;show();});
-  addEventListener('appinstalled',()=>hide(3650));
-  $('#installGo').onclick=async()=>{if(!deferred)return;deferred.prompt();const c=await deferred.userChoice.catch(()=>({}));deferred=null;hide(c.outcome==='accepted'?3650:14);};
+  async function installNow(){if(!deferred)return;deferred.prompt();const c=await deferred.userChoice.catch(()=>({}));deferred=null;hide(c.outcome==='accepted'?3650:14);}
+  async function handoff(personal){try{const r=await fetch('/api/handoff'+(personal?'?personal=1':''),{credentials:'same-origin'});if(r.ok)return (await r.json()).url;}catch(_){}return location.origin+'/';}
+  async function openOutside(){const u=new URL(await handoff(true));
+    location.href=`intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;S.browser_fallback_url=${encodeURIComponent(u.href)};end`;}
+  async function copyLink(){const u=await handoff(false);
+    try{await navigator.clipboard.writeText(u);toast('Link copied. Open Safari and paste it in the address bar.');}
+    catch(_){prompt('Copy this link, then paste it into Safari:',u);}}
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;offer();if(want)show();});
+  addEventListener('appinstalled',()=>{hide(3650);offer();toast('Added. Look for “Clark & Kin” on your home screen.');});
   $('#installX').onclick=()=>hide(14);
-  return {ready(){want=true;setTimeout(show,2600);}};})();
+  function offer(){$('#getAppBtn').classList.toggle('hidden',standalone||!(ios||android||deferred));}
+  $('#getAppBtn').onclick=()=>show(true);offer();
+  return {ready(){want=true;setTimeout(()=>show(),android&&!inApp?6000:2600);},show:()=>show(true)};})();
 
 /* ---------- Self-contained, interactive 3D family orchard ----------
    Uses the native canvas API, not CDN scripts or WebGL extensions.

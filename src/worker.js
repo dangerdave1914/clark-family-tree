@@ -147,6 +147,43 @@ async function isMember(request, env) {
   const c = readCookie(request, 'fam');
   return !!c && safeEqual(c, await memberCookieValue(env));
 }
+// ---------- home-screen handoff ----------
+// iPhones (and Macs) give a home-screen app its own cookie jar, separate from Safari, and links opened inside
+// Facebook's browser keep their cookies there. A handoff token carries this phone's membership (and, when it is
+// personal, its sign-in) into the new place. Tokens are signed, not stored: "f" means family membership only;
+// otherwise it names a session by its hash, so signing that phone out (or changing the family code) kills it.
+const handoffKey = (env) => `${normalizeCode(env.FAMILY_CODE)}|${env.ADMIN_TOKEN || ''}`;
+const HANDOFF_RE = /^(f|[0-9a-f]{64})\.([0-9a-f]{32})$/;
+async function makeHandoff(request, env, personal) {
+  if (!env.FAMILY_CODE || !(await isMember(request, env))) return null;
+  let subject = 'f';
+  const c = personal ? readCookie(request, 'who') : null;
+  if (c && c.length <= 64) {
+    const h = await sha256(c);
+    if (await env.DB.prepare('SELECT 1 FROM sessions WHERE id_hash=? AND revoked=0').bind(h).first()) subject = h;
+  }
+  return `${subject}.${(await hmacHex(handoffKey(env), 'handoff-v1:' + subject)).slice(0, 32)}`;
+}
+// Returns the Set-Cookie values to send, or [] when the token is bad, spent, or nothing is needed.
+async function claimHandoff(request, env, token) {
+  const m = HANDOFF_RE.exec(String(token || ''));
+  if (!m || !env.FAMILY_CODE) return [];
+  if (!safeEqual((await hmacHex(handoffKey(env), 'handoff-v1:' + m[1])).slice(0, 32), m[2])) return [];
+  const out = [];
+  if (!(await isMember(request, env))) out.push(`fam=${await memberCookieValue(env)}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`);
+  if (m[1] !== 'f') {
+    const row = await env.DB.prepare('SELECT person FROM sessions WHERE id_hash=? AND revoked=0').bind(m[1]).first();
+    if (row && (await whoAmI(request, env)) !== row.person) {
+      const sid = randomToken(), now = Date.now();
+      await env.DB.prepare('INSERT INTO sessions (id_hash,person,created_at,last_seen,revoked) VALUES (?,?,?,?,0)').bind(await sha256(sid), row.person, now, now).run();
+      out.push(`who=${sid}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`);
+    }
+  }
+  return out;
+}
+// Safari-family browsers, where a home-screen app starts with empty cookies.
+const separateAppJar = (ua) => /iPhone|iPad|iPod|Macintosh/.test(ua || '') && !/Chrome\/|Chromium|Edg\/|Firefox\//.test(ua || '');
+
 // ---------- personal sign-in ----------
 const INVITE_DAYS = 14;
 const sha256 = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -661,6 +698,13 @@ export default {
         if (env.FAMILY_CODE) headers.append('set-cookie', `fam=${await memberCookieValue(env)}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`);
         return new Response(JSON.stringify({ ok: true, person: inv.person, name: fullName(p) }), { status: 200, headers });
       }
+      // For leaving Facebook's browser: ?personal=1 carries this phone's sign-in (opened straight into the browser on Android);
+      // without it only family membership travels (for a link the relative copies and pastes by hand).
+      if (path === '/api/handoff' && method === 'GET') {
+        const token = await makeHandoff(request, env, url.searchParams.get('personal') === '1');
+        if (!token) return fail('Join the family first.', 401);
+        return json({ token, url: `${url.origin}/?h=${token}` });
+      }
       if (path === '/api/signout-me' && method === 'POST') {
         const c = readCookie(request, 'who');
         if (c) await env.DB.prepare('UPDATE sessions SET revoked=1 WHERE id_hash=?').bind(await sha256(c)).run();
@@ -883,6 +927,24 @@ export default {
 
       if (path.startsWith('/api/')) return fail('Not found', 404);
       const page = PAGES[path] || PAGES[path.replace(/\/$/, '')];
+      // The installed app (or a link carried out of Facebook's browser) arrives with ?h=: trade it for cookies, then drop it from the address.
+      if (page && method === 'GET' && url.searchParams.has('h') && page[1].startsWith('text/html')) {
+        const cookies = await claimHandoff(request, env, url.searchParams.get('h'));
+        url.searchParams.delete('h');
+        const headers = new Headers({ location: url.pathname + url.search, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
+        cookies.forEach((c) => headers.append('set-cookie', c));
+        return new Response(null, { status: 302, headers });
+      }
+      // A home-screen app on iPhone starts with the address in its manifest; a personal manifest carries this phone's sign-in into it.
+      if (path === '/manifest.webmanifest' && method === 'GET' && HANDOFF_RE.test(url.searchParams.get('h') || '')) {
+        const m = JSON.parse(manifestJson);
+        m.start_url = '/?h=' + url.searchParams.get('h');
+        return new Response(JSON.stringify(m), { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
+      }
+      if (page && method === 'GET' && page[1].startsWith('text/html') && separateAppJar(request.headers.get('user-agent'))) {
+        const h = await makeHandoff(request, env, true);
+        if (h) return new Response(page[0].replace('<link rel="manifest" href="/manifest.webmanifest">', `<link rel="manifest" href="/manifest.webmanifest?h=${h}">`), { headers: { 'content-type': page[1], ...PAGE_HEADERS, 'cache-control': 'private, no-cache' } });
+      }
       if (page && (method === 'GET' || method === 'HEAD')) return new Response(method === 'HEAD' ? null : page[0], { headers: { 'content-type': page[1], ...(page[2] ? ICON_HEADERS : PAGE_HEADERS) } });
       return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });
     } catch (err) {
