@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="robots" content="noindex">
+<title>Estate help · The Clark Family &amp; Kin</title>
+<script>(function(){var t=null;try{t=localStorage.getItem('clarkTheme');}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;})();</script>
+<link rel="stylesheet" href="/family.css">
+</head>
+<body>
+<main class="wrap">
+  <div class="top"><a href="/">See the tree</a></div>
+  <section class="card" id="screen" aria-live="polite"><h2>Estate help</h2><p>Opening Olive…</p></section>
+</main>
+<script>
+// Estate help lives in Olive, the family's private estate space. This page only hands you over, signed in as you.
+const S=document.getElementById('screen');
+const say=(h,p,btn)=>{S.innerHTML=`<h2>${h}</h2><p>${p}</p>${btn||''}`;};
+(async()=>{
+  let me={};try{const r=await fetch('/api/me',{credentials:'same-origin'});me=await r.json();}catch(e){}
+  if(!me.member){location.href='/join?next=/estate';return;}
+  if(!me.olive){say('Estate help is almost ready','Estate help now lives in <b>Olive</b>, a private space where only you and the Olive team see your requests — never the family organizer. It hasn’t been switched on for this family yet. Please check back soon.','<a class="go secondary" href="/">Back to the tree</a>');return;}
+  if(!me.person){say('Estate help is filed in your own name','So the attorney knows exactly who is asking, this phone needs to be signed in as you. Ask the family organizer for your <b>personal sign-in link</b>, open it on this phone, then come back here.','<a class="go secondary" href="/">Back to the tree</a>');return;}
+  try{const r=await fetch('/api/olive/link?to=estate-help',{credentials:'same-origin'});const j=await r.json();if(!r.ok)throw new Error(j.error);location.replace(j.url);}
+  catch(e){say('Couldn’t open Olive',(e&&e.message)||'Please try again in a moment.','<button class="go" onclick="location.reload()">Try again</button><a class="go secondary" href="/">Back to the tree</a>');}
+})();
+</script>
+</body>
+</html>

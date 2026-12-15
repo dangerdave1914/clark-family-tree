@@ -15,6 +15,7 @@
 // The pages are built into the Worker (no separate static-assets upload to go missing).
 import indexHtml from '../public/index.html';
 import joinHtml from '../public/join.html';
+import estateHtml from '../public/estate.html';
 import addHtml from '../public/add.html';
 import meHtml from '../public/me.html';
 import adminHtml from '../public/admin.html';
@@ -31,6 +32,8 @@ import icon32 from '../public/icons/favicon-32.png';
 const PAGES = {
   '/': [indexHtml, 'text/html; charset=utf-8'], '/index.html': [indexHtml, 'text/html; charset=utf-8'],
   '/join': [joinHtml, 'text/html; charset=utf-8'], '/join.html': [joinHtml, 'text/html; charset=utf-8'],
+  // Estate help hands over to Olive; /plan was its old address, kept so old buttons and links still work.
+  '/estate': [estateHtml, 'text/html; charset=utf-8'], '/plan': [estateHtml, 'text/html; charset=utf-8'], '/plan.html': [estateHtml, 'text/html; charset=utf-8'],
   '/add': [addHtml, 'text/html; charset=utf-8'], '/add.html': [addHtml, 'text/html; charset=utf-8'],
   '/me': [meHtml, 'text/html; charset=utf-8'],
   '/admin': [adminHtml, 'text/html; charset=utf-8'], '/admin.html': [adminHtml, 'text/html; charset=utf-8'],
@@ -122,6 +125,9 @@ async function claimHandoff(request, env, token) {
   }
   return out;
 }
+// Olive's address must be a plain web address (https://host), or localhost while developing.
+const oliveUrlOk = (u) => /^https:\/\/[^/\s]+\/?$/.test(String(u || '')) || /^http:\/\/localhost(:\d+)?\/?$/.test(String(u || ''));
+const oliveConnected = (env) => !!(env.OLIVE_SECRET && oliveUrlOk(env.OLIVE_URL));
 // Safari-family browsers, where a home-screen app starts with empty cookies.
 const separateAppJar = (ua) => /iPhone|iPad|iPod|Macintosh/.test(ua || '') && !/Chrome\/|Chromium|Edg\/|Firefox\//.test(ua || '');
 
@@ -616,7 +622,7 @@ export default {
       if (path === '/api/me') {
         const person = await whoAmI(request, env);
         const p = person ? await getPerson(env, person) : null;
-        return json({ member: await isMember(request, env), admin: isAdmin(request, env), person, name: p ? fullName(p) : null, olive: !!(env.OLIVE_SECRET && env.OLIVE_URL) });
+        return json({ member: await isMember(request, env), admin: isAdmin(request, env), person, name: p ? fullName(p) : null, olive: oliveConnected(env) });
       }
       // A personal link: one use, then this phone is signed in as that relative (and joined to the family).
       if (path === '/api/claim-invite' && method === 'POST') {
@@ -661,7 +667,7 @@ export default {
       }
       // A five-minute, single-use pass that signs the person this phone is signed in as into Olive.
       if (path === '/api/olive/link' && method === 'GET') {
-        if (!env.OLIVE_SECRET || !env.OLIVE_URL) return fail('Olive is not connected yet.', 404);
+        if (!oliveConnected(env)) return fail('Olive is not connected yet.', 404);
         const pid = await whoAmI(request, env);
         const p = pid ? await getPerson(env, pid) : null;
         if (!p) return fail('Open your personal sign-in link first, so Olive knows it’s you.', 403);
@@ -825,6 +831,10 @@ export default {
             env.DB.prepare('DELETE FROM invites WHERE person=? AND used_at IS NULL').bind(b.person),
           ]);
           return json({ ok: true });
+        }
+        if (path === '/api/admin/olive-status') {
+          const url = String(env.OLIVE_URL || '');
+          return json({ secret: !!env.OLIVE_SECRET, url: url || null, urlLooksRight: oliveUrlOk(url) });
         }
         if (path === '/api/admin/joinlink') return json({ code: env.FAMILY_CODE || null, url: `${url.origin}/join?code=${encodeURIComponent(env.FAMILY_CODE || '')}` });
         if (path === '/api/admin/submissions' && method === 'GET') {

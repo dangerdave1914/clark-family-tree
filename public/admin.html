@@ -53,6 +53,7 @@ body{font-size:17px}
   </form>
 
   <div id="app" class="hidden">
+    <div class="card noprint" id="oliveStatus"></div>
     <div class="card noprint">
       <div class="top"><h2 style="margin:0">Waiting for review <span class="badge" id="count">0</span></h2></div>
       <p class="hint">Approving adds the entry to the tree right away. Anything marked “check” is something the person couldn’t answer — fix it on the tree afterwards.</p>
@@ -108,7 +109,12 @@ async function describe(s){const p=s.payload;let img=null,html='';
      <div class="galRev">${items.map((it,k)=>`<figure>${urls[k]?`<img src="${urls[k]}" alt="">`:'<div class="miss">missing</div>'}<figcaption><b>${esc(L[it.stage]||'Other')}</b>${it.year?' · '+esc(it.year):''}${it.caption?`<br>${esc(it.caption)}`:''}</figcaption></figure>`).join('')}</div>`;}
   return {img,html};}
 
-async function load(){
+async function oliveStatus(){try{const o=await api('/api/admin/olive-status');const ok=o.secret&&o.url&&o.urlLooksRight;
+  $('#oliveStatus').innerHTML=ok?`<p class="hint" style="margin:0">✓ <b>Olive is connected</b> (${esc(o.url)}). Estate help on each person’s own card opens Olive.</p>`
+   :`<h2 style="margin:0 0 6px">Olive isn’t connected yet</h2><p class="hint" style="margin:0">Estate help shows a “not switched on yet” note until this is done. In Cloudflare, on the <b>clark-family-tree</b> Worker → Settings → Variables and Secrets, add:</p><ul class="hint">`
+   +`<li>${o.secret?'✓':'✗'} <b>OLIVE_SECRET</b> (secret) — the same value as on the olive Worker</li>`
+   +`<li>${o.url&&o.urlLooksRight?'✓':'✗'} <b>OLIVE_URL</b> (text) — Olive’s address, like <code style="word-break:break-all">https://olive.yourname.workers.dev</code>${o.url&&!o.urlLooksRight?` (now set to “${esc(o.url)}”, which doesn’t look like one)`:''}</li></ul>`;}catch(e){}}
+async function load(){oliveStatus();
   const [t,s]=await Promise.all([api('/api/tree'),api('/api/admin/submissions')]);tree=t;
   $('#count').textContent=s.submissions.length;
   const parts=await Promise.all(s.submissions.map(async x=>{const d=await describe(x);

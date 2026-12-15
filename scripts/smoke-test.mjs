@@ -180,7 +180,10 @@ await W(['p-h-kid', 'p-h-mom'].map((id) => ({ col: 'people', op: 'delete', id })
 const post = (path, body, h = fam) => fetch(BASE + path, { method: 'POST', headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify(body) });
 r = await post('/api/intakes', { reason: 'plan', consent: true }); ok(r.status === 404, 'the tree no longer takes estate requests');
 r = await fetch(BASE + '/api/admin/intakes', { headers: admin }); ok(r.status === 404, 'the organizer has no estate-request inbox');
-r = await fetch(BASE + '/plan'); ok(r.status === 404, 'the old estate page is gone from the tree');
+r = await fetch(BASE + '/plan'); ok(r.ok && (await r.text()).includes('Opening Olive'), 'the old estate address now hands over to Olive instead of “Not found”');
+r = await fetch(BASE + '/api/admin/olive-status', { headers: admin }); const os = await r.json();
+ok(r.ok && 'secret' in os && 'urlLooksRight' in os, 'the organizer can see whether Olive is connected');
+r = await fetch(BASE + '/api/admin/olive-status', { headers: fam }); ok(r.status === 401, 'family members cannot see Olive’s settings');
 // personal sign-in: a one-time link signs a phone in as that relative
 await W([{ col: 'people', op: 'set', id: 'p-si', data: { first: 'Sigrid', last: 'Test' } }]);
 r = await fetch(BASE + '/api/admin/invite', { method: 'POST', headers: { ...fam, 'content-type': 'application/json' }, body: JSON.stringify({ person: 'p-si' }) });
