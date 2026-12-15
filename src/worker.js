@@ -829,11 +829,16 @@ export default {
         const r = routeIntake(d);
         const routes = r.routes.map((k) => ({ key: k, ...INTAKE_ROUTES[k] }));
         if (path === '/api/intakes/preview') return json({ routes, why: r.why });
+        // Estate help is filed in your own name: the phone must be signed in as someone on the tree, and that person is on record.
+        const filer = await whoAmI(request, env);
+        const filerP = filer ? await getPerson(env, filer) : null;
+        if (!filerP) return fail('Estate help is filed in your own name. Open your personal sign-in link from the family organizer first.', 403);
         if (!d.consent) return fail('Please check the box to let us share this with an attorney.');
         const subject = d.subject && (await getPerson(env, d.subject)) ? d.subject : null;
+        d.filedBy = filer;
         const id = newId('i'), now = Date.now();
         await env.DB.prepare("INSERT INTO intakes (id,subject,subject_name,submitter,data,routes,status,notes,created_at,updated_at) VALUES (?,?,?,?,?,?,'new',NULL,?,?)")
-          .bind(id, subject, clean(d.subjectName, 120), clean(d.contact && d.contact.name, 100), JSON.stringify(d), JSON.stringify(r.routes), now, now).run();
+          .bind(id, subject, clean(d.subjectName, 120), fullName(filerP), JSON.stringify(d), JSON.stringify(r.routes), now, now).run();
         return json({ ok: true, id, routes, why: r.why });
       }
       if (path === '/api/submissions' && method === 'POST') {

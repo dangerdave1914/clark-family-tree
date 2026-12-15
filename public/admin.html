@@ -127,7 +127,7 @@ function caseHtml(x,info){const d=x.data||{},a=d.assets||{},l=d.land||{},f=d.fam
   rows.push(['Family mood',TENS[d.tension]||'—']);
   rows.push(['Contact',esc([c.name,c.phone,c.email,c.best&&('best: '+c.best)].filter(Boolean).join(' · '))]);
   return `<div class="card case" data-iid="${esc(x.id)}"><h3>${esc(x.subjectName||'Unnamed')}</h3>
-    <div class="meta" style="color:var(--muted)">from ${esc(x.submitter||'a family member')} · ${new Date(x.createdAt).toLocaleDateString()} · <b class="st-${esc(x.status)}">${esc(x.status)}</b></div>
+    <div class="meta" style="color:var(--muted)">${(x.data||{}).filedBy?'filed by <b>'+esc(x.submitter||'')+'</b> (signed in)':'from '+esc(x.submitter||'a family member')} · ${new Date(x.createdAt).toLocaleDateString()} · <b class="st-${esc(x.status)}">${esc(x.status)}</b></div>
     <div class="routes">${x.routes.map(k=>`<span class="chip">${esc((info[k]||{}).title||k)}</span>`).join('')}</div>
     <table>${rows.map(([p,q])=>`<tr><td>${p}</td><td>${q}</td></tr>`).join('')}</table>
     <label class="hint" style="display:block;margin-top:10px">Where it stands</label>

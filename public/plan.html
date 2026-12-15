@@ -33,11 +33,13 @@
 .consent{display:flex;gap:10px;align-items:flex-start;font-size:16px;line-height:1.4;margin:12px 0}
 .consent input{width:22px;height:22px;flex:none;margin-top:2px}
 .sumtbl{width:100%;border-collapse:collapse;font-size:15px}.sumtbl td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}.sumtbl td:first-child{color:var(--muted);width:42%}
+.filer{margin:6px 0 10px}.filer b{color:var(--ink,inherit)}
 </style>
 </head>
 <body>
 <main class="wrap">
   <div class="top"><a href="/">See the tree</a><span id="stepN" class="hint" style="margin:0"></span></div>
+  <p class="filer hint hidden" id="filer"></p>
   <div class="progress"><i id="bar" style="width:0"></i></div>
   <section class="card" id="screen" aria-live="polite"><p>Loading the family…</p></section>
 </main>
@@ -53,7 +55,7 @@ const blank=()=>({reason:'',who:'',subject:null,subjectText:'',
   assets:{home:'',land:'',accounts:'',insurance:'',business:'',vehicles:'',heirlooms:''},
   land:{where:'',otherStates:'',passedDown:'',deceasedName:'',share:''},
   tension:'',contact:{name:'',phone:'',email:'',best:''},consent:false});
-let st=blank(),step=0,preview=null;
+let st=blank(),step=0,preview=null,me=null;
 try{st.contact.name=localStorage.getItem('clarkTreeName')||'';}catch(e){}
 
 // ---- the tree ----
@@ -93,7 +95,7 @@ const screens=[
  {id:'who',skip:()=>st.reason!=='plan',html:()=>`<h2>Whose plan is this?</h2>
    ${opts('who',[['self','🙋','My own','I’m planning for myself'],['helping','👪','Someone in my family','I’m helping a parent or relative']])}
    <button class="link" id="back">Back</button>`,wire:()=>wireSets(true)},
- {id:'subject',html:()=>{const q=st.reason==='passed'?'Who passed away?':st.reason==='land'?'Who did the land come from, or whose is it now?':st.reason==='dispute'?'Whose estate or property is this about?':self()?'Find yourself on the tree':'Whose plan is it?';
+ {id:'subject',skip:()=>{if(self()&&me&&me.person){st.subject=me.person;st.subjectText='';return true;}return false;},html:()=>{const q=st.reason==='passed'?'Who passed away?':st.reason==='land'?'Who did the land come from, or whose is it now?':st.reason==='dispute'?'Whose estate or property is this about?':self()?'Find yourself on the tree':'Whose plan is it?';
    return `<h2>${q}</h2><input class="field" id="find" placeholder="Start typing a name…" autocomplete="off">
    <div id="list">${pickList('')}</div>
    <label class="hint" for="subjText">Not on the tree? Type the name</label><input class="field" id="subjText" value="${esc(st.subjectText)}" autocomplete="off">
@@ -211,7 +213,14 @@ function render(){const s=screens[step];$('#screen').innerHTML=s.html();
 (async()=>{const r=await fetch('/api/tree',{credentials:'same-origin'});
   if(r.status===401){location.href='/join?next=/plan';return;}
   if(r.ok)tree=await r.json();
-  const pre=new URLSearchParams(location.search).get('person');if(pre&&tree.people[pre])st.subject=pre;
+  try{me=await (await fetch('/api/me',{credentials:'same-origin'})).json();}catch(e){me=null;}
+  if(!me||!me.person||!tree.people[me.person]){$('#bar').parentElement.classList.add('hidden');
+    $('#screen').innerHTML=`<h2>Estate help is filed in your own name</h2>
+      <p>So the family and the attorney know exactly who is asking, this phone needs to be signed in as you first.</p>
+      <p class="hint">Ask the family organizer for your <b>personal sign-in link</b>. Open it on this phone, then tap <b>Estate help</b> on your own card in the tree.</p>
+      <button class="go" type="button" onclick="location.href='/'">Back to the tree</button>`;return;}
+  $('#filer').innerHTML=`Filing as <b>${esc(name(me.person))}</b>`;$('#filer').classList.remove('hidden');
+  if(!st.contact.name)st.contact.name=name(me.person);
   render();})();
 </script>
 </body>
