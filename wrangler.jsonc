@@ -16,5 +16,8 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Keep the variables set in the Cloudflare dashboard (like OLIVE_URL) when GitHub redeploys.
+  // Secrets are always kept; this keeps the plain-text ones too.
+  "keep_vars": true,
   "observability": { "enabled": true }
 }
