@@ -1687,7 +1687,7 @@ const Paint=(()=>{
      for(let k=0;k<n;k++){const fx0=x0+(x1-x0)*(k/n)-(x1-x0)*.06*r(),fw=(x1-x0)*(1.4+r()*.8)/n,fh=Hh*(.24+r()*.24);
        massif(ctx,r,P,fx0,fx0+fw,fx0+fw*(.45+r()*.2),y0-fh,y0+H*.004,haze,true);}}
  }
- function mountains(ctx,r,P,portrait,isDark){
+ function mountains(ctx,r,P,portrait,isDark,noClouds){
    const y0=H*(portrait?.60:.62),hgt=portrait?H*.36:H*.52;
    const sx=W*.57,sy=H*(portrait?.35:.29);
    // Distant ranges, hazy
@@ -1695,9 +1695,9 @@ const Paint=(()=>{
    massif(ctx,r,P,W*.45,W*1.1,W*.82,y0-hgt*.64,y0,.6);
    soft(ctx,W*.5,y0-H*.02,W*.8,H*.05,isDark?'#4a355c':P.sky[3],.45);
    // Towering cumulus rising from behind the peaks, lit directionally from (sx, sy)
-   cumulus(ctx,r,P,W*(portrait?.14:.17),y0-hgt*.36,(portrait?380:560)*K,(portrait?520:470)*K,-.3,sx,sy,isDark);
+   if(!noClouds){cumulus(ctx,r,P,W*(portrait?.14:.17),y0-hgt*.36,(portrait?380:560)*K,(portrait?520:470)*K,-.3,sx,sy,isDark);
    cumulus(ctx,r,P,W*(portrait?.88:.86),y0-hgt*.40,(portrait?360:520)*K,(portrait?500:440)*K,.3,sx,sy,isDark);
-   for(let i=0;i<(portrait?2:3);i++){const w=(75+r()*65)*K;cumulus(ctx,r,P,W*(.3+r()*.4),H*(.12+r()*.1),w,w*.45,0,sx,sy,isDark);}
+   for(let i=0;i<(portrait?2:3);i++){const w=(75+r()*65)*K;cumulus(ctx,r,P,W*(.3+r()*.4),H*(.12+r()*.1),w,w*.45,0,sx,sy,isDark);}}   // a finished sky image brings its own clouds
    // Tight warm sunset halo tucked right behind the central summit in dark mode so the peak pops
    if(isDark){
      const pkX=W*(portrait?.52:.57),pkY=y0-hgt;
@@ -2037,16 +2037,33 @@ const Paint=(()=>{
    return aspect>=1?[1600,Math.round(1600/aspect)]:[Math.round(1700*aspect),1700];}
  function fit(canvas){[W,H]=dims();K=Math.min(W,H)/900;canvas.width=W;canvas.height=H;}
  let hero={x:.5,y:.6};
+ /* ---------- painted images in place of drawn layers ----------
+    Paint.useImages({ key: url }) swaps any layer for a finished image (e.g. from an image generator).
+    Layers: sky · mountains · hills · meadow (full-frame, cut from one picture, transparent except sky) · oak (the tree alone, transparent).
+    Keys, most specific first:  <layer>-<phone|desk>-<day|night>, <layer>-<phone|desk>, <layer>-<day|night>, <layer>
+    The oak also takes oak-<spring|summer|fall|winter>[-night]. Layers without an image are painted as before. */
+ let IMG={},IMGSIG='';
+ async function useImages(map){const out={};IMGSIG=Object.entries(map||{}).filter(([,u])=>u).map(([k,u])=>k+':'+String(u).length+':'+String(u).slice(-24)).sort().join('|');await Promise.all(Object.entries(map||{}).map(([k,u])=>new Promise(res=>{if(!u)return res();const im=new Image();im.decoding='async';
+   im.onload=()=>{out[k]=im;res();};im.onerror=()=>res();im.src=u;})));IMG=out;return Object.keys(out);}
+ function pick(layer,portrait,isDark){const o=portrait?'phone':'desk',t=isDark?'night':'day';
+   for(const k of [`${layer}-${o}-${t}`,`${layer}-${o}`,`${layer}-${t}`,layer])if(IMG[k])return {img:IMG[k],themed:k.includes(t)};return null;}
+ function cover(ctx,img){const s=Math.max(W/img.width,H/img.height),w=img.width*s,h=img.height*s;ctx.drawImage(img,(W-w)/2,(H-h)/2,w,h);}
+ // the oak image stands with its roots at (x, base); its height follows the painted oak's size
+ function oakImage(ctx,img,x,base,size){const h=size*2.7,w=img.width*h/img.height;ctx.drawImage(img,x-w/2,base-h,w,h);return {x,y:base-h*.62};}
  function steps(ctx,r,kind){
    const portrait=W<H,P=PAL[SEASON.name],isDark=document.documentElement.dataset.theme==='dark';
+   const L=(layer,paint)=>()=>{const p=pick(layer,portrait,isDark);if(p){cover(ctx,p.img);if(p.themed)nightDone=true;}else paint();};
+   const oakPick=()=>pick(`oak-${SEASON.name}`,portrait,isDark)||pick('oak',portrait,isDark);
+   let nightDone=false;
    return [
-     ()=>sky(ctx,r,P,isDark),
-     ()=>mountains(ctx,r,P,portrait,isDark),
-     ()=>hills(ctx,r,P,portrait),
-     ()=>meadow(ctx,r,P),
-     ()=>{if(kind==='intro'){const h=oak(ctx,r,P,W*.5,H*.93,portrait?W*.34:H*.25,true);hero={x:h.x/W,y:h.y/H};}
-          else{oak(ctx,r,P,W*(portrait?-.02:.02),H*.97,portrait?W*.22:H*.17,false);oak(ctx,r,P,W*(portrait?1.04:.985),H*.96,portrait?W*.19:H*.15,false);}},
-     ()=>{if(SEASON.name==='winter')snowfall(ctx,r,SEASON.holiday==='christmas');canvasTexture(ctx,r);if(isDark)twilight(ctx,r);}
+     L('sky',()=>sky(ctx,r,P,isDark)),
+     L('mountains',()=>mountains(ctx,r,P,portrait,isDark,!!pick('sky',portrait,isDark))),
+     L('hills',()=>hills(ctx,r,P,portrait)),
+     L('meadow',()=>meadow(ctx,r,P)),
+     ()=>{const op=oakPick();const one=(x,base,size,h)=>op?oakImage(ctx,op.img,x,base,size):oak(ctx,r,P,x,base,size,h);
+          if(kind==='intro'){const h=one(W*.5,H*.93,portrait?W*.34:H*.25,true);hero={x:h.x/W,y:h.y/H};}
+          else{one(W*(portrait?-.02:.02),H*.97,portrait?W*.22:H*.17,false);one(W*(portrait?1.04:.985),H*.96,portrait?W*.19:H*.15,false);}},
+     ()=>{if(SEASON.name==='winter'&&!pick('sky',portrait,isDark))snowfall(ctx,r,SEASON.holiday==='christmas');canvasTexture(ctx,r);if(isDark&&!nightDone)twilight(ctx,r);}
    ];
  }
  function draw(canvas,kind){if(!canvas)return;fit(canvas);const ctx=sceneCtx(canvas);for(const st of steps(ctx,rand(kind==='intro'?391722:982712),kind))st();}
@@ -2077,7 +2094,8 @@ const Paint=(()=>{
    for(let i=0;i<220*AREA();i++){const y=r()*r()*H*.3,a=(1-y/(H*.3))*(.25+r()*.6);ctx.fillStyle=`rgba(255,248,235,${a})`;const z=(r()<.08?1.8:1)*K;ctx.fillRect(r()*W,y,z,z);}
    ctx.restore();
  }
- return {draw,drawAsync,heroFocus,dims,spriteCount:()=>SPR.size,season:()=>SEASON};
+ const imageSig=()=>{let h=0;for(const c of IMGSIG)h=(h*31+c.charCodeAt(0))|0;return IMGSIG?'img'+(h>>>0).toString(36):'';};
+ return {draw,drawAsync,heroFocus,dims,useImages,imageSig,spriteCount:()=>SPR.size,season:()=>SEASON};
 })();
 /* Paintings are saved on the device after the first time, so later opens show them instantly.
    A new copy is painted only when the screen shape, the theme or the painting itself changes. */
@@ -2091,9 +2109,10 @@ let paintChain=Promise.resolve();
 function paintScene(canvas,kind){const job=paintChain.then(()=>paintSceneNow(canvas,kind)).catch(()=>{});paintChain=job;return job;}
 async function paintSceneNow(canvas,kind){if(!canvas)return;
   const [w,h]=Paint.dims(),theme=document.documentElement.dataset.theme||'light',tok=(canvas._tok=(canvas._tok||0)+1);
-  const key=`/__paint/${PAINT_VER}/${kind}-${theme}-${SEASON.name}${SEASON.holiday?'-'+SEASON.holiday:''}-${w}x${h}.jpg`;
+  const key=`/__paint/${PAINT_VER}/${kind}-${theme}-${SEASON.name}${SEASON.holiday?'-'+SEASON.holiday:''}-${w}x${h}${Paint.imageSig()?'-'+Paint.imageSig():''}.jpg`;
+  const useCache=!window.SANDBOX;   // the design simulator always paints fresh
   Diag.log('paint',kind,w+'x'+h,theme);
-  try{if('caches' in window){const hit=await (await caches.open('clark-paint')).match(key);if(hit)Diag.log('saved-copy',kind);
+  try{if(useCache&&'caches' in window){const hit=await (await caches.open('clark-paint')).match(key);if(hit)Diag.log('saved-copy',kind);
     if(hit){const bmp=await createImageBitmap(await hit.blob());if(canvas._tok!==tok)return;canvas.width=w;canvas.height=h;sceneCtx(canvas).drawImage(bmp,0,0,w,h);
       if(!looksBlank(canvas)){Diag.log('shown-saved',kind);watchScene(canvas,kind);return;}
       Diag.log('saved-copy-blank',kind);
@@ -2102,6 +2121,7 @@ async function paintSceneNow(canvas,kind){if(!canvas)return;
   const ts=performance.now();await Paint.drawAsync(canvas,kind);Diag.log('painted',kind,Math.round(performance.now()-ts)+'ms','blank='+looksBlank(canvas));watchScene(canvas,kind);
   if(looksBlank(canvas)&&!canvas._retried){canvas._retried=1;await new Promise(r=>setTimeout(r,600));if(canvas._tok===tok)await Paint.drawAsync(canvas,kind);}
   if(looksBlank(canvas)||document.visibilityState!=='visible')return;   // don't save a painting that may be broken
+  if(!useCache)return;
   try{canvas.toBlob(b=>{if(b&&b.size>20000&&'caches' in window)caches.open('clark-paint').then(c=>c.put(key,new Response(b,{headers:{'content-type':'image/jpeg'}}))).catch(()=>{});},'image/jpeg',.9);}catch(_){}}
 // After a scene is shown, check it again a few times: if the phone wiped it, note that and repaint once.
 function watchScene(canvas,kind){if(canvas._watch)return;canvas._watch=1;
