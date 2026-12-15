@@ -176,38 +176,11 @@ ok(r.ok && Object.keys(th.people).length === before && mae.middle === 'Lou' && m
 ok(!mae.verify, 'the placeholder’s “please confirm” note is cleared once they confirm');
 ok(th.unions[th.people['p-h-kid'].parentUnion].a === 'p-h-mom', 'their children stay connected');
 await W(['p-h-kid', 'p-h-mom'].map((id) => ({ col: 'people', op: 'delete', id })));
-// estate intake: routing, consent, organizer-only access
+// estate intake lives in Olive now: the tree (and its organizer) has no part in it
 const post = (path, body, h = fam) => fetch(BASE + path, { method: 'POST', headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify(body) });
-r = await post('/api/intakes/preview', { reason: 'plan', assets: { home: '100-500k' }, family: {}, land: {} });
-let pv = await r.json();
-ok(r.ok && pv.routes.map((x) => x.key).join() === 'simple-plan', 'a simple situation routes to a basic estate plan');
-r = await post('/api/intakes/preview', { reason: 'plan', assets: { land: '>500k' }, family: { minor: 'yes' }, land: { otherStates: 'yes' } });
-pv = await r.json();
-ok(pv.routes[0].key === 'trust-talk' && pv.why.includes('a child under 18'), 'land in two states and a minor child route to a trust conversation, with the reasons');
-r = await post('/api/intakes/preview', { reason: 'passed', land: { passedDown: 'yes' }, tension: 'contest' });
-pv = await r.json();
-ok(['estate-settlement', 'land-title', 'mediation'].every((k) => pv.routes.some((x) => x.key === k)), 'a death with passed-down land and a fight routes to probate, land title and mediation');
-r = await post('/api/intakes', { reason: 'plan', subjectName: 'Test Person', contact: { name: 'T', phone: '1' }, consent: true });
-ok(r.status === 403, 'estate help is refused unless the phone is signed in as someone');
-await fetch(BASE + '/api/admin/write', { method: 'POST', headers: { ...admin, 'content-type': 'application/json' }, body: JSON.stringify({ ops: [{ col: 'people', op: 'set', id: 'p-fil', data: { first: 'Filer', last: 'Test' } }] }) });
-const filInv = await (await fetch(BASE + '/api/admin/invite', { method: 'POST', headers: { ...admin, 'content-type': 'application/json' }, body: JSON.stringify({ person: 'p-fil' }) })).json();
-const filR = await fetch(BASE + '/api/claim-invite', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: new URL(filInv.url).searchParams.get('t') }) });
-const filer = { cookie: (filR.headers.getSetCookie ? filR.headers.getSetCookie() : [filR.headers.get('set-cookie')]).map((c) => c.split(';')[0]).join('; ') };
-r = await post('/api/intakes', { reason: 'plan', subjectName: 'Test Person', contact: { name: 'T', phone: '1' } }, filer);
-ok(r.status === 400, 'an intake is not sent without consent to share');
-r = await post('/api/intakes', { reason: 'plan', subjectName: 'Test Person', contact: { name: 'Someone Else', phone: '1' }, consent: true }, filer);
-const iid = (await r.json()).id;
-ok(r.ok && iid, 'a signed-in relative can send an estate intake');
-r = await fetch(BASE + '/api/admin/intakes', { headers: fam });
-ok(r.status === 401, 'family members cannot read estate intakes');
-r = await fetch(BASE + '/api/admin/intakes', { headers: admin });
-let il = await r.json();
-ok(il.intakes.some((x) => x.id === iid && x.status === 'new' && x.routes[0] === 'simple-plan'), 'the organizer sees the intake with its route');
-ok(il.intakes.some((x) => x.id === iid && x.submitter === 'Filer Test' && x.data.filedBy === 'p-fil'), 'the intake is on record under the signed-in relative, not a typed name');
-r = await post(`/api/admin/intakes/${iid}`, { status: 'referred', notes: 'Sent to attorney' }, admin);
-il = await (await fetch(BASE + '/api/admin/intakes', { headers: admin })).json();
-ok(r.ok && il.intakes.find((x) => x.id === iid).status === 'referred', 'the organizer can mark where an intake stands');
-await fetch(BASE + `/api/admin/intakes/${iid}`, { method: 'DELETE', headers: admin });
+r = await post('/api/intakes', { reason: 'plan', consent: true }); ok(r.status === 404, 'the tree no longer takes estate requests');
+r = await fetch(BASE + '/api/admin/intakes', { headers: admin }); ok(r.status === 404, 'the organizer has no estate-request inbox');
+r = await fetch(BASE + '/plan'); ok(r.status === 404, 'the old estate page is gone from the tree');
 // personal sign-in: a one-time link signs a phone in as that relative
 await W([{ col: 'people', op: 'set', id: 'p-si', data: { first: 'Sigrid', last: 'Test' } }]);
 r = await fetch(BASE + '/api/admin/invite', { method: 'POST', headers: { ...fam, 'content-type': 'application/json' }, body: JSON.stringify({ person: 'p-si' }) });
@@ -324,7 +297,7 @@ me2 = await (await fetch(BASE + '/api/me', { headers: { cookie: cookiesOf(r).joi
 ok(!me2.person, 'after "sign out all phones", the handoff no longer signs anyone in');
 await W([{ col: 'people', op: 'delete', id: 'p-ho' }]);
 // clean up
-await W(['p-fil', 'p-t-dad', 'p-t-kid', 'p-t-mom', 'p-t-p1', 'p-t-p2', 'p-t-c1', 'p-t-sib'].map((id) => ({ col: 'people', op: 'delete', id })));
+await W(['p-t-dad', 'p-t-kid', 'p-t-mom', 'p-t-p1', 'p-t-p2', 'p-t-c1', 'p-t-sib'].map((id) => ({ col: 'people', op: 'delete', id })));
 
 console.log(`\n${pass} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);
