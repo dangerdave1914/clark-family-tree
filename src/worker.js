@@ -28,6 +28,15 @@ import icon512 from '../public/icons/icon-512.png';
 import iconMask from '../public/icons/maskable-512.png';
 import iconApple from '../public/icons/apple-touch-icon.png';
 import icon32 from '../public/icons/favicon-32.png';
+// Heirloom artwork (built by scripts/build-art.py from artwork/source). Served at /art/v1/… — bump the version when the files change.
+import art_scene_desk_day from '../public/art/scene-desk-day.webp';
+import art_scene_desk_night from '../public/art/scene-desk-night.webp';
+import art_scene_phone_day from '../public/art/scene-phone-day.webp';
+import art_scene_phone_night from '../public/art/scene-phone-night.webp';
+import art_backdrop_desk_day from '../public/art/backdrop-desk-day.webp';
+import art_backdrop_desk_night from '../public/art/backdrop-desk-night.webp';
+import art_backdrop_phone_day from '../public/art/backdrop-phone-day.webp';
+import art_backdrop_phone_night from '../public/art/backdrop-phone-night.webp';
 
 const PAGES = {
   '/': [indexHtml, 'text/html; charset=utf-8'], '/index.html': [indexHtml, 'text/html; charset=utf-8'],
@@ -44,9 +53,11 @@ const PAGES = {
   '/sw.js': [swJs, 'text/javascript; charset=utf-8'],
   '/icons/icon-192.png': [icon192, 'image/png', true], '/icons/icon-512.png': [icon512, 'image/png', true],
   '/icons/maskable-512.png': [iconMask, 'image/png', true], '/icons/apple-touch-icon.png': [iconApple, 'image/png', true],
+  '/art/v1/scene-desk-day.webp': [art_scene_desk_day, 'image/webp', 'art'], '/art/v1/scene-desk-night.webp': [art_scene_desk_night, 'image/webp', 'art'], '/art/v1/scene-phone-day.webp': [art_scene_phone_day, 'image/webp', 'art'], '/art/v1/scene-phone-night.webp': [art_scene_phone_night, 'image/webp', 'art'], '/art/v1/backdrop-desk-day.webp': [art_backdrop_desk_day, 'image/webp', 'art'], '/art/v1/backdrop-desk-night.webp': [art_backdrop_desk_night, 'image/webp', 'art'], '/art/v1/backdrop-phone-day.webp': [art_backdrop_phone_day, 'image/webp', 'art'], '/art/v1/backdrop-phone-night.webp': [art_backdrop_phone_night, 'image/webp', 'art'],
   '/apple-touch-icon.png': [iconApple, 'image/png', true], '/favicon.ico': [icon32, 'image/png', true], '/icons/favicon-32.png': [icon32, 'image/png', true],
 };
 const ICON_HEADERS = { 'cache-control': 'public, max-age=604800', 'x-content-type-options': 'nosniff' };
+const ART_HEADERS = { 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' };
 const PAGE_HEADERS = { 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-robots-tag': 'noindex' };
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
@@ -888,7 +899,7 @@ export default {
         const h = await makeHandoff(request, env, true);
         if (h) return new Response(page[0].replace('<link rel="manifest" href="/manifest.webmanifest">', `<link rel="manifest" href="/manifest.webmanifest?h=${h}">`), { headers: { 'content-type': page[1], ...PAGE_HEADERS, 'cache-control': 'private, no-cache' } });
       }
-      if (page && (method === 'GET' || method === 'HEAD')) return new Response(method === 'HEAD' ? null : page[0], { headers: { 'content-type': page[1], ...(page[2] ? ICON_HEADERS : PAGE_HEADERS) } });
+      if (page && (method === 'GET' || method === 'HEAD')) return new Response(method === 'HEAD' ? null : page[0], { headers: { 'content-type': page[1], ...(page[2] === 'art' ? ART_HEADERS : page[2] ? ICON_HEADERS : PAGE_HEADERS) } });
       return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });
     } catch (err) {
       return fail(err && err.message ? err.message : 'Something went wrong.', 500);
