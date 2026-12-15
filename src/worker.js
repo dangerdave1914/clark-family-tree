@@ -671,7 +671,7 @@ export default {
         const pid = await whoAmI(request, env);
         const p = pid ? await getPerson(env, pid) : null;
         if (!p) return fail('Open your personal sign-in link first, so Olive knows it’s you.', 403);
-        const body = btoa(JSON.stringify({ aud: 'olive', p: pid, n: fullName(p), jti: randomToken(), exp: Date.now() + 5 * 60e3 })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        const body = btoa(JSON.stringify({ aud: 'olive', p: pid, n: fullName(p), t: url.origin, jti: randomToken(), exp: Date.now() + 5 * 60e3 })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
         const sig = await hmacHex(env.OLIVE_SECRET, 'enter-v1.' + body);
         const to = ({ 'estate-help': '/estate-help', 'plan-file': '/plan-file' })[url.searchParams.get('to')];
         return json({ url: `${String(env.OLIVE_URL).replace(/\/$/, '')}/enter?t=${body}.${sig}${to ? '&next=' + encodeURIComponent(to) : ''}` });
