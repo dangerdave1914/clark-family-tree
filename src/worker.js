@@ -675,7 +675,7 @@ export default {
       if (path === '/api/me') {
         const person = await whoAmI(request, env);
         const p = person ? await getPerson(env, person) : null;
-        return json({ member: await isMember(request, env), admin: isAdmin(request, env), person, name: p ? fullName(p) : null });
+        return json({ member: await isMember(request, env), admin: isAdmin(request, env), person, name: p ? fullName(p) : null, olive: !!(env.OLIVE_SECRET && env.OLIVE_URL) });
       }
       // A personal link: one use, then this phone is signed in as that relative (and joined to the family).
       if (path === '/api/claim-invite' && method === 'POST') {
@@ -704,6 +704,29 @@ export default {
         const token = await makeHandoff(request, env, url.searchParams.get('personal') === '1');
         if (!token) return fail('Join the family first.', 401);
         return json({ token, url: `${url.origin}/?h=${token}` });
+      }
+      // ---- Olive (the estate layer, a separate app) ----
+      // Olive reads only the family's shape: names, birth/death years, who is whose child and who married whom.
+      // No photos, stories, notes, heirlooms, private plans or intakes ever leave through here.
+      if (path === '/api/olive/tree' && method === 'GET') {
+        if (!env.OLIVE_SECRET) return fail('Olive is not connected.', 404);
+        const auth = request.headers.get('authorization') || '';
+        if (!safeEqual(auth, 'Olive ' + (await hmacHex(env.OLIVE_SECRET, 'tree-read-v1')))) return fail('Not allowed.', 401);
+        const people = {}, unions = {};
+        for (const p of (await env.DB.prepare('SELECT id,first,middle,last,suffix,born,died,parent_union FROM people').all()).results)
+          people[p.id] = { first: p.first, middle: p.middle, last: p.last, suffix: p.suffix, born: p.born, died: p.died, parentUnion: p.parent_union };
+        for (const u of (await env.DB.prepare('SELECT id,a,b FROM unions').all()).results) unions[u.id] = { a: u.a, b: u.b };
+        return json({ people, unions });
+      }
+      // A five-minute, single-use pass that signs the person this phone is signed in as into Olive.
+      if (path === '/api/olive/link' && method === 'GET') {
+        if (!env.OLIVE_SECRET || !env.OLIVE_URL) return fail('Olive is not connected yet.', 404);
+        const pid = await whoAmI(request, env);
+        const p = pid ? await getPerson(env, pid) : null;
+        if (!p) return fail('Open your personal sign-in link first, so Olive knows it’s you.', 403);
+        const body = btoa(JSON.stringify({ aud: 'olive', p: pid, n: fullName(p), jti: randomToken(), exp: Date.now() + 5 * 60e3 })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        const sig = await hmacHex(env.OLIVE_SECRET, 'enter-v1.' + body);
+        return json({ url: `${String(env.OLIVE_URL).replace(/\/$/, '')}/enter?t=${body}.${sig}` });
       }
       if (path === '/api/signout-me' && method === 'POST') {
         const c = readCookie(request, 'who');
