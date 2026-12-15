@@ -1,7 +1,7 @@
 // Builds design/visual-sandbox.html: the real tree page, with no server, no sign-in and no family data —
 // a made-up family, plus a "Design simulator" panel for trying finished images on each layer of the scene.
 // Run: node scripts/build-sandbox.mjs   (re-run after changing public/index.html)
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 
 let html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 const cut = (s) => { if (!html.includes(s)) throw new Error('not found: ' + s.slice(0, 60)); html = html.replace(s, ''); };
@@ -23,7 +23,10 @@ const DEMO = {
   unions: { u0: { a: 'g2', b: 'g1' }, uw: { a: 'w', b: 'j' }, us: { a: 's', b: 'l' }, uo: { a: 'o', b: 'mk' } },
   heirlooms: { h1: { person: 'g1', title: 'Quilt from the farm', story: 'Pieced by hand the winter of 1949.' } },
 };
-html = html.replace('<script src="/shim.js"></script>', `<script>window.SANDBOX=true;window.DEMO_DATA=${JSON.stringify(DEMO)};</script>`);
+// Heirloom paintings ride along inside the file so the sandbox works offline.
+const artDir = new URL('../public/art/', import.meta.url);
+const ART_URLS = Object.fromEntries(readdirSync(artDir).filter(f => f.endsWith('.webp')).map(f => [f.replace('.webp', ''), 'data:image/webp;base64,' + readFileSync(new URL(f, artDir)).toString('base64')]));
+html = html.replace('<script src="/shim.js"></script>', `<script>window.SANDBOX=true;window.DEMO_DATA=${JSON.stringify(DEMO)};window.ART_URLS=${JSON.stringify(ART_URLS)};</script>`);
 
 const panel = String.raw`
 <style>
@@ -42,6 +45,7 @@ const panel = String.raw`
 <small>Try finished images on each layer of the real scene. Images stay in this browser only.</small>
 <label>Season</label><select id="sbxSeason"><option value="">Today’s</option><option>spring</option><option>summer</option><option>fall</option><option>winter</option><option value="christmas">winter + holiday lights</option></select>
 <label>Apply new images to</label><select id="sbxFor"><option value="">Every screen, day and night</option><option value="-phone">Phones only</option><option value="-desk">Computers only</option><option value="-day">Day only</option><option value="-night">Night only</option><option value="-phone-day">Phone, day</option><option value="-phone-night">Phone, night</option><option value="-desk-day">Computer, day</option><option value="-desk-night">Computer, night</option></select>
+<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sbxHouse" checked style="width:auto"> Use the heirloom paintings (turn off to test single layers)</label>
 <div id="sbxLayers"></div>
 <div class="row"><button id="sbxGuide">Show guides</button><button id="sbxReplay">Replay welcome</button></div>
 <div class="row"><button id="sbxSave">Download scene PNG</button><button id="sbxClear">Clear images</button></div>
@@ -49,13 +53,13 @@ const panel = String.raw`
 </div></div>
 <script>
 (()=>{const $=s=>document.querySelector(s);
- const LAYERS=[['sky','Sky (full frame)'],['mountains','Mountains (transparent)'],['hills','Hills (transparent)'],['meadow','Meadow (transparent)'],['oak','Oak, any season (transparent)'],['oak-spring','Oak, spring'],['oak-summer','Oak, summer'],['oak-fall','Oak, autumn'],['oak-winter','Oak, winter']];
+ const LAYERS=[['scene','Whole welcome painting, oak included'],['backdrop','Whole tree-view backdrop, no oak'],['sky','Sky (full frame)'],['mountains','Mountains (transparent)'],['hills','Hills (transparent)'],['meadow','Meadow (transparent)'],['oak','Oak, any season (transparent)'],['oak-spring','Oak, spring'],['oak-summer','Oak, summer'],['oak-fall','Oak, autumn'],['oak-winter','Oak, winter']];
  // keep images across reloads (season changes reload the page) in IndexedDB
  const db=new Promise(res=>{const r=indexedDB.open('clark-sandbox',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);});
  const tx=async(mode,fn)=>{const d=await db;if(!d)return null;return new Promise(res=>{const t=d.transaction('img',mode),st=t.objectStore('img');const q=fn(st);t.oncomplete=()=>res(q&&q.result);t.onerror=()=>res(null);});};
  const all=async()=>{const d=await db;if(!d)return {};return new Promise(res=>{const out={},c=d.transaction('img').objectStore('img').openCursor();c.onsuccess=()=>{const k=c.result;if(k){out[k.key]=k.value;k.continue();}else res(out);};c.onerror=()=>res(out);});};
  async function apply(){const imgs=await all();const urls={};for(const k in imgs)urls[k]=URL.createObjectURL(imgs[k]);
-   await Paint.useImages(urls);await repaintScenes(true);drawList(imgs);}
+   const house=$('#sbxHouse').checked;await Paint.useImages(house?{...ART_MAP,...urls}:urls,ART_META);await repaintScenes(true);drawList(imgs);}
  function drawList(imgs){$('#sbxLayers').innerHTML=LAYERS.map(([k,l])=>{const have=Object.keys(imgs).filter(x=>x===k||x.startsWith(k+'-')&&!(k==='oak'&&/^oak-(spring|summer|fall|winter)/.test(x)));
    return '<div class="lay"><b>'+l+'</b> '+(have.length?'<span class="ok">✓ '+have.map(h=>h.slice(k.length)||'all').join(', ')+'</span>':'<small>painted</small>')+'<input type="file" accept="image/*" data-k="'+k+'"></div>';}).join('');
    document.querySelectorAll('#sbxLayers input').forEach(i=>i.onchange=async()=>{const f=i.files[0];if(!f)return;await tx('readwrite',st=>st.put(f,i.dataset.k+$('#sbxFor').value));apply();});}
@@ -66,6 +70,7 @@ const panel = String.raw`
  $('#sbxReplay').onclick=()=>location.reload();
  $('#sbxClear').onclick=async()=>{await tx('readwrite',st=>st.clear());apply();};
  $('#sbxSave').onclick=()=>{const c=document.querySelector('#introScene')||document.querySelector('#backdrop');const a=document.createElement('a');a.download='scene.png';a.href=c.toDataURL('image/png');a.click();};
+ $('#sbxHouse').onchange=apply;
  if(innerWidth<700)$('#sbx').classList.add('min');
  apply();
 })();
