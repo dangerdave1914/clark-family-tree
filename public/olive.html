@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="robots" content="noindex">
+<title>Olive · The Clark Family &amp; Kin</title>
+<script>(function(){var t=null;try{t=localStorage.getItem('clarkTheme');}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;})();</script>
+<link rel="stylesheet" href="/family.css">
+</head>
+<body>
+<main class="wrap">
+  <div class="top"><a href="/">See the tree</a></div>
+  <section class="card" id="screen" aria-live="polite"><h2>Olive</h2><p>Opening Olive…</p></section>
+</main>
+<script>
+// Olive is the family's private estate space (what-if plans, the plan file, estate help). This page only hands
+// you over, signed in as you. /estate and the old /plan address land on Olive's estate help.
+const TO=location.pathname==='/olive'?(['plan-file','estate-help'].includes(new URLSearchParams(location.search).get('to'))?new URLSearchParams(location.search).get('to'):''):'estate-help';
+const S=document.getElementById('screen');
+const say=(h,p,btn)=>{S.innerHTML=`<h2>${h}</h2><p>${p}</p>${btn||''}`;};
+(async()=>{
+  let me={};try{const r=await fetch('/api/me',{credentials:'same-origin'});me=await r.json();}catch(e){}
+  if(!me.member){location.href='/join?next='+encodeURIComponent(location.pathname);return;}
+  if(!me.olive){say('Olive is almost ready','<b>Olive</b> is your private space for planning what passes down and getting estate help — only you (and, for estate requests, the Olive team) can see what you put there, never the family organizer. It hasn’t been switched on for this family yet. Please check back soon.','<a class="go secondary" href="/">Back to the tree</a>');return;}
+  if(!me.person){say('Olive is personal','Olive plans around <b>your</b> place in the family, so this phone needs to be signed in as you. Ask the family organizer for your <b>personal sign-in link</b>, open it on this phone, then come back here.','<a class="go secondary" href="/">Back to the tree</a>');return;}
+  try{const r=await fetch('/api/olive/link'+(TO?'?to='+TO:''),{credentials:'same-origin'});const j=await r.json();if(!r.ok)throw new Error(j.error);location.replace(j.url);}
+  catch(e){say('Couldn’t open Olive',(e&&e.message)||'Please try again in a moment.','<button class="go" onclick="location.reload()">Try again</button><a class="go secondary" href="/">Back to the tree</a>');}
+})();
+</script>
+</body>
+</html>

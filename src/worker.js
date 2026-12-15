@@ -15,7 +15,7 @@
 // The pages are built into the Worker (no separate static-assets upload to go missing).
 import indexHtml from '../public/index.html';
 import joinHtml from '../public/join.html';
-import estateHtml from '../public/estate.html';
+import oliveHtml from '../public/olive.html';
 import addHtml from '../public/add.html';
 import meHtml from '../public/me.html';
 import adminHtml from '../public/admin.html';
@@ -32,8 +32,8 @@ import icon32 from '../public/icons/favicon-32.png';
 const PAGES = {
   '/': [indexHtml, 'text/html; charset=utf-8'], '/index.html': [indexHtml, 'text/html; charset=utf-8'],
   '/join': [joinHtml, 'text/html; charset=utf-8'], '/join.html': [joinHtml, 'text/html; charset=utf-8'],
-  // Estate help hands over to Olive; /plan was its old address, kept so old buttons and links still work.
-  '/estate': [estateHtml, 'text/html; charset=utf-8'], '/plan': [estateHtml, 'text/html; charset=utf-8'], '/plan.html': [estateHtml, 'text/html; charset=utf-8'],
+  // The way into Olive (signed in as you). /estate and the old /plan address land on Olive's estate help.
+  '/olive': [oliveHtml, 'text/html; charset=utf-8'], '/estate': [oliveHtml, 'text/html; charset=utf-8'], '/plan': [oliveHtml, 'text/html; charset=utf-8'], '/plan.html': [oliveHtml, 'text/html; charset=utf-8'],
   '/add': [addHtml, 'text/html; charset=utf-8'], '/add.html': [addHtml, 'text/html; charset=utf-8'],
   '/me': [meHtml, 'text/html; charset=utf-8'],
   '/admin': [adminHtml, 'text/html; charset=utf-8'], '/admin.html': [adminHtml, 'text/html; charset=utf-8'],

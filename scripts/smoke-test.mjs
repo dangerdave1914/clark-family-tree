@@ -181,6 +181,7 @@ const post = (path, body, h = fam) => fetch(BASE + path, { method: 'POST', heade
 r = await post('/api/intakes', { reason: 'plan', consent: true }); ok(r.status === 404, 'the tree no longer takes estate requests');
 r = await fetch(BASE + '/api/admin/intakes', { headers: admin }); ok(r.status === 404, 'the organizer has no estate-request inbox');
 r = await fetch(BASE + '/plan'); ok(r.ok && (await r.text()).includes('Opening Olive'), 'the old estate address now hands over to Olive instead of “Not found”');
+r = await fetch(BASE + '/olive'); ok(r.ok && (await r.text()).includes('Opening Olive'), '“Open Olive” has a page that hands you over');
 r = await fetch(BASE + '/api/admin/olive-status', { headers: admin }); const os = await r.json();
 ok(r.ok && 'secret' in os && 'urlLooksRight' in os, 'the organizer can see whether Olive is connected');
 r = await fetch(BASE + '/api/admin/olive-status', { headers: fam }); ok(r.status === 401, 'family members cannot see Olive’s settings');

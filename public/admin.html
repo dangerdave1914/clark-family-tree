@@ -110,8 +110,8 @@ async function describe(s){const p=s.payload;let img=null,html='';
   return {img,html};}
 
 async function oliveStatus(){try{const o=await api('/api/admin/olive-status');const ok=o.secret&&o.url&&o.urlLooksRight;
-  $('#oliveStatus').innerHTML=ok?`<p class="hint" style="margin:0">✓ <b>Olive is connected</b> (${esc(o.url)}). Estate help on each person’s own card opens Olive.</p>`
-   :`<h2 style="margin:0 0 6px">Olive isn’t connected yet</h2><p class="hint" style="margin:0">Estate help shows a “not switched on yet” note until this is done. In Cloudflare, on the <b>clark-family-tree</b> Worker → Settings → Variables and Secrets, add:</p><ul class="hint">`
+  $('#oliveStatus').innerHTML=ok?`<p class="hint" style="margin:0">✓ <b>Olive is connected</b> (${esc(o.url)}). “Open Olive” on each person’s own card takes them in.</p>`
+   :`<h2 style="margin:0 0 6px">Olive isn’t connected yet</h2><p class="hint" style="margin:0">“Open Olive” shows a “not switched on yet” note until this is done. In Cloudflare, on the <b>clark-family-tree</b> Worker → Settings → Variables and Secrets, add:</p><ul class="hint">`
    +`<li>${o.secret?'✓':'✗'} <b>OLIVE_SECRET</b> (secret) — the same value as on the olive Worker</li>`
    +`<li>${o.url&&o.urlLooksRight?'✓':'✗'} <b>OLIVE_URL</b> (text) — Olive’s address, like <code style="word-break:break-all">https://olive.yourname.workers.dev</code>${o.url&&!o.urlLooksRight?` (now set to “${esc(o.url)}”, which doesn’t look like one)`:''}</li></ul>`;}catch(e){}}
 async function load(){oliveStatus();
