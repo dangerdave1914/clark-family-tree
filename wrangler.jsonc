@@ -6,7 +6,7 @@
   "compatibility_date": "2025-09-01",
   "rules": [
     { "type": "Text", "globs": ["**/*.html", "**/*.css", "**/public/*.js", "**/*.webmanifest"], "fallthrough": false },
-    { "type": "Data", "globs": ["**/*.png", "**/*.webp"], "fallthrough": false }
+    { "type": "Data", "globs": ["**/*.png"], "fallthrough": false }
   ],
   "d1_databases": [
     {
@@ -18,6 +18,8 @@
   ],
   // Keep the variables set in the Cloudflare dashboard (like OLIVE_URL) when GitHub redeploys.
   // Secrets are always kept; this keeps the plain-text ones too.
+  // Heirloom paintings live in ./static (Cloudflare static assets: served directly, outside the Worker bundle size limit)
+  "assets": { "directory": "./static" },
   "keep_vars": true,
   "observability": { "enabled": true }
 }
