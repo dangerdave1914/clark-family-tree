@@ -1037,6 +1037,13 @@ export { Family };
 import { serveMedia } from './media.js';
 export default {
   fetch(request, env) {
+    // One web address only (passkeys belong to the address they were saved on): when CANONICAL_HOST is set,
+    // www. and the workers.dev address send people there, keeping the path.
+    const host = new URL(request.url).hostname, canon = env.CANONICAL_HOST;
+    if (canon && host !== canon && (host === 'www.' + canon || host.endsWith('.workers.dev'))) {
+      const to = new URL(request.url); to.protocol = 'https:'; to.hostname = canon; to.port = '';
+      return new Response(null, { status: 308, headers: { location: to.toString(), 'cache-control': 'max-age=3600' } });
+    }
     // How-to videos are the same for every family, so they're served before any family is chosen.
     if (new URL(request.url).pathname.startsWith('/media/') && env.ASSETS && (request.method === 'GET' || request.method === 'HEAD')) return serveMedia(request, env);
     return env.FAMILIES ? platformFetch(request, env) : handleFamily(request, env);
