@@ -2423,7 +2423,7 @@ $('#introScene').addEventListener('click',walk);
 
 /* ---------- data ---------- */
 let rt=null;function schedule(){clearTimeout(rt);rt=setTimeout(()=>{if(!introDone||!loaded.people||!loaded.unions)return;
-  if(!Object.keys(P).length){showMsg('No one on the tree yet',canAdmin?'Use “+ Person” to add the first relative.':'The organizer hasn’t added anyone yet.');}else showMsg('');render();},60);}
+  if(!Object.keys(P).length){showMsg('No one on the tree yet',canAdmin?'Use “+ Person” to add the first relative, or bring in a tree from Ancestry or MyHeritage on the organizer page.':'The organizer hasn’t added anyone yet.');}else showMsg('');render();},60);}
 function subscribe(col,target,key){let timer=setTimeout(()=>{if(key&&!loaded[key])showMsg('Can’t reach the family records yet','Check your connection — this will fill in once it answers.');},10000);
   db.collection(col).onSnapshot(snap=>{if(!snap.metadata.fromCache)clearTimeout(timer);for(const k in target)delete target[k];snap.docs.forEach(d=>{target[d.id]=d.data();});
     if(key)loaded[key]=true;if(col==='submissions'){const n=snap.size;$('#reviewN').textContent=n;$('#reviewN').style.display=n?'':'none';}schedule();},

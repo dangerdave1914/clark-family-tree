@@ -21,6 +21,7 @@ import meHtml from '../public/me.html';
 import adminHtml from '../public/admin.html';
 import familyCss from '../public/family.css';
 import shimJs from '../public/shim.js';
+import gedcomJs from '../public/gedcom.js';
 import swJs from '../public/sw.js';
 import manifestJson from '../public/manifest.webmanifest';
 import icon192 from '../public/icons/icon-192.png';
@@ -39,6 +40,7 @@ const PAGES = {
   '/admin': [adminHtml, 'text/html; charset=utf-8'], '/admin.html': [adminHtml, 'text/html; charset=utf-8'],
   '/family.css': [familyCss, 'text/css; charset=utf-8'],
   '/shim.js': [shimJs, 'text/javascript; charset=utf-8'],
+  '/gedcom.js': [gedcomJs, 'text/javascript; charset=utf-8'],
   // Home-screen app: manifest, service worker, icons
   '/manifest.webmanifest': [manifestJson, 'application/manifest+json'],
   '/sw.js': [swJs, 'text/javascript; charset=utf-8'],
@@ -605,6 +607,79 @@ async function adminWrite(env, op) {
   if (op.col === 'heirlooms' && data.photo) await approvePhotos(env, [data.photo]);
 }
 
+// ---------- bringing in an existing family tree (GEDCOM, read in the organizer's browser by /gedcom.js) ----------
+const MAX_IMPORT = 2500;
+const REF_RE = /^@?[\w.-]{1,40}@?$/;
+async function importTree(env, body) {
+  const people = Array.isArray(body.people) ? body.people : [], unions = Array.isArray(body.unions) ? body.unions : [];
+  const same = body.same && typeof body.same === 'object' ? body.same : {}, children = Array.isArray(body.children) ? body.children : [];
+  if (!people.length && !unions.length) throw new Error('There is no one new to add from this file.');
+  if (people.length > MAX_IMPORT || unions.length > MAX_IMPORT) throw new Error(`That is more than ${MAX_IMPORT} people. Choose “Only blood relatives” to bring in a smaller part.`);
+  const existing = new Set((await env.DB.prepare('SELECT id FROM people').all()).results.map((r) => r.id));
+  const batch = newId('imp'), now = Date.now();
+  const pid = {}, uid = {};
+  for (const [ref, id] of Object.entries(same)) { if (!REF_RE.test(ref) || !existing.has(String(id))) throw new Error('Someone matched in the file is no longer on the tree. Start the import again.'); pid[ref] = String(id); }
+  let n = 0;
+  for (const p of people) { if (!p || !REF_RE.test(String(p.ref)) || pid[p.ref]) throw new Error('The file has a person twice.'); pid[p.ref] = `p-${batch.slice(4)}-${++n}`; }
+  n = 0;
+  for (const u of unions) { if (!u || !REF_RE.test(String(u.ref)) || uid[u.ref]) throw new Error('The file has a family twice.'); uid[u.ref] = `u-${batch.slice(4)}-${++n}`; }
+  // a couple already on the tree is used, not doubled
+  const pairs = {};
+  for (const r of (await env.DB.prepare('SELECT id,a,b FROM unions').all()).results) pairs[[r.a || '', r.b || ''].sort().join('|')] = r.id;
+  const stmts = [], newUnions = [];
+  for (const u of unions) {
+    const a = u.a ? pid[u.a] : null, b = u.b ? pid[u.b] : null;
+    if ((u.a && !a) || (u.b && !b)) throw new Error('A family in the file names someone who is not in it.');
+    const known = a && b && pairs[[a, b].sort().join('|')];
+    if (known) { uid[u.ref] = known; continue; }
+    newUnions.push(u.ref);
+    stmts.push(env.DB.prepare('INSERT INTO unions (id,a,b,notes,ord,import_batch) VALUES (?,?,?,?,?,?)').bind(uid[u.ref], a, b, clean(u.notes, 500), null, batch));
+  }
+  let ord = 0;
+  for (const p of people) {
+    const pu = p.parentUnion ? uid[p.parentUnion] : null;
+    if (p.parentUnion && !pu) throw new Error('Someone in the file has parents who are not in it.');
+    stmts.push(env.DB.prepare('INSERT INTO people (id,first,middle,last,suffix,nick,born,died,notes,verify,photo,parent_union,ord,created_at,import_batch) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(pid[p.ref], clean(p.first, 80) || 'Unnamed', clean(p.middle, 80), clean(p.last, 80), clean(p.suffix, 12), clean(p.nick, 80), clean(p.born, 10), clean(p.died, 10), clean(p.notes, 1000), null, null, pu, ord++, now, batch));
+  }
+  // people already on the tree who have no parents yet get the parents this file brings; anyone who already has parents keeps them
+  const linked = [];
+  for (const c of children.slice(0, MAX_IMPORT)) {
+    const person = String(c.person || ''), pu = uid[c.parentUnion];
+    if (!existing.has(person) || !pu) continue;
+    const cur = await env.DB.prepare('SELECT parent_union FROM people WHERE id=?').bind(person).first();
+    if (cur && cur.parent_union) continue;
+    linked.push({ person, parent_union: pu });
+    stmts.push(env.DB.prepare('UPDATE people SET parent_union=? WHERE id=? AND parent_union IS NULL').bind(pu, person));
+  }
+  stmts.push(env.DB.prepare('INSERT INTO imports (id,source,filename,people,unions,linked,created_at) VALUES (?,?,?,?,?,?,?)')
+    .bind(batch, clean(body.source, 120), clean(body.filename, 160), people.length, newUnions.length, JSON.stringify(linked), now));
+  for (let i = 0; i < stmts.length; i += 90) await env.DB.batch(stmts.slice(i, i + 90));
+  return { id: batch, people: people.length, unions: newUnions.length, linked: linked.length, matched: Object.keys(same).length };
+}
+// Undo: take the import's people and couples back off the tree. Anyone who has since gained photos, heirlooms,
+// a sign-in or private plans stays, so nothing a relative added is lost.
+async function undoImport(env, id) {
+  const imp = await env.DB.prepare('SELECT * FROM imports WHERE id=?').bind(id).first();
+  if (!imp) throw new Error('That import was not found.');
+  if (imp.undone_at) return { removed: 0, kept: 0 };
+  const ids = (await env.DB.prepare('SELECT id FROM people WHERE import_batch=?').bind(id).all()).results.map((r) => r.id);
+  const kept = new Set();
+  for (const [table, col] of [['heirlooms', 'person'], ['gallery', 'person'], ['invites', 'person'], ['sessions', 'person'], ['private_items', 'owner'], ['private_items', 'recipient'], ['designations', 'recipient']]) {
+    for (const r of (await env.DB.prepare(`SELECT DISTINCT ${col} AS p FROM ${table} WHERE ${col} IN (SELECT id FROM people WHERE import_batch=?)`).bind(id).all()).results) kept.add(r.p);
+  }
+  const unionIds = (await env.DB.prepare('SELECT id,a,b FROM unions WHERE import_batch=?').bind(id).all()).results;
+  const keepUnion = new Set(unionIds.filter((u) => kept.has(u.a) || kept.has(u.b)).map((u) => u.id));
+  const goUnions = unionIds.map((u) => u.id).filter((u) => !keepUnion.has(u));
+  const stmts = [];
+  for (const l of JSON.parse(imp.linked || '[]')) if (!keepUnion.has(l.parent_union)) stmts.push(env.DB.prepare('UPDATE people SET parent_union=NULL WHERE id=? AND parent_union=?').bind(l.person, l.parent_union));
+  for (const u of goUnions) stmts.push(env.DB.prepare('UPDATE people SET parent_union=NULL WHERE parent_union=?').bind(u), env.DB.prepare('DELETE FROM unions WHERE id=?').bind(u));
+  for (const p of ids) if (!kept.has(p)) stmts.push(env.DB.prepare('DELETE FROM people WHERE id=?').bind(p));
+  stmts.push(env.DB.prepare('UPDATE imports SET undone_at=? WHERE id=?').bind(Date.now(), id));
+  for (let i = 0; i < stmts.length; i += 90) await env.DB.batch(stmts.slice(i, i + 90));
+  return { removed: ids.length - kept.size, kept: kept.size };
+}
+
 // ---------- router ----------
 export default {
   async fetch(request, env) {
@@ -859,6 +934,10 @@ export default {
           const result = await applyUnlink(env, await request.json());
           return json({ ok: true, result });
         }
+        if (path === '/api/admin/import' && method === 'POST') return json(await importTree(env, await request.json()));
+        if (path === '/api/admin/imports' && method === 'GET') return json({ imports: (await env.DB.prepare('SELECT id,source,filename,people,unions,created_at,undone_at FROM imports ORDER BY created_at DESC LIMIT 20').all()).results });
+        const undo = path.match(/^\/api\/admin\/imports\/(imp-[\w]{1,20})\/undo$/);
+        if (undo && method === 'POST') return json(await undoImport(env, undo[1]));
         if (path === '/api/admin/write' && method === 'POST') {
           const body = await request.json();
           const ops = Array.isArray(body.ops) ? body.ops.slice(0, 20) : [];
