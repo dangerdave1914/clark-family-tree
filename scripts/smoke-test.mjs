@@ -303,5 +303,33 @@ await W([{ col: 'people', op: 'delete', id: 'p-ho' }]);
 // clean up
 await W(['p-t-dad', 'p-t-kid', 'p-t-mom', 'p-t-p1', 'p-t-p2', 'p-t-c1', 'p-t-sib'].map((id) => ({ col: 'people', op: 'delete', id })));
 
+// bringing in a family-tree file (GEDCOM)
+{
+  const { createRequire } = await import('node:module');
+  const G = createRequire(import.meta.url)('../public/gedcom.js');
+  r = await fetch(BASE + '/gedcom.js'); ok(r.ok && (await r.text()).includes('relativesOf'), 'the file reader is served to the organizer page');
+  const ged = ['0 HEAD', '1 SOUR Test', '0 @I1@ INDI', '1 NAME Nelson /Parker/', '1 FAMC @F1@', '0 @I2@ INDI', '1 NAME Ezra /Parker/', '1 BIRT', '2 DATE ABT 1870', '1 FAMS @F1@',
+    '0 @I3@ INDI', '1 NAME Ada /Lowe/', '1 DEAT Y', '1 FAMS @F1@', '0 @F1@ FAM', '1 HUSB @I2@', '1 WIFE @I3@', '1 CHIL @I1@', '0 TRLR'].join('\n');
+  const tree0 = await (await fetch(BASE + '/api/tree', { headers: fam })).json();
+  const g = G.parse(ged), keep = new Set(Object.keys(g.people)), same = G.matches(g, keep, tree0.people);
+  ok(same['@I1@'] === 'p-nelson-parker', 'the file’s Nelson Parker is recognised as the one already on the tree');
+  const plan = G.plan(g, keep, same), body = JSON.stringify({ ...plan, source: 'Test', filename: 'parker.ged' });
+  r = await fetch(BASE + '/api/admin/import', { method: 'POST', headers: { ...fam, 'content-type': 'application/json' }, body });
+  ok(r.status === 401, 'the family link cannot import a file');
+  r = await fetch(BASE + '/api/admin/import', { method: 'POST', headers: { ...admin, 'content-type': 'application/json' }, body });
+  const imp = await r.json(); ok(r.ok && imp.people === 2 && imp.unions === 1 && imp.linked === 1, 'import adds his parents and their marriage');
+  const tree1 = await (await fetch(BASE + '/api/tree', { headers: fam })).json();
+  const nelson = tree1.people['p-nelson-parker'], u = tree1.unions[nelson.parentUnion];
+  ok(u && [u.a, u.b].map((x) => tree1.people[x].first).sort().join() === 'Ada,Ezra', 'Nelson now sits under Ezra and Ada');
+  ok(Object.values(tree1.people).some((p) => p.first === 'Ezra' && p.born === 'c. 1870') && Object.values(tree1.people).some((p) => p.first === 'Ada' && p.died === '?'), 'years and “has died” come through');
+  ok(Object.keys(tree1.people).length === Object.keys(tree0.people).length + 2, 'no one is added twice');
+  const hist = await (await fetch(BASE + '/api/admin/imports', { headers: admin })).json();
+  ok(hist.imports[0].id === imp.id && hist.imports[0].filename === 'parker.ged', 'the import is listed for the organizer');
+  r = await fetch(BASE + `/api/admin/imports/${imp.id}/undo`, { method: 'POST', headers: admin });
+  const und = await r.json(); ok(r.ok && und.removed === 2, 'undo takes the imported people back off');
+  const tree2 = await (await fetch(BASE + '/api/tree', { headers: fam })).json();
+  ok(Object.keys(tree2.people).length === Object.keys(tree0.people).length && !tree2.people['p-nelson-parker'].parentUnion, 'after undo the tree is as it was');
+}
+
 console.log(`\n${pass} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

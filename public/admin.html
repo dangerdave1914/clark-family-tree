@@ -37,12 +37,20 @@ body{font-size:17px}
 .case table{width:100%;border-collapse:collapse;font-size:15px;margin-top:6px}.case td{padding:5px 4px;border-bottom:1px solid var(--line);vertical-align:top}.case td:first-child{color:var(--muted);width:40%}
 .case select,.case textarea{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:inherit;margin-top:6px}
 .st-new{color:var(--danger)}
+.how summary{cursor:pointer;font-weight:600}.how ul{margin:8px 0 0;padding-left:20px;font-size:15.5px}.how li{margin:5px 0}
+.gstat{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0 6px}.gstat div{background:var(--soft);border-radius:12px;padding:10px 14px}.gstat b{display:block;font:500 26px Fraunces,Georgia,serif}
+.gopt{display:block;padding:8px 0;font-size:16px}.gopt input{margin-right:8px}
+.gsame{max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:6px 10px;margin:8px 0}.gsame label{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line);font-size:15.5px}.gsame label:last-child{border:0}
+.gnames{columns:2;font-size:14.5px;color:var(--muted);margin:6px 0 0;padding:0;list-style:none}.gnames li{break-inside:avoid;padding:2px 0}
+.ghist{margin-top:16px;border-top:1px solid var(--line);padding-top:10px}.ghist .row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:6px 0;font-size:15.5px}
+#import select{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:inherit;margin-top:4px}
+
 </style>
 </head>
 <body>
 <main class="wrap">
   <h1>Organizer</h1>
-  <p class="lede noprint">Check what the family sends in before it goes on the tree.</p>
+  <p class="lede noprint">Check what the family sends in, bring in a tree you already have, and share the join card.</p>
 
   <form id="login" class="card hidden noprint">
     <label class="big" for="tok">Organizer password</label>
@@ -62,6 +70,24 @@ body{font-size:17px}
     <div id="list"></div>
 
 
+    <div class="card noprint" id="import">
+      <h2 style="margin:0 0 4px">Bring in a family tree you already have</h2>
+      <p class="hint" style="margin:0 0 10px">If someone has already built the family on Ancestry, MyHeritage or a family-tree program, download it as a <b>GEDCOM</b> file (it ends in <b>.ged</b>) and choose it here. You see everyone before anything is added, and you can undo the whole import afterwards.</p>
+      <details class="how"><summary>How to get the file</summary>
+        <ul>
+          <li><b>Ancestry:</b> Trees → pick the tree → Tree Settings → Export tree → Download your GEDCOM file. Only the tree’s owner can do this. Photos don’t come with it.</li>
+          <li><b>MyHeritage:</b> Family tree → Manage trees → Export to GEDCOM.</li>
+          <li><b>FamilySearch:</b> it has no download button. Copy the tree into RootsMagic or Ancestral Quest (both free to try), then export a GEDCOM from there.</li>
+          <li><b>Family Tree Maker, RootsMagic, Gramps, Legacy:</b> File → Export → GEDCOM.</li>
+          <li><b>23andMe:</b> its family tree is mostly predicted from DNA, with few names, so it can’t be brought in yet. Add those relatives by hand.</li>
+          <li>If the download is a <b>.zip</b>, open it first and choose the .ged file inside.</li>
+        </ul>
+      </details>
+      <label class="go secondary" style="display:inline-block;margin-top:10px;cursor:pointer">Choose a .ged file<input type="file" id="gedFile" accept=".ged,.gedcom,text/plain" hidden></label>
+      <p id="gedErr" class="error hidden" role="alert"></p>
+      <div id="gedPlan"></div>
+      <div id="gedHistory"></div>
+    </div>
     <div class="card printcard">
       <h2>Join The Clark Family &amp; Kin</h2>
       <p class="hint">Scan with your phone's camera, then follow the steps.</p>
@@ -73,6 +99,7 @@ body{font-size:17px}
   </div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="/gedcom.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -126,13 +153,62 @@ $('#list').addEventListener('click',async e=>{const b=e.target.closest('[data-ok
   try{await api(`/api/admin/submissions/${card.dataset.id}/${b.hasAttribute('data-ok')?'approve':'decline'}`,{method:'POST'});await load();}
   catch(err){const p=card.querySelector('.error');p.textContent=err.message;p.classList.remove('hidden');card.querySelectorAll('button').forEach(x=>x.disabled=false);}});
 
+
+/* ---------- bring in an existing family tree (GEDCOM) ---------- */
+const Imp={g:null,file:'',same:{}};
+const gname=p=>[p.first,p.middle,p.last,p.suffix].filter(Boolean).join(' ')||'(no name)';
+const glife=p=>p.born&&p.died?` (${p.born}–${p.died})`:p.born?` (b. ${p.born})`:p.died?` (d. ${p.died})`:'';
+$('#gedFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('#gedErr').classList.add('hidden');$('#gedPlan').innerHTML='';
+  try{if(f.size>40e6)throw new Error('That file is very large. Export a smaller part of the tree and try again.');
+    const text=await f.text();if(!/^﻿?\s*0\s+HEAD/.test(text))throw new Error('That doesn’t look like a GEDCOM file. It should end in .ged (open a .zip first).');
+    const g=Gedcom.parse(text);const n=Object.keys(g.people).length;if(!n)throw new Error('No people were found in that file.');
+    Imp.g=g;Imp.file=f.name;
+    const ids=Object.keys(g.people).sort((a,b)=>gname(g.people[a]).localeCompare(gname(g.people[b])));
+    // start from someone already on the tree if possible
+    const all=new Set(ids),pre=Gedcom.matches(g,all,tree.people);const startId=Object.keys(pre)[0]||ids[0];
+    $('#gedPlan').innerHTML=`<div class="gstat"><div><b>${n}</b>people in ${esc(f.name)}</div><div><b>${Object.keys(g.unions).length}</b>families</div>${g.source?`<div>from<b style="font-size:18px">${esc(g.source)}</b></div>`:''}</div>
+      <label class="gopt"><input type="radio" name="gscope" value="all" ${n<=400?'checked':''}>Everyone in the file</label>
+      <label class="gopt"><input type="radio" name="gscope" value="blood" ${n>400?'checked':''}>Only blood relatives of one person, and their husbands and wives</label>
+      <select id="gstart">${ids.map(i=>`<option value="${esc(i)}" ${i===startId?'selected':''}>${esc(gname(g.people[i])+glife(g.people[i]))}</option>`).join('')}</select>
+      <div id="gpreview"></div>`;
+    $('#gedPlan').querySelectorAll('input[name=gscope]').forEach(r=>r.onchange=preview);$('#gstart').onchange=preview;preview();}
+  catch(err){$('#gedErr').textContent=err.message;$('#gedErr').classList.remove('hidden');}});
+function scope(){const g=Imp.g,blood=$('#gedPlan input[name=gscope]:checked').value==='blood';
+  return blood?Gedcom.relativesOf(g,$('#gstart').value):new Set(Object.keys(g.people));}
+function preview(){const g=Imp.g,keep=scope();$('#gstart').style.display=$('#gedPlan input[name=gscope]:checked').value==='blood'?'':'none';
+  const found=Gedcom.matches(g,keep,tree.people);Imp.same={...found};
+  const pairs=Object.entries(found);const fresh=[...keep].filter(i=>!found[i]);
+  $('#gpreview').innerHTML=`${pairs.length?`<p style="margin:14px 0 0"><b>Already on your tree (${pairs.length})</b> — ticked people are joined to the existing entry instead of added twice. Untick anyone who is a different person with the same name.</p>
+      <div class="gsame">${pairs.map(([r,e])=>`<label><input type="checkbox" data-same="${esc(r)}" checked><span>${esc(gname(g.people[r])+glife(g.people[r]))} <span class="hint">= ${esc(name(e))}${tree.people[e]&&tree.people[e].born?' (b. '+esc(tree.people[e].born)+')':''} on the tree</span></span></label>`).join('')}</div>`:''}
+    <p style="margin:14px 0 4px"><b>New to the tree (${fresh.length})</b></p>
+    <ul class="gnames">${fresh.slice(0,40).map(i=>`<li>${esc(gname(g.people[i])+glife(g.people[i]))}</li>`).join('')}${fresh.length>40?`<li>…and ${fresh.length-40} more</li>`:''}</ul>
+    ${keep.size>2500?`<p class="error">That is more than 2,500 people. Choose “Only blood relatives” to bring in a smaller part.</p>`:''}
+    <p class="hint">Dates come in as years. Birth and death places go into each person’s notes. Living people are added like anyone else, so only import a file the family is comfortable sharing here.</p>
+    <p id="gedErr2" class="error hidden" role="alert"></p>
+    <button class="go" id="gedGo" ${keep.size>2500||!fresh.length?'disabled':''}>Add ${fresh.length} ${fresh.length===1?'person':'people'} to the tree</button>`;
+  $('#gpreview').querySelectorAll('[data-same]').forEach(c=>c.onchange=()=>{if(c.checked)Imp.same[c.dataset.same]=found[c.dataset.same];else delete Imp.same[c.dataset.same];
+    const n=[...keep].filter(i=>!Imp.same[i]).length;$('#gedGo').textContent=`Add ${n} ${n===1?'person':'people'} to the tree`;$('#gedGo').disabled=!n;});
+  $('#gedGo').onclick=doImport;}
+async function doImport(){const b=$('#gedGo');b.disabled=true;b.textContent='Adding…';
+  try{const plan=Gedcom.plan(Imp.g,scope(),Imp.same);
+    const r=await api('/api/admin/import',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...plan,source:Imp.g.source,filename:Imp.file})});
+    $('#gedPlan').innerHTML=`<p style="margin-top:14px">✓ <b>Added ${r.people} ${r.people===1?'person':'people'}</b> and ${r.unions} famil${r.unions===1?'y':'ies'}${r.matched?`, joined to ${r.matched} already on the tree`:''}. <a href="/">Open the tree</a> to see them. If something looks wrong, undo it below.</p>`;
+    Imp.g=null;tree=await api('/api/tree');history();}
+  catch(err){$('#gedErr2').textContent=err.message;$('#gedErr2').classList.remove('hidden');b.disabled=false;b.textContent='Try again';}}
+async function history(){try{const {imports}=await api('/api/admin/imports');
+  $('#gedHistory').innerHTML=imports.length?`<div class="ghist"><b>Past imports</b>${imports.map(i=>`<div class="row"><span>${esc(i.filename||'A family-tree file')} · ${i.people} people · ${new Date(i.created_at).toLocaleDateString()}${i.undone_at?' · <i>undone</i>':''}</span>${i.undone_at?'':`<button class="link danger" data-undo="${esc(i.id)}" style="border:0">Undo</button>`}</div>`).join('')}</div>`:'';
+  $('#gedHistory').querySelectorAll('[data-undo]').forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to undo';return;}
+    b.disabled=true;try{const r=await api(`/api/admin/imports/${b.dataset.undo}/undo`,{method:'POST'});tree=await api('/api/tree');
+      $('#gedPlan').innerHTML=`<p style="margin-top:14px">↺ Took ${r.removed} ${r.removed===1?'person':'people'} back off the tree.${r.kept?` Kept ${r.kept} who have photos, keepsakes or a sign-in since.`:''}</p>`;history();}
+    catch(err){b.textContent=err.message;}});}catch(e){}}
+
 async function start(){
   try{await api('/api/admin/check');}catch(e){token=null;try{sessionStorage.removeItem(KEY);localStorage.removeItem(KEY);}catch(_){}$('#login').classList.remove('hidden');return;}
   $('#login').classList.add('hidden');$('#app').classList.remove('hidden');
   const j=await api('/api/admin/joinlink');
   $('#joinUrl').textContent=location.host+'/join';$('#joinCode').textContent=j.code||'(not set)';
   if(window.QRCode&&j.code){$('#qr').innerHTML='';new QRCode($('#qr'),{text:j.url,width:240,height:240,correctLevel:QRCode.CorrectLevel.M});}
-  load();}
+  load();history();}
 $('#login').addEventListener('submit',async e=>{e.preventDefault();token=$('#tok').value.trim();
   try{await api('/api/admin/check');try{sessionStorage.setItem(KEY,token);if($('#remember').checked)localStorage.setItem(KEY,token);}catch(_){}start();}
   catch(err){$('#lerr').textContent='That password didn’t match.';$('#lerr').classList.remove('hidden');}});
