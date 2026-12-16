@@ -2162,7 +2162,7 @@ const Paint=(()=>{
 })();
 /* Paintings are saved on the device after the first time, so later opens show them instantly.
    A new copy is painted only when the screen shape, the theme or the painting itself changes. */
-const PAINT_VER='p14';   // bump to make every device throw away its saved paintings
+const PAINT_VER='p15';   // bump to make every device throw away its saved paintings
 // A painting that came out black or empty (a phone can drop the drawing surface while the app is in the background)
 // must never be saved or shown. Sample a handful of points; real paintings are never near-black at most of them.
 function looksBlank(canvas){try{const x=sceneCtx(canvas),w=canvas.width,h=canvas.height;if(!w||!h)return true;let bad=0;
@@ -2194,11 +2194,11 @@ const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,30)));
 // Opening scene first so something shows right away; the backdrop behind the tree follows a moment later.
 /* ---------- heirloom artwork ----------
    The paintings (scripts/build-art.py) replace the drawn scene; anything without a painting is still drawn.
-   Interim: one summer painting for every season; phone = a crop; night = a moonlight grade of the day painting. */
-const ART_BASE='/art/v1/';
+   Each season has its own version of the master painting; phone = a crop; night = a moonlight grade. */
+const ART_BASE=`/art/v2/${SEASON.name}/`;   // one painting per season (scripts/build-art.py)
 const ART={scene:['desk-day','desk-night','phone-day','phone-night'],backdrop:['desk-day','desk-night','phone-day','phone-night']};
 const ART_META={'scene-desk':{hero:[.598,.553]},'scene-phone':{hero:[.499,.553]}};
-const ART_MAP=Object.fromEntries(Object.entries(ART).flatMap(([layer,vs])=>vs.map(v=>[`${layer}-${v}`,window.ART_URLS?window.ART_URLS[`${layer}-${v}`]:ART_BASE+layer+'-'+v+'.webp'])));
+const ART_MAP=Object.fromEntries(Object.entries(ART).flatMap(([layer,vs])=>vs.map(v=>[`${layer}-${v}`,window.ART_URLS?window.ART_URLS[`${SEASON.name}/${layer}-${v}`]:ART_BASE+layer+'-'+v+'.webp'])));
 const artReady=window.NO_ART?Promise.resolve():Paint.useImages(ART_MAP,ART_META).catch(()=>{});
 async function repaintScenes(withIntro){await artReady;if(withIntro&&$('#introScene')&&!introDone){await paintScene($('#introScene'),'intro');await nextFrame();}await paintScene($('#backdrop'),'backdrop');}
 repaintScenes(true);
@@ -2241,11 +2241,11 @@ const Ambient=(()=>{const cv=$('#ambient'),ctx=cv.getContext('2d');let w=0,h=0,d
     if(night()){ctx.shadowColor='rgba(255,200,170,.55)';ctx.shadowBlur=6;}
     ctx.fillStyle=p.c;const s=p.s;ctx.beginPath();ctx.moveTo(0,-s);ctx.bezierCurveTo(s*.9,-s*.7,s*.75,s*.6,0,s);ctx.bezierCurveTo(-s*.75,s*.6,-s*.9,-s*.7,-s*.18,-s*.95);ctx.lineTo(0,-s*.72);ctx.closePath();ctx.fill();
     ctx.globalAlpha=p.a*.35;ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(-s*.2,-s*.15,s*.18,s*.45,.3,0,6.3);ctx.fill();ctx.restore();}
-  function makeFlies(){flies=[];for(let i=0;i<30;i++)flies.push({x:Math.random()*w,y:h*(.38+Math.random()*.58),a:Math.random()*6.3,sp:.15+Math.random()*.35,ph:Math.random()*6.3,rate:.6+Math.random()*1.4,r:2+Math.random()*2.5});}
+  function makeFlies(){flies=[];for(let i=0;i<12;i++)flies.push({x:Math.random()*w,y:h*(.64+Math.random()*.32),a:Math.random()*6.3,sp:.08+Math.random()*.2,ph:Math.random()*6.3,rate:.4+Math.random()*.8,r:1+Math.random()*.9});}
   function fly(f,t){f.a+=(Math.random()-.5)*.25;f.x+=Math.cos(f.a)*f.sp;f.y+=Math.sin(f.a)*f.sp*.6;
-    if(f.x<-20)f.x=w+20;if(f.x>w+20)f.x=-20;if(f.y<h*.3)f.a=Math.PI/2;if(f.y>h+10)f.a=-Math.PI/2;
-    const glow=.18+.82*Math.pow((Math.sin(t*.0007*f.rate+f.ph)+1)/2,2);
-    const R=f.r*5;const g=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,R);g.addColorStop(0,`rgba(246,255,170,${.95*glow})`);g.addColorStop(.25,`rgba(214,255,120,${.45*glow})`);g.addColorStop(1,'rgba(200,255,120,0)');
+    if(f.x<-20)f.x=w+20;if(f.x>w+20)f.x=-20;if(f.y<h*.58)f.a=Math.PI/2;if(f.y>h+10)f.a=-Math.PI/2;
+    const glow=Math.pow((Math.sin(t*.0007*f.rate+f.ph)+1)/2,3);   // quiet: mostly dark, an occasional warm glint low in the meadow
+    const R=f.r*3.4;const g=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,R);g.addColorStop(0,`rgba(255,236,180,${.8*glow})`);g.addColorStop(.3,`rgba(240,205,130,${.28*glow})`);g.addColorStop(1,'rgba(230,190,120,0)');
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(f.x,f.y,R,0,6.3);ctx.fill();}
   function frame(t){raf=0;const dt=Math.min(3,(t-(last||t))/16.7);last=t;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);ctx.setTransform(dpr,0,0,dpr,0,0);
     if(night()&&KIND!=='snow'&&!still.matches&&!document.hidden){if(!flies.length)makeFlies();for(const f of flies)fly(f,t);}

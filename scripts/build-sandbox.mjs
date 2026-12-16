@@ -24,8 +24,10 @@ const DEMO = {
   heirlooms: { h1: { person: 'g1', title: 'Quilt from the farm', story: 'Pieced by hand the winter of 1949.' } },
 };
 // Heirloom paintings ride along inside the file so the sandbox works offline.
-const artDir = new URL('../public/art/', import.meta.url);
-const ART_URLS = Object.fromEntries(readdirSync(artDir).filter(f => f.endsWith('.webp')).map(f => [f.replace('.webp', ''), 'data:image/webp;base64,' + readFileSync(new URL(f, artDir)).toString('base64')]));
+const artDir = new URL('../static/art/v2/', import.meta.url);
+const ART_URLS = {};
+for (const season of ['spring', 'summer', 'fall', 'winter']) for (const f of readdirSync(new URL(season + '/', artDir)).filter(f => f.endsWith('.webp')))
+  ART_URLS[season + '/' + f.replace('.webp', '')] = 'data:image/webp;base64,' + readFileSync(new URL(season + '/' + f, artDir)).toString('base64');
 html = html.replace('<script src="/shim.js"></script>', `<script>window.SANDBOX=true;window.DEMO_DATA=${JSON.stringify(DEMO)};window.ART_URLS=${JSON.stringify(ART_URLS)};</script>`);
 
 const panel = String.raw`
