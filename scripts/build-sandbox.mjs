@@ -39,6 +39,7 @@ const panel = String.raw`
 #sbx label{display:block;margin:8px 0 2px;color:#6f6a58;font-size:12px}#sbx select,#sbx input[type=file]{width:100%;font:12px Inter,sans-serif}
 #sbx .row{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}#sbx .row button{flex:1;border:1px solid #d8d0bc;background:#fff;border-radius:8px;padding:6px;cursor:pointer;font:12px Inter,sans-serif}
 #sbx .lay{border-top:1px solid #eee4cf;padding-top:6px;margin-top:6px}#sbx .lay b{font-weight:600}#sbx .ok{color:#3f6f4f;font-weight:600}#sbx small{color:#6f6a58}
+#sbx .mo{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;align-items:center;margin:4px 0}#sbx .mo h4{grid-column:1/-1;margin:8px 0 0;font:600 12px Inter,sans-serif;text-transform:capitalize}#sbx .mo span{font-size:11.5px;color:#6f6a58}#sbx .mo input{width:100%;box-sizing:border-box;font:12px Inter,sans-serif;padding:3px 4px;border:1px solid #d8d0bc;border-radius:6px}#sbx .mo .pair{display:flex;gap:4px}
 #sbxGuides{position:fixed;inset:0;z-index:9998;pointer-events:none;display:none}
 #sbxGuides div{position:absolute;left:0;right:0;border-top:2px dashed rgba(220,60,60,.8);font:600 11px Inter,sans-serif;color:#c33;padding:2px 6px;background:rgba(255,255,255,.6)}
 </style>
@@ -51,6 +52,12 @@ const panel = String.raw`
 <div id="sbxLayers"></div>
 <div class="row"><button id="sbxGuide">Show guides</button><button id="sbxReplay">Replay welcome</button></div>
 <div class="row"><button id="sbxSave">Download scene PNG</button><button id="sbxClear">Clear images</button></div>
+<details id="sbxMotion" class="lay"><summary><b>Motion</b> <small>— every moving effect (design/MOTION.md)</small></summary>
+<div id="sbxMo"></div>
+<div class="row"><button id="sbxMoApply">Apply and replay</button><button id="sbxMoReset">Back to current</button></div>
+<label>Settings to hand over (copy this, or paste one in and press Apply)</label><textarea id="sbxMoJson" rows="7" style="width:100%;font:11px ui-monospace,monospace"></textarea>
+<div class="row"><button id="sbxMoCopy">Copy settings</button></div>
+</details>
 <small>Day/night: the moon/sun button on the page. Phone vs computer: resize the window.</small>
 </div></div>
 <script>
@@ -73,6 +80,21 @@ const panel = String.raw`
  $('#sbxClear').onclick=async()=>{await tx('readwrite',st=>st.clear());apply();};
  $('#sbxSave').onclick=()=>{const c=document.querySelector('#introScene')||document.querySelector('#backdrop');const a=document.createElement('a');a.download='scene.png';a.href=c.toDataURL('image/png');a.click();};
  $('#sbxHouse').onchange=apply;
+
+ // ---- Motion: edit the MOTION table, replay to see it, copy it out for the hand-off ----
+ const moChanged=()=>{const out={};for(const g in MOTION)for(const k in MOTION[g])if(JSON.stringify(MOTION[g][k])!==JSON.stringify(MOTION_DEFAULTS[g][k]))(out[g]=out[g]||{})[k]=MOTION[g][k];return out;};
+ function moDraw(){const q=v=>String(v).replace(/"/g,'&quot;');$('#sbxMo').innerHTML=Object.entries(MOTION).map(([g,o])=>'<div class="mo"><h4>'+g+'</h4>'+Object.entries(o).map(([k,v])=>'<span>'+k+'</span>'+(Array.isArray(v)
+     ?'<div class="pair"><input data-g="'+g+'" data-k="'+k+'" data-i="0" value="'+q(v[0])+'"><input data-g="'+g+'" data-k="'+k+'" data-i="1" value="'+q(v[1])+'"></div>'
+     :'<input data-g="'+g+'" data-k="'+k+'" value="'+q(v)+'">')).join('')+'</div>').join('');
+   $('#sbxMoJson').value=JSON.stringify(MOTION,null,1);}
+ function moRead(){const m=JSON.parse(JSON.stringify(MOTION));document.querySelectorAll('#sbxMo input').forEach(i=>{const g=i.dataset.g,k=i.dataset.k,def=MOTION_DEFAULTS[g][k];
+   const num=v=>v.trim()!==''&&!isNaN(+v)?+v:v;if('i' in i.dataset)m[g][k][+i.dataset.i]=num(i.value);else m[g][k]=typeof def==='number'?num(i.value):i.value;});return m;}
+ $('#sbxMoApply').onclick=()=>{let m;try{m=document.activeElement===$('#sbxMoJson')||$('#sbxMoJson').dataset.edited?JSON.parse($('#sbxMoJson').value):moRead();}catch(e){alert('Those settings are not valid JSON.');return;}
+   try{localStorage.setItem('clarkMotion',JSON.stringify(m));localStorage.setItem('clarkMotionOpen','1');}catch(e){}location.reload();};
+ $('#sbxMoJson').oninput=()=>{$('#sbxMoJson').dataset.edited=1;};
+ $('#sbxMoReset').onclick=()=>{try{localStorage.removeItem('clarkMotion');localStorage.setItem('clarkMotionOpen','1');}catch(e){}location.reload();};
+ $('#sbxMoCopy').onclick=async()=>{const t=JSON.stringify(MOTION,null,1);try{await navigator.clipboard.writeText(t);$('#sbxMoCopy').textContent='Copied';}catch(e){$('#sbxMoJson').select();}};
+ moDraw();try{if(localStorage.getItem('clarkMotionOpen')){$('#sbxMotion').open=true;localStorage.removeItem('clarkMotionOpen');}}catch(e){}
  if(innerWidth<700)$('#sbx').classList.add('min');
  apply();
 })();
