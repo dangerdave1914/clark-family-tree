@@ -8,6 +8,7 @@
 <title>Olive · {{TREE_NAME}}</title>
 <script>(function(){var t=null;try{t=localStorage.getItem('clarkTheme');}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;})();</script>
 <link rel="stylesheet" href="/family.css">
+<script src="/passkey.js"></script>
 </head>
 <body>
 <main class="wrap">
@@ -25,9 +26,25 @@ const say=(h,p,btn)=>{S.innerHTML=`<h2>${h}</h2><p>${p}</p>${btn||''}`;};
   if(!me.member){location.href='/join?next='+encodeURIComponent(location.pathname);return;}
   if(!me.olive){say('Olive is almost ready','<b>Olive</b> is your private space for planning what passes down and getting estate help — only you (and, for estate requests, the Olive team) can see what you put there, never the family organizer. It hasn’t been switched on for this family yet. Please check back soon.','<a class="go secondary" href="/">Back to the tree</a>');return;}
   if(!me.person){say('Olive is personal','Olive plans around <b>your</b> place in the family, so this phone needs to be signed in as you. Ask the family organizer for your <b>personal sign-in link</b>, open it on this phone, then come back here.','<a class="go secondary" href="/">Back to the tree</a>');return;}
-  try{const r=await fetch('/api/olive/link'+(TO?'?to='+TO:''),{credentials:'same-origin'});const j=await r.json();if(!r.ok)throw new Error(j.error);location.replace(j.url);}
-  catch(e){say('Couldn’t open Olive',(e&&e.message)||'Please try again in a moment.','<button class="go" onclick="location.reload()">Try again</button><a class="go secondary" href="/">Back to the tree</a>');}
+  go();
 })();
+// Olive holds your estate plans, so it opens only after your passkey (Face ID, a fingerprint or the phone's PIN).
+async function go(){
+  try{const r=await fetch('/api/olive/link'+(TO?'?to='+TO:''),{credentials:'same-origin'});const j=await r.json();
+    if(!r.ok&&String(j.code||'').startsWith('passkey')){passkeyGate(j.code==='passkey-setup');return;}
+    if(!r.ok)throw new Error(j.error);location.replace(j.url);}
+  catch(e){say('Couldn’t open Olive',(e&&e.message)||'Please try again in a moment.','<button class="go" onclick="location.reload()">Try again</button><a class="go secondary" href="/">Back to the tree</a>');}
+}
+function passkeyGate(setup){
+  if(!window.BranchPasskey||!BranchPasskey.supported()){say('Olive needs a passkey',window.BranchPasskey?BranchPasskey.whyNot():'This browser can’t use passkeys.','<a class="go secondary" href="/">Back to the tree</a>');return;}
+  say(setup?'Protect Olive with a passkey':'Confirm it’s you',
+    setup?'Olive holds your estate plans, so only you should open it — not the family organizer, and not anyone with a copy of your link. Save a <b>passkey</b>: your phone will ask for Face ID, a fingerprint or its PIN.':'Olive holds your estate plans. Use Face ID, a fingerprint or your phone’s PIN to open it.',
+    `<p id="pkErr" class="error hidden" role="alert"></p><button class="go" id="pkBtn">${setup?'Save a passkey':'Use my passkey'}</button><a class="go secondary" href="/">Back to the tree</a>`);
+  const b=document.getElementById('pkBtn');
+  b.onclick=async()=>{b.disabled=true;b.textContent='Waiting for your phone…';
+    try{if(setup){await BranchPasskey.save();try{localStorage.setItem('branchPk','1');}catch(e){}}else await BranchPasskey.confirm();go();}
+    catch(e){const x=document.getElementById('pkErr');x.textContent=e.message;x.classList.remove('hidden');b.disabled=false;b.textContent='Try again';}};
+}
 </script>
 </body>
 </html>

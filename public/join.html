@@ -17,6 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script>(function(){var t=null;try{t=localStorage.getItem('clarkTheme');}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;})();</script>
 <link rel="stylesheet" href="/family.css">
+<script src="/passkey.js"></script>
 </head>
 <body>
 <main class="wrap">
@@ -28,7 +29,16 @@
     <input id="code" name="code" class="field" autocomplete="off" autocapitalize="characters" inputmode="text" placeholder="e.g. MAMABIG74" required>
     <p id="err" class="error hidden" role="alert"></p>
     <button class="go" type="submit">Continue</button>
+    <div id="pkIn" class="hidden"><p class="or">or</p><button class="go secondary" type="button" id="pkSignIn">Sign in with a passkey</button>
+      <p class="small">Saved a passkey before? Face ID or a fingerprint gets you in, no code needed.</p></div>
   </form>
+  <div id="pkOffer" class="card hidden">
+    <p class="big">Skip the code next time</p>
+    <p>Save a <b>passkey</b> and this phone will use Face ID, a fingerprint or its PIN instead of the family code. It’s kept with your Apple or Google passwords, so a new phone has it too.</p>
+    <p id="pkErr" class="error hidden" role="alert"></p>
+    <button class="go" type="button" id="pkSave">Save a passkey</button>
+    <button class="go secondary" type="button" id="pkSkip">Not now</button>
+  </div>
   <div id="choices" class="card hidden">
     <p class="big">You're in. What would you like to do?</p>
     <a class="go" id="addLink" href="/add">Add yourself to the tree</a>
@@ -39,19 +49,30 @@
 const $=s=>document.querySelector(s);
 const params=new URLSearchParams(location.search);
 const next=(params.get('next')||'').startsWith('/')?params.get('next'):null;
-function show(id){for(const x of ['#checking','#codeForm','#choices'])$(x).classList.toggle('hidden',x!==id);}
+function show(id){for(const x of ['#checking','#codeForm','#choices','#pkOffer'])$(x).classList.toggle('hidden',x!==id);}
+const PK=window.BranchPasskey&&BranchPasskey.supported();
+let saved=false;try{saved=localStorage.getItem('branchPk')==='1';}catch(e){}
 async function join(code){
   const r=await fetch('/api/join',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code}),credentials:'same-origin'});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'That didn’t work. Try again.');}
 function done(){history.replaceState(null,'','/join');if(next){location.href=next;return;}show('#choices');}
+// Right after the code works: offer a passkey once, so the code isn't needed again.
+function joined(){if(PK&&!saved){history.replaceState(null,'','/join');show('#pkOffer');}else done();}
+$('#pkSave').onclick=async()=>{const b=$('#pkSave');b.disabled=true;b.textContent='Waiting for your phone…';$('#pkErr').classList.add('hidden');
+  try{await BranchPasskey.save();try{localStorage.setItem('branchPk','1');}catch(e){}saved=true;done();}
+  catch(e){$('#pkErr').textContent=e.message;$('#pkErr').classList.remove('hidden');b.disabled=false;b.textContent='Try again';}};
+$('#pkSkip').onclick=done;
+$('#pkSignIn').onclick=async()=>{const b=$('#pkSignIn');b.disabled=true;b.textContent='Waiting for your phone…';$('#err').classList.add('hidden');
+  try{await BranchPasskey.signIn();try{localStorage.setItem('branchPk','1');}catch(e){}location.href=next||'/';}
+  catch(e){$('#err').textContent=e.message;$('#err').classList.remove('hidden');b.disabled=false;b.textContent='Sign in with a passkey';}};
 $('#codeForm').addEventListener('submit',async e=>{e.preventDefault();$('#err').classList.add('hidden');
-  try{await join($('#code').value);done();}catch(err){$('#err').textContent=err.message;$('#err').classList.remove('hidden');}});
+  try{await join($('#code').value);joined();}catch(err){$('#err').textContent=err.message;$('#err').classList.remove('hidden');}});
 (async()=>{
   const me=await fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).catch(()=>({}));
   if(me.member){done();return;}
   const code=params.get('code');
-  if(code){try{await join(code);done();return;}catch(e){$('#err').textContent=e.message;$('#err').classList.remove('hidden');}}
-  show('#codeForm');$('#code').focus();
+  if(code){try{await join(code);joined();return;}catch(e){$('#err').textContent=e.message;$('#err').classList.remove('hidden');}}
+  show('#codeForm');$('#pkIn').classList.toggle('hidden',!PK);if(!PK||!new URLSearchParams(location.search).has('passkey'))$('#code').focus();
 })();
 </script>
 </body>

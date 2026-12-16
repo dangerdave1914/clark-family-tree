@@ -68,3 +68,7 @@ textarea.field{min-height:150px;resize:vertical}
 .schip{font-size:14px;padding:4px 10px;border-radius:99px;background:var(--card);border:1px solid var(--line)}
 .sline{font-size:19px;line-height:1.4;margin:6px 0 4px}
 .more{margin:6px 0 14px}.more summary{cursor:pointer;color:var(--accent);font-weight:600;padding:6px 0}
+
+/* passkeys on the join page */
+.or{text-align:center;margin:16px 0 8px;color:var(--muted);font-style:italic}
+#pkIn .small{text-align:center;margin-top:8px}

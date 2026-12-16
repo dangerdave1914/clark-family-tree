@@ -530,7 +530,7 @@ html[data-theme=dark] #intro .dots{background:rgba(8,10,20,.3)}
 #intro .introTheme.settingsBtn{display:grid;place-items:center;padding:0;width:42px;height:42px}
 .mbox.settings{max-width:460px}.mbox.settings h2{font:600 28px var(--display);margin:0 0 6px}
 .setRow{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-top:1px solid var(--border)}
-.setRow b{display:block;font:600 18px var(--display)}.setRow span{display:block;font:italic 14.5px var(--display);color:var(--muted)}
+.setRow b{display:block;font:600 18px var(--display)}.setRow .setOk{font:600 15px var(--display);font-style:normal;color:var(--accent,#3f6b46);white-space:nowrap}.setRow span{display:block;font:italic 14.5px var(--display);color:var(--muted)}
 .setSeg{display:flex;border:1px solid var(--brass);border-radius:3px;overflow:hidden;flex:none}
 .setSeg button{font:500 14px Inter,system-ui,sans-serif;background:none;border:0;color:var(--ink);padding:9px 13px;cursor:pointer;min-height:40px}
 .setSeg button+button{border-left:1px solid var(--brass)}
@@ -585,6 +585,7 @@ html.calm #ambient,html.calm #intro .fx{display:none}html.calm #intro .dots i{an
 <div id="grain" aria-hidden="true"></div>
 
 <script src="/shim.js"></script>
+<script src="/passkey.js"></script>
 <script>
 const W=156,H=72,SG=16,GX=18,GY=150;
 const PALETTE=['#5f9d52','#86bd68','#d98fa0','#7aa7c7','#c9a24a','#9a7bc0'];
@@ -594,11 +595,12 @@ let db=null,user=null,assets=null,canAdmin=false,canWrite=null,myId=null;
 window.TREE=window.TREE||{name:document.title,short:'Branch',family:'',named:true};
 try{if(localStorage.getItem('clarkCalm')==='1')document.documentElement.classList.add('calm');}catch(e){}
 let ME=null; /* the tree person this phone is signed in as (personal link), if any */
+let PKS={mine:0,fresh:false}; /* this person's passkeys: how many, and whether one was used in the last 15 minutes */
 let PV={me:null,mine:[],toMe:[],family:[]}; /* private plans this phone may see — filtered by the server */
 async function loadPrivate(){try{const r=await fetch('/api/private',{credentials:'same-origin'});if(r.ok)PV=await r.json();}catch(e){}
   if(sel&&$('#drawer').classList.contains('open'))openProfile(sel,true);}
 let OLIVE=false;
-if(window.ClarkTree&&ClarkTree.me)ClarkTree.me().then(m=>{ME=(m&&m.person)||null;OLIVE=!!(m&&m.olive);loadPrivate();});
+if(window.ClarkTree&&ClarkTree.me)ClarkTree.me().then(m=>{ME=(m&&m.person)||null;OLIVE=!!(m&&m.olive);PKS=(m&&m.passkey)||PKS;loadPrivate();});
 let P={},U={},HL={},GL={},SUB={},DS={};
 // Stages of life for gallery photos (keep in step with STAGES in the worker)
 const STAGES=[['baby','Baby'],['child','Childhood'],['teen','Teen years'],['school','School & sports'],['young','Young adult'],['wedding','Wedding'],['family','Raising a family'],['work','Work & service'],['later','Later years'],['other','Other']];
@@ -891,7 +893,7 @@ $('#drawer').addEventListener('click',e=>{const g=e.target.closest('[data-go]');
   const lb=e.target.closest('[data-lb]');if(lb){Lightbox.open(sel,+lb.dataset.lb);return;}
   const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act;
   if(act==='close')closeDrawer();else if(act==='relative')personForm('relative',sel);else if(act==='edit')personForm('edit',sel);
-  else if(act==='heirloom')heirloomForm(sel);else if(act==='photos')galleryForm(sel);else if(act==='link')linkForm(sel);else if(act==='unlink')unlinkForm(sel);else if(act==='signin')signinForm(sel);else if(act==='signoutme')signOutMe();else if(act==='pass')passForm(a.dataset.h);else if(act==='pvAdd')privateForm(null);else if(act==='pvEdit')privateForm(a.dataset.pv);else if(act==='remove')removeForm(sel);});
+  else if(act==='heirloom')heirloomForm(sel);else if(act==='photos')galleryForm(sel);else if(act==='link')linkForm(sel);else if(act==='unlink')unlinkForm(sel);else if(act==='signin')signinForm(sel);else if(act==='signoutme')signOutMe();else if(act==='pass')passForm(a.dataset.h);else if(act==='pvAdd')privateForm(null);else if(act==='pvEdit')privateForm(a.dataset.pv);else if(act==='pkSave')passkeyStep('save');else if(act==='pkConfirm')passkeyStep('confirm');else if(act==='remove')removeForm(sel);});
 
 /* ---------- modal & forms ---------- */
 function modal(html,onSubmit){$('#mbox').innerHTML=html;$('#modal').classList.add('open');const f=$('#mbox form');
@@ -1098,6 +1100,7 @@ function receivingSection(id){const mine=Object.values(DS).filter(d=>d.recipient
   if(!mine.length)return '';
   return `<div class="sec"><h3>Set to receive</h3>${mine.map(d=>`<div class="none" style="color:inherit">${esc(HL[d.heirloom].title||'An heirloom')} — from <button class="chip" data-go="${esc(d.owner)}">${esc(fullName(d.owner))}</button></div>`).join('')}</div>`;}
 function passForm(hid){const h=HL[hid],owner=h.person,cur=(desigFor(hid)||[])[1]||{},first=esc(P[owner].first||fullName(owner));
+  if(ME===owner&&!canAdmin&&!PKS.fresh){passkeyStep(PKS.mine?'confirm':'save',()=>passForm(hid));return;}
   const others=Object.keys(P).filter(k=>k!==owner).sort((a,b)=>fullName(a).localeCompare(fullName(b)));
   modal(`<form><h2>Pass down “${esc(h.title||'this heirloom')}”</h2>
     <p class="lead">${ME===owner?'Who should this go to?':`Who does ${first} want this to go to?`}</p>
@@ -1122,7 +1125,11 @@ function pvRules(x){const r=x.recipient&&P[x.recipient]?esc(P[x.recipient].first
   return [x.timing==='life'?'During my lifetime':'After I pass',x.recipientSees==='now'?`${r} can see it now`:`${r} sees it after I pass`,
     x.familySees==='now'?'Family can see who receives it':x.familySees==='after'?'Family sees who receives it after I pass':'Family can’t see it'].join(' · ');}
 function privateSections(id){let h='';
-  if(ME===id){h+=`<div class="sec pvSec"><h3>🔒 My private plans</h3><p class="siNote" style="margin-top:0">Only you can see this list — not the family organizer. Each plan follows the rules you set.</p>
+  if(ME===id&&PV.locked){const setup=PV.locked==='passkey-setup';
+    h+=`<div class="sec pvSec pvLocked"><h3>🔒 My private plans</h3>
+      <p class="siNote" style="margin-top:0">${setup?'Your private plans, what’s been set aside for you, and Olive are protected by a <b>passkey</b>: Face ID, a fingerprint or your phone’s PIN. Nobody else can open them, not even the family organizer.':'Confirm it’s you to open your private plans and what’s been set aside for you.'}</p>
+      ${window.BranchPasskey&&BranchPasskey.supported()?`<button class="btn primary" data-act="${setup?'pkSave':'pkConfirm'}">${setup?'Save a passkey on this phone':'Confirm it’s you'}</button>`:`<p class="siNote">${esc(window.BranchPasskey?BranchPasskey.whyNot():'')}</p>`}</div>`;
+  }else if(ME===id){h+=`<div class="sec pvSec"><h3>🔒 My private plans</h3><p class="siNote" style="margin-top:0">Only you can see this list — not the family organizer. Each plan follows the rules you set.</p>
     ${PV.mine.map(x=>`<div class="pvItem"><div class="pvTop"><span class="pvKind">${PKIND[x.kind]||''}</span><b>${esc(x.title)}</b></div>
       ${x.details?`<div class="pvDet">${esc(x.details)}</div>`:''}<div class="pvTo">Goes to ${pvRec(x)}</div><small>${pvRules(x)}</small>
       <button class="btn passBtn" data-act="pvEdit" data-pv="${esc(x.id)}">Change</button></div>`).join('')||'<div class="none">None yet.</div>'}
@@ -1151,10 +1158,25 @@ function privateForm(pid){const cur=PV.mine.find(x=>x.id===pid)||{kind:'trust',t
   async fd=>{const body={id:pid||undefined,kind:fd.get('kind'),title:(fd.get('title')||'').trim(),details:(fd.get('details')||'').trim(),recipient:fd.get('recipient')||null,
       recipientText:fd.get('recipient')?'':(fd.get('recipientText')||'').trim(),timing:fd.get('timing'),recipientSees:fd.get('recipientSees'),familySees:fd.get('familySees')};
     const r=await fetch('/api/private',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),credentials:'same-origin'});
-    const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Couldn’t save that.');await loadPrivate();toast('Saved. Only you can see it.');});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok&&String(d.code||'').startsWith('passkey')){PKS.fresh=false;setTimeout(()=>passkeyStep(d.code==='passkey-setup'?'save':'confirm',()=>privateForm(pid)),50);return;}
+    if(!r.ok)throw new Error(d.error||'Couldn’t save that.');await loadPrivate();toast('Saved. Only you can see it.');});
   const s=$('#mbox select[name=recipient]'),sync=()=>$('#pvText').classList.toggle('hidden',!!s.value);s.onchange=sync;sync();
   const del=$('#pvDel');if(del)del.onclick=async()=>{const r=await fetch('/api/private/'+encodeURIComponent(pid),{method:'DELETE',credentials:'same-origin'});
     if(r.ok){closeModal();await loadPrivate();toast('Removed.');}else toast('Couldn’t remove that.');};}
+
+const pkSaved=()=>{if(PKS.mine)return true;try{return localStorage.getItem('branchPk')==='1';}catch(e){return false;}};
+/* Passkeys: save one on this phone, or confirm it's you. Each prompt starts from a tap (phones allow one per tap). */
+function passkeyStep(kind,then){const save=kind==='save';
+  if(!window.BranchPasskey||!BranchPasskey.supported()){modal(`<h2>Passkeys</h2><p class="lead">${esc(window.BranchPasskey?BranchPasskey.whyNot():'This browser can’t use passkeys.')}</p><div class="actions"><button class="btn primary" type="button" data-cancel>OK</button></div>`);return;}
+  modal(`<form><h2>${save?'Protect your plans with a passkey':'Confirm it’s you'}</h2>
+    <p class="lead">${save?'Your phone will ask for Face ID, a fingerprint or its PIN. After that, only you can open your private plans, what’s set aside for you, and Olive — not the family organizer, and not anyone with a copy of your link.':'Use Face ID, a fingerprint or your phone’s PIN. Your plans stay open on this phone for 15 minutes.'}</p>
+    ${save?'<p class="siNote">The passkey is saved with your Apple or Google passwords, so a new phone signed in to the same account has it too. You won’t need the family code again.</p>':''}
+    <div class="actions"><button type="submit" class="btn primary">${save?'Save a passkey':'Use my passkey'}</button><button type="button" class="btn ghost" data-cancel>Not now</button></div></form>`,
+  async()=>{const b=$('#mbox [type=submit]');if(b)b.textContent='Waiting for your phone…';
+    if(save){const r=await BranchPasskey.save();try{localStorage.setItem('branchPk','1');}catch(e){}toast(r.synced?'Passkey saved. It will be on your other phones too.':'Passkey saved on this phone.');}
+    else{await BranchPasskey.confirm();toast('It’s you. Your plans are open for 15 minutes.');}
+    PKS={mine:Math.max(1,PKS.mine),fresh:true};await loadPrivate();if(then)setTimeout(then,60);});}
 
 /* Undo a wrong connection: pick the link that shouldn't be there. Organizer only. */
 function unlinkForm(id){const r=rel(id),first=esc(P[id].first||fullName(id));
@@ -2411,6 +2433,7 @@ function openSettings(){const night=document.documentElement.dataset.theme==='da
       <input id="setTreeFamily" maxlength="40" value="${esc(TREE.family||'')}" placeholder="Family name for greetings, e.g. Rivera">
       <button type="button" class="btn" id="setTreeSave">Save the name</button></div></div>`:''}
     <div class="setRow"><div><b>How to use</b><span>A short guide to every part of the app</span></div><button type="button" class="btn" data-set-act="howto">Open the guide</button></div>
+    ${window.BranchPasskey&&BranchPasskey.supported()?`<div class="setRow"><div><b>Passkey</b><span>${pkSaved()?'Saved. Face ID or a fingerprint gets you in on any of your phones.':'Sign in with Face ID or a fingerprint instead of the family code, on any of your phones.'}</span></div>${pkSaved()?'<span class="setOk">✓ Saved</span>':'<button type="button" class="btn" data-set-act="passkey">Save a passkey</button>'}</div>`:''}
     ${canInstall||ME?`<div class="setRow setPhone"><div><b>This phone</b></div><div class="setBtns">${canInstall?'<button type="button" class="btn" data-set-act="install">Put the app on your home screen</button>':''}${ME?'<button type="button" class="btn" data-set-act="signout">Sign out of this phone</button>':''}</div></div>`:''}
     <div class="actions"><button class="btn primary" type="button" data-cancel>Done</button></div>`);
   $('#mbox').classList.add('settings');
@@ -2419,7 +2442,7 @@ function openSettings(){const night=document.documentElement.dataset.theme==='da
     if(k==='home'){try{localStorage.setItem('clarkHome',v);}catch(e){}}
     else if(k==='theme')setTheme(v,true);
     else if(k==='calm'){document.documentElement.classList.toggle('calm',v==='1');try{localStorage.setItem('clarkCalm',v);}catch(e){}}}));
-  $('#mbox').querySelectorAll('[data-set-act]').forEach(b=>b.addEventListener('click',()=>{closeModal();const a=b.dataset.setAct;if(a==='install')$('#getAppBtn').click();else if(a==='howto')location.href='/how-to';else signOutMe();}));
+  $('#mbox').querySelectorAll('[data-set-act]').forEach(b=>b.addEventListener('click',()=>{closeModal();const a=b.dataset.setAct;if(a==='install')$('#getAppBtn').click();else if(a==='howto')location.href='/how-to';else if(a==='passkey')setTimeout(()=>passkeyStep('save'),60);else signOutMe();}));
   const sv=$('#setTreeSave');if(sv)sv.onclick=async()=>{const name=$('#setTreeName').value.trim();if(!name){toast('Give the tree a name first.');return;}sv.disabled=true;sv.textContent='Saving…';
     try{await ClarkTree.api('/api/admin/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,short:$('#setTreeShort').value.trim(),family:$('#setTreeFamily').value.trim()})});location.reload();}
     catch(e){toast(e.message||'Could not save the name.');sv.disabled=false;sv.textContent='Save the name';}};}

@@ -1,5 +1,6 @@
 // End-to-end check against a running `wrangler dev` (default http://localhost:8787).
 // Uses the codes in .dev.vars. Run: npm run dev  (in one terminal), then npm test.
+import { SoftPasskey } from './soft-passkey.mjs';
 const BASE = process.env.BASE || 'http://localhost:8787';
 const CODE = process.env.FAMILY_CODE || 'TESTCODE', ADMIN = process.env.ADMIN_TOKEN || 'local-admin-password';
 let pass = 0, failures = 0;
@@ -212,7 +213,12 @@ await W([{ col: 'people', op: 'set', id: 'p-ow', data: { first: 'Opal', last: 'T
   { col: 'heirlooms', op: 'set', id: 'h-ring', data: { person: 'p-ow', title: 'Ring' } }, { col: 'heirlooms', op: 'set', id: 'h-quilt', data: { person: 'p-ow', title: 'Quilt' } }]);
 const linkFor = async (pid) => { const j = await (await fetch(BASE + '/api/admin/invite', { method: 'POST', headers: { ...admin, 'content-type': 'application/json' }, body: JSON.stringify({ person: pid }) })).json();
   const rr = await fetch(BASE + '/api/claim-invite', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: new URL(j.url).searchParams.get('t') }) });
-  return (rr.headers.getSetCookie ? rr.headers.getSetCookie() : [rr.headers.get('set-cookie')]).map((c) => c.split(';')[0]).join('; '); };
+  const jar = (rr.headers.getSetCookie ? rr.headers.getSetCookie() : [rr.headers.get('set-cookie')]).map((c) => c.split(';')[0]).join('; ');
+  // Estate actions need the person's own passkey (see passkey-test.mjs), so each relative here saves one on their phone.
+  const pp = (path, body) => fetch(BASE + path, { method: 'POST', headers: { cookie: jar, 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }).then((x) => x.json());
+  const o = await pp('/api/passkey/register-options');
+  await pp('/api/passkey/register', { id: o.id, response: await new SoftPasskey(BASE).create(o.options) });
+  return jar; };
 const opal = await linkFor('p-ow'), remy = await linkFor('p-rc');
 const desig = (h, b) => fetch(BASE + '/api/designations', { method: 'POST', headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify(b) });
 r = await desig(fam, { heirloom: 'h-ring', recipient: 'p-rc', visibility: 'family' });

@@ -21,6 +21,7 @@ import meHtml from '../public/me.html';
 import adminHtml from '../public/admin.html';
 import familyCss from '../public/family.css';
 import shimJs from '../public/shim.js';
+import passkeyJs from '../public/passkey.js';
 import gedcomJs from '../public/gedcom.js';
 import swJs from '../public/sw.js';
 import manifestJson from '../public/manifest.webmanifest';
@@ -41,6 +42,7 @@ export const PAGES = {
   '/admin': [adminHtml, 'text/html; charset=utf-8'], '/admin.html': [adminHtml, 'text/html; charset=utf-8'],
   '/family.css': [familyCss, 'text/css; charset=utf-8'],
   '/shim.js': [shimJs, 'text/javascript; charset=utf-8'],
+  '/passkey.js': [passkeyJs, 'text/javascript; charset=utf-8'],
   '/gedcom.js': [gedcomJs, 'text/javascript; charset=utf-8'],
   // Home-screen app: manifest, service worker, icons
   '/manifest.webmanifest': [manifestJson, 'application/manifest+json'],
@@ -385,6 +387,9 @@ async function mergePeople(env, keepId, dupId) {
   }
   await env.DB.prepare('UPDATE heirlooms SET person=? WHERE person=?').bind(keepId, dupId).run();
   await env.DB.prepare('UPDATE gallery SET person=? WHERE person=?').bind(keepId, dupId).run();
+  // Passkeys never move in a merge: otherwise someone could save a passkey on a made-up duplicate and merge it into a
+  // real person to open their plans. The duplicate's passkeys are removed instead.
+  await env.DB.prepare('DELETE FROM passkeys WHERE person=?').bind(dupId).run();
   await env.DB.prepare('DELETE FROM people WHERE id=?').bind(dupId).run();
   return 'merged';
 }
@@ -591,7 +596,11 @@ const WRITABLE = {
 async function adminWrite(env, op) {
   const spec = WRITABLE[op.col];
   if (!spec || typeof op.id !== 'string' || !/^[\w.-]{1,80}$/.test(op.id)) throw new Error('Bad write.');
-  if (op.op === 'delete') { await env.DB.prepare(`DELETE FROM ${op.col} WHERE id=?`).bind(op.id).run(); return; }
+  if (op.op === 'delete') {
+    await env.DB.prepare(`DELETE FROM ${op.col} WHERE id=?`).bind(op.id).run();
+    if (op.col === 'people') await env.DB.prepare('DELETE FROM passkeys WHERE person=?').bind(op.id).run();
+    return;
+  }
   const data = op.data || {};
   const cols = Object.keys(data).filter((k) => spec.cols.includes(k));
   const dbCols = cols.map((k) => spec.map[k] || k);
@@ -685,7 +694,7 @@ async function undoImport(env, id) {
   if (imp.undone_at) return { removed: 0, kept: 0 };
   const ids = (await env.DB.prepare('SELECT id FROM people WHERE import_batch=?').bind(id).all()).results.map((r) => r.id);
   const kept = new Set();
-  for (const [table, col] of [['heirlooms', 'person'], ['gallery', 'person'], ['invites', 'person'], ['sessions', 'person'], ['private_items', 'owner'], ['private_items', 'recipient'], ['designations', 'recipient']]) {
+  for (const [table, col] of [['heirlooms', 'person'], ['gallery', 'person'], ['invites', 'person'], ['sessions', 'person'], ['private_items', 'owner'], ['private_items', 'recipient'], ['designations', 'recipient'], ['passkeys', 'person']]) {
     for (const r of (await env.DB.prepare(`SELECT DISTINCT ${col} AS p FROM ${table} WHERE ${col} IN (SELECT id FROM people WHERE import_batch=?)`).bind(id).all()).results) kept.add(r.p);
   }
   const unionIds = (await env.DB.prepare('SELECT id,a,b FROM unions WHERE import_batch=?').bind(id).all()).results;
@@ -709,6 +718,7 @@ export async function handleFamily(request, env) {
     const path = url.pathname;
     const method = request.method;
     try {
+      { const pk = await passkeyRoute(request, env, PK); if (pk) return pk; }
       if (path === '/api/join' && method === 'POST') {
         const body = await request.json().catch(() => ({}));
         if (!env.FAMILY_CODE) return fail('The family code has not been set up yet.', 503);
@@ -719,7 +729,7 @@ export async function handleFamily(request, env) {
       if (path === '/api/me') {
         const person = await whoAmI(request, env);
         const p = person ? await getPerson(env, person) : null;
-        return json({ member: await isMember(request, env), admin: isAdmin(request, env), person, name: p ? fullName(p) : null, olive: oliveConnected(env) });
+        return json({ member: await isMember(request, env), admin: isAdmin(request, env), person, name: p ? fullName(p) : null, olive: oliveConnected(env), passkey: await passkeyStatus(request, env, PK, person) });
       }
       // A personal link: one use, then this phone is signed in as that relative (and joined to the family).
       if (path === '/api/claim-invite' && method === 'POST') {
@@ -768,6 +778,7 @@ export async function handleFamily(request, env) {
         const pid = await whoAmI(request, env);
         const p = pid ? await getPerson(env, pid) : null;
         if (!p) return fail('Open your personal sign-in link first, so Olive knows it’s you.', 403);
+        { const g = await estateGate(request, env, PK, pid); if (g) return g; }
         const body = btoa(JSON.stringify({ aud: 'olive', p: pid, n: fullName(p), t: url.origin, k: env.TREE_ID || 'clark', jti: randomToken(), exp: Date.now() + 5 * 60e3 })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
         const sig = await hmacHex(env.OLIVE_SECRET, 'enter-v1.' + body);
         const to = ({ 'estate-help': '/estate-help', 'plan-file': '/plan-file' })[url.searchParams.get('to')];
@@ -799,11 +810,17 @@ export async function handleFamily(request, env) {
       // Private plans. Note: no isAdmin() branch anywhere here, on purpose — the organizer gets the same view as any relative.
       if (path === '/api/private' && method === 'GET') {
         if (!member && !admin) return fail('Open the family link first.', 401);
-        return json(await privateView(env, await whoAmI(request, env)));
+        const me = await whoAmI(request, env);
+        const view = await privateView(env, me);
+        // Your own plans and what's been left to you open only after a passkey check; what the family may see stays visible.
+        const g = me ? await estateGate(request, env, PK, me) : null;
+        if (g) { const j = await g.json(); return json({ ...view, mine: [], toMe: [], locked: j.code }); }
+        return json(view);
       }
       if (path === '/api/private' && method === 'POST') {
         const me = await whoAmI(request, env);
         if (!me) return fail('Private plans need your personal sign-in link, so only you can see them.', 403);
+        { const g = await estateGate(request, env, PK, me); if (g) return g; }
         const b = await request.json().catch(() => ({}));
         if (b.id) {
           const own = await env.DB.prepare('SELECT owner FROM private_items WHERE id=?').bind(String(b.id)).first();
@@ -838,6 +855,7 @@ export async function handleFamily(request, env) {
         const cur = await env.DB.prepare('SELECT owner FROM private_items WHERE id=?').bind(pvm[1]).first();
         if (!cur) return json({ ok: true });
         if (!me || cur.owner !== me) return fail('Only the owner can remove this.', 403);
+        { const g = await estateGate(request, env, PK, me); if (g) return g; }
         await env.DB.prepare('DELETE FROM private_items WHERE id=?').bind(pvm[1]).run();
         return json({ ok: true });
       }
@@ -848,6 +866,7 @@ export async function handleFamily(request, env) {
         if (!h) return fail('That heirloom is no longer on the tree.', 404);
         const me = admin ? null : await whoAmI(request, env);
         if (!admin && me !== h.person) return fail('Only the owner can decide who this passes to. Ask the family organizer for your personal sign-in link.', 403);
+        if (!admin) { const g = await estateGate(request, env, PK, me); if (g) return g; }
         const recipient = b.recipient && (await getPerson(env, b.recipient)) ? b.recipient : null;
         const recipientText = recipient ? null : clean(b.recipientText, 120);
         if (!recipient && !recipientText) return fail('Pick who it goes to, or type their name.');
@@ -865,6 +884,7 @@ export async function handleFamily(request, env) {
         const d = await env.DB.prepare('SELECT * FROM designations WHERE heirloom=? OR id=?').bind(dm[1], dm[1]).first();
         if (!d) return json({ ok: true });
         if (!admin && (await whoAmI(request, env)) !== d.owner) return fail('Only the owner can change this.', 403);
+        if (!admin) { const g = await estateGate(request, env, PK, d.owner); if (g) return g; }
         await env.DB.prepare('DELETE FROM designations WHERE id=?').bind(d.id).run();
         return json({ ok: true });
       }
@@ -1009,6 +1029,10 @@ export async function handleFamily(request, env) {
 }
 
 import { platformFetch, Family } from './platform.js';
+import { passkeyRoute, estateGate, passkeyStatus } from './passkeys.js';
+// What the passkey module needs from here (passed in, so it stays a separate file).
+const PK = { whoAmI: (r, e) => whoAmI(r, e), isMember: (r, e) => isMember(r, e), memberCookieValue: (e) => memberCookieValue(e), getPerson: (e, id) => getPerson(e, id),
+  fullName: (p) => fullName(p), treeNames: (e) => treeNames(e), readCookie: (r, n) => readCookie(r, n), sha256: (t) => sha256(t), randomToken: () => randomToken() };
 export { Family };
 export default {
   fetch(request, env) { return env.FAMILIES ? platformFetch(request, env) : handleFamily(request, env); },

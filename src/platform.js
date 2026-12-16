@@ -12,6 +12,8 @@ import {
   handleFamily, PAGES, PAGE_HEADERS, ICON_HEADERS, json, fail, sha256, randomToken, readCookie, normalizeCode,
   fillNames, NAME_DEFAULTS, memberCookieValue,
 } from './worker.js';
+import { generateAuthenticationOptions } from '@simplewebauthn/server';
+import { familyFromUserHandle } from './passkeys.js';
 import m0001 from '../migrations/0001_schema.sql';
 import m0003 from '../migrations/0003_gallery.sql';
 import m0004 from '../migrations/0004_diag.sql';
@@ -23,11 +25,12 @@ import m0009 from '../migrations/0009_private_plans.sql';
 import m0010 from '../migrations/0010_intakes_moved.sql';
 import m0011 from '../migrations/0011_imports.sql';
 import m0012 from '../migrations/0012_settings.sql';
+import m0013 from '../migrations/0013_passkeys.sql';
 import landingHtml from '../public/landing.html';
 import startHtml from '../public/start.html';
 
 // The tree's own migrations, in order (0002 is the Clark family's seed data and never runs in a new family).
-const FAMILY_MIGRATIONS = [[1, m0001], [3, m0003], [4, m0004], [5, m0005], [6, m0006], [7, m0007], [8, m0008], [9, m0009], [10, m0010], [11, m0011], [12, m0012]];
+const FAMILY_MIGRATIONS = [[1, m0001], [3, m0003], [4, m0004], [5, m0005], [6, m0006], [7, m0007], [8, m0008], [9, m0009], [10, m0010], [11, m0011], [12, m0012], [13, m0013]];
 const FID_RE = /^f[0-9a-f]{20}$/;
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I/L
 const INTERNAL = 'https://family.internal';
@@ -112,6 +115,8 @@ const DIRECTORY = [
   'CREATE TABLE IF NOT EXISTS memberships (account_id TEXT NOT NULL, family_id TEXT NOT NULL, role TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (account_id, family_id))',
   'CREATE TABLE IF NOT EXISTS org_sessions (token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, created_at INTEGER NOT NULL, last_seen INTEGER NOT NULL, revoked INTEGER NOT NULL DEFAULT 0)',
   'CREATE TABLE IF NOT EXISTS attempts (key TEXT PRIMARY KEY, count INTEGER NOT NULL, window_start INTEGER NOT NULL)',
+  // Passkey sign-in starts here, before the family is known; the passkey itself names the family. Five-minute challenges only.
+  'CREATE TABLE IF NOT EXISTS pk_challenges (id TEXT PRIMARY KEY, challenge TEXT NOT NULL, expires_at INTEGER NOT NULL)',
 ];
 let directoryReady = null;
 function directory(env) {
@@ -239,6 +244,32 @@ export async function platformFetch(request, env) {
     for (const k of [...headers.keys()]) if (k.startsWith('x-branch-')) headers.delete(k);
 
     if (path.startsWith('/api/platform/')) return await platformApi(request, env, path);
+    // Sign in with a passkey from anywhere, even the Branch front page: the passkey says which family it belongs to,
+    // and that family's own store checks it (each family's passkeys live only in its store).
+    if (path === '/api/passkey/login-options' && method === 'POST') {
+      if (await tooMany(env, 'pk:' + clientKey(request), 30)) return fail('Too many tries. Wait a few minutes and try again.', 429);
+      const options = await generateAuthenticationOptions({ rpID: url.hostname, userVerification: 'required', allowCredentials: [] });
+      const id = randomToken();
+      await env.PLATFORM.prepare('DELETE FROM pk_challenges WHERE expires_at < ?').bind(Date.now()).run();
+      await env.PLATFORM.prepare('INSERT INTO pk_challenges (id,challenge,expires_at) VALUES (?,?,?)').bind(id, options.challenge, Date.now() + 5 * 60e3).run();
+      return json({ id, options });
+    }
+    if (path === '/api/passkey/login' && method === 'POST') {
+      const b = await request.clone().json().catch(() => ({}));
+      const ch = await env.PLATFORM.prepare('SELECT * FROM pk_challenges WHERE id=?').bind(String(b.id || '')).first();
+      if (ch) await env.PLATFORM.prepare('DELETE FROM pk_challenges WHERE id=?').bind(ch.id).run();
+      if (!ch || ch.expires_at < Date.now()) return fail('That took too long. Tap the button again.', 400);
+      const pfid = familyFromUserHandle(b.response && b.response.response && b.response.response.userHandle);
+      if (!pfid || !(await env.PLATFORM.prepare('SELECT 1 FROM families WHERE id=?').bind(pfid).first())) return json({ error: 'This passkey isn’t for a family on Branch. Use your family code instead.', code: 'unknown-passkey' }, 404);
+      headers.set('x-branch-family', pfid);
+      headers.set('x-branch-internal', '1');
+      headers.set('x-branch-challenge', ch.challenge);
+      const got = await silo(env, pfid).fetch(new Request(request, { headers }));
+      if (!got.ok) return got;
+      const res = new Response(got.body, got);
+      res.headers.append('set-cookie', fidCookie(pfid));
+      return res;
+    }
     if (path === '/start' && (method === 'GET' || method === 'HEAD')) return new Response(method === 'HEAD' ? null : startHtml, { headers: { 'content-type': 'text/html; charset=utf-8', ...PAGE_HEADERS } });
     if (path === '/manifest.webmanifest' && !url.searchParams.get('f') && !readCookie(request, 'fid')) {
       const page = PAGES[path]; return new Response(page[0], { headers: { 'content-type': page[1], ...PAGE_HEADERS } });

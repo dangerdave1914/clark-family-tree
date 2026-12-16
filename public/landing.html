@@ -19,7 +19,7 @@ h1{font:500 clamp(54px,9vw,92px)/1 'Cormorant Garamond',Georgia,serif;margin:0;l
 main{margin-top:auto;padding:0 18px max(6vh,calc(env(safe-area-inset-bottom) + 20px));display:flex;flex-direction:column;align-items:center;gap:10px}
 a.plate{display:block;width:min(360px,100%);text-align:center;text-decoration:none;color:var(--ink);background:rgba(247,242,231,.93);border:1px solid var(--brass);border-radius:3px;padding:15px 18px;box-shadow:0 0 0 3px rgba(247,242,231,.35),0 12px 28px rgba(41,35,25,.24);backdrop-filter:blur(3px)}
 a.plate b{display:block;font:600 23px/1.15 'Cormorant Garamond',Georgia,serif}a.plate span{font:italic 16px 'Cormorant Garamond',Georgia,serif;color:#5a5045}
-a.plate.lead{background:rgba(31,58,46,.94);color:#f7f2e7}a.plate.lead span{color:#e4d9c3}
+a.plate[hidden]{display:none}a.plate.lead{background:rgba(31,58,46,.94);color:#f7f2e7}a.plate.lead span{color:#e4d9c3}
 .small{font-size:14px;color:#f7f2e7;text-shadow:0 1px 6px rgba(36,29,21,.9);margin-top:6px}.small a{color:inherit}
 </style>
 </head>
@@ -28,7 +28,10 @@ a.plate.lead{background:rgba(31,58,46,.94);color:#f7f2e7}a.plate.lead span{color
 <main>
   <a class="plate lead" href="/start"><b>Start your family’s tree</b><span>For the person who looks after it</span></a>
   <a class="plate" href="/join"><b>I have a family code</b><span>From a card, a text or a reunion</span></a>
+  <a class="plate" href="/join?passkey=1" id="pkPlate" hidden><b>Sign in with a passkey</b><span>Face ID or a fingerprint, no code</span></a>
   <p class="small">Organizer? <a href="/admin">Sign in</a></p>
 </main>
+<script src="/passkey.js"></script>
+<script>if(window.BranchPasskey&&BranchPasskey.supported())document.getElementById('pkPlate').hidden=false;</script>
 </body>
 </html>
