@@ -1,7 +1,7 @@
 {
-  "name": "The Clark Family & Kin",
-  "short_name": "Clark & Kin",
-  "description": "The Clark family and kin — every branch carries a story.",
+  "name": "Our Family Tree",
+  "short_name": "Branch",
+  "description": "Every branch carries a story.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

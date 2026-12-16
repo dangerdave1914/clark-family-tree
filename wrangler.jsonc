@@ -21,5 +21,16 @@
   // Heirloom paintings live in ./static (Cloudflare static assets: served directly, outside the Worker bundle size limit)
   "assets": { "directory": "./static" },
   "keep_vars": true,
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Other families' copies of Branch: same code, their own Worker, database and family code.
+  // Deploy one with:  npx wrangler deploy --env self   (Cloudflare: a second Worker from this repo, deploy command as above)
+  "env": {
+    "self": {
+      "name": "branch-self",
+      "vars": { "TREE_ID": "self" },
+      "d1_databases": [
+        { "binding": "DB", "database_name": "branch-self", "database_id": "d5e75211-b964-4177-aacf-09cce1e83dd0", "migrations_dir": "migrations" }
+      ]
+    }
+  }
 }

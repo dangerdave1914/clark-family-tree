@@ -1,15 +1,16 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>window.TREE={"name":"The Hale Family & Kin","short":"Hale & Kin","family":"Hale","named":true};</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Clark &amp; Kin">
+<meta name="apple-mobile-web-app-title" content="Hale &amp; Kin">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f3efe0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141726" media="(prefers-color-scheme: dark)">
-<title>Clark Family &amp; Kin — design simulator</title>
+<title>The Hale Family &amp; Kin — design simulator</title>
 <script>(function(){var t=null;try{t=localStorage.getItem('clarkTheme');}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;})();</script>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -532,7 +533,8 @@ html[data-theme=dark] #intro .dots{background:rgba(8,10,20,.3)}
 .setSeg button{font:500 14px Inter,system-ui,sans-serif;background:none;border:0;color:var(--ink);padding:9px 13px;cursor:pointer;min-height:40px}
 .setSeg button+button{border-left:1px solid var(--brass)}
 .setSeg button[aria-pressed=true]{background:var(--accent);color:var(--paper)}
-.setPhone{align-items:flex-start}.setBtns{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.setPhone{align-items:flex-start}.setName{align-items:flex-start}.setFields{display:flex;flex-direction:column;gap:6px;min-width:220px}.setFields input{font:15px Inter,system-ui,sans-serif;padding:9px 10px;border:1px solid var(--border);border-radius:3px;background:var(--paper);color:var(--ink)}
+@media(max-width:460px){.setFields{min-width:0;width:100%}}.setBtns{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
 @media(max-width:460px){.setRow{flex-direction:column;align-items:flex-start;gap:8px}.setBtns{align-items:flex-start}}
 html.calm #ambient,html.calm #intro .fx{display:none}html.calm #intro .dots i{animation:none}
 </style>
@@ -540,7 +542,7 @@ html.calm #ambient,html.calm #intro .fx{display:none}html.calm #intro .dots i{an
 <body class="intro">
 <canvas id="backdrop" class="scene" aria-hidden="true"></canvas>
 <div id="intro"><canvas class="scene" id="introScene" aria-hidden="true"></canvas>
-  <div class="introtext"><svg class="crestMark" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="29"/><path d="M17 50q15-5 30 0M32 49V20m0 18-11-10-7-2m18 6 10-11 8-3M32 25l-5-9-6-4m11 8 5-8m-16 16-2-10m23 3 1-8M32 42l13-9 6-2M32 38 21 35l-7-5M32 49l-8 2m8-2 8 2"/><path d="M13 24q-5-5 2-8 0-7 7-6 3-6 10-2 7-5 12 1 8-1 9 6 7 2 4 9 6 5 0 10-1 8-10 6-5 6-13 1-7 6-13 0-9 2-11-5-7-3-3-10Z" opacity=".7"/></svg><h1>The Clark Family &amp; Kin</h1><p id="introSub">Every branch carries a story</p></div>
+  <div class="introtext"><svg class="crestMark" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="29"/><path d="M17 50q15-5 30 0M32 49V20m0 18-11-10-7-2m18 6 10-11 8-3M32 25l-5-9-6-4m11 8 5-8m-16 16-2-10m23 3 1-8M32 42l13-9 6-2M32 38 21 35l-7-5M32 49l-8 2m8-2 8 2"/><path d="M13 24q-5-5 2-8 0-7 7-6 3-6 10-2 7-5 12 1 8-1 9 6 7 2 4 9 6 5 0 10-1 8-10 6-5 6-13 1-7 6-13 0-9 2-11-5-7-3-3-10Z" opacity=".7"/></svg><h1>The Hale Family &amp; Kin</h1><p id="introSub">Every branch carries a story</p></div>
   <nav class="launch" id="launch" aria-label="The family collection">
     <button class="plate lead" id="walk" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-8m0 3-3.5-3M12 14l3.5-3M5.5 12.5a3.5 3.5 0 0 1 .8-6.9 4.5 4.5 0 0 1 8.7-1 4 4 0 0 1 3.5 7.4 3.4 3.4 0 0 1-4.1 1.6H9.1a3.4 3.4 0 0 1-3.6-1.1Z"/></svg><b>Heritage Map</b><span>Walk to the tree</span></button>
     <button class="plate" data-go-launch="artifacts" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.6 13a4.6 4.6 0 0 1 6.5-6.6l.9.9.9-.9a4.6 4.6 0 0 1 6.5 6.6Z"/></svg><b>Heartifacts</b><span>Heirlooms and the stories they hold</span></button>
@@ -552,7 +554,7 @@ html.calm #ambient,html.calm #intro .fx{display:none}html.calm #intro .dots i{an
   <div class="dots" id="launchDots" role="tablist" aria-label="Choose a part of the collection"></div>
   <button class="skip" id="skip" hidden>Skip</button><button class="introTheme settingsBtn" type="button" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.7 7.7 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.7 7.7 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.7 7.7 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.7 7.7 0 0 0 2.6-1.5l2.4 1 2-3.4Z"/></svg></button></div>
 <header>
-  <div class="brand"><svg class="crestMark" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="29"/><path d="M17 50q15-5 30 0M32 49V20m0 18-11-10-7-2m18 6 10-11 8-3M32 25l-5-9-6-4m11 8 5-8m-16 16-2-10m23 3 1-8M32 42l13-9 6-2M32 38 21 35l-7-5M32 49l-8 2m8-2 8 2"/><path d="M13 24q-5-5 2-8 0-7 7-6 3-6 10-2 7-5 12 1 8-1 9 6 7 2 4 9 6 5 0 10-1 8-10 6-5 6-13 1-7 6-13 0-9 2-11-5-7-3-3-10Z" opacity=".7"/></svg><h1>The Clark Family &amp; Kin</h1><span id="count">Loading…</span></div>
+  <div class="brand"><svg class="crestMark" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="29"/><path d="M17 50q15-5 30 0M32 49V20m0 18-11-10-7-2m18 6 10-11 8-3M32 25l-5-9-6-4m11 8 5-8m-16 16-2-10m23 3 1-8M32 42l13-9 6-2M32 38 21 35l-7-5M32 49l-8 2m8-2 8 2"/><path d="M13 24q-5-5 2-8 0-7 7-6 3-6 10-2 7-5 12 1 8-1 9 6 7 2 4 9 6 5 0 10-1 8-10 6-5 6-13 1-7 6-13 0-9 2-11-5-7-3-3-10Z" opacity=".7"/></svg><h1>The Hale Family &amp; Kin</h1><span id="count">Loading…</span></div>
   <div class="search"><input id="q" type="search" placeholder="Find a relative…" autocomplete="off" enterkeyhint="search"><div class="results" id="results"></div></div>
   <button class="btn iconBtn" id="searchToggle" type="button" aria-label="Find a relative"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
   <nav id="dock" aria-label="Tree controls">
@@ -587,6 +589,7 @@ const PALETTE=['#5f9d52','#86bd68','#d98fa0','#7aa7c7','#c9a24a','#9a7bc0'];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let db=null,user=null,assets=null,canAdmin=false,canWrite=null,myId=null;
+window.TREE=window.TREE||{name:document.title,short:'Branch',family:'',named:true};
 try{if(localStorage.getItem('clarkCalm')==='1')document.documentElement.classList.add('calm');}catch(e){}
 let ME=null; /* the tree person this phone is signed in as (personal link), if any */
 let PV={me:null,mine:[],toMe:[],family:[]}; /* private plans this phone may see — filtered by the server */
@@ -1186,7 +1189,7 @@ async function signinForm(id){const first=esc(P[id].first||fullName(id));
   f.addEventListener('submit',async e=>{e.stopImmediatePropagation();e.preventDefault();const b=f.querySelector('[type=submit]');b.disabled=true;
     try{const r=await ClarkTree.api('/api/admin/invite',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({person:id})});
       $('#siUrl').value=r.url;$('#siOut').classList.remove('hidden');
-      $('#siText').href='sms:?&body='+encodeURIComponent(`Here’s your personal link to The Clark Family & Kin tree. Tap it once on your phone: ${r.url}`);
+      $('#siText').href='sms:?&body='+encodeURIComponent(`Here’s your personal link to ${TREE.name}. Tap it once on your phone: ${r.url}`);
       b.textContent='Make another link';}catch(err){toast(err.message||'Couldn’t make a link.');}b.disabled=false;},true);
   $('#siCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#siUrl').value);toast('Link copied.');}catch(e){$('#siUrl').select();}};
   const rv=$('#siRevoke');if(rv)rv.onclick=async()=>{try{await ClarkTree.api('/api/admin/signout-person',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({person:id})});
@@ -1292,7 +1295,7 @@ const Install=(()=>{let deferred=null,want=false;
     try{await navigator.clipboard.writeText(u);toast('Link copied. Open Safari and paste it in the address bar.');}
     catch(_){prompt('Copy this link, then paste it into Safari:',u);}}
   addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;offer();if(want)show();});
-  addEventListener('appinstalled',()=>{hide(3650);offer();toast('Added. Look for “Clark & Kin” on your home screen.');});
+  addEventListener('appinstalled',()=>{hide(3650);offer();toast(`Added. Look for “${TREE.short}” on your home screen.`);});
   $('#installX').onclick=()=>hide(14);
   function offer(){$('#getAppBtn').classList.toggle('hidden',standalone||!(ios||android||deferred));}
   $('#getAppBtn').onclick=()=>show(true);offer();
@@ -1326,7 +1329,7 @@ $('#stage').addEventListener('pointercancel',hidePortrait);
 let orchard=null;
 function startOrchard(){
  if(orchard){orchard.resize();orchard.data();return;}
- const host=$('#three'), cv=document.createElement('canvas');cv.setAttribute('aria-label','Interactive three dimensional Clark Family Tree');
+ const host=$('#three'), cv=document.createElement('canvas');cv.setAttribute('aria-label','Interactive three dimensional family tree');
  cv.style.cssText='display:block;width:100%;height:100%;cursor:grab;touch-action:none';host.replaceChildren(cv);
  const ctx=cv.getContext('2d');if(!ctx){toast('Canvas is unavailable. Return to the Tree view.');return;}
  const state={yaw:-.18,pitch:.14,zoom:1,panX:0,panY:0,pressed:false,dragged:false,px:0,py:0,selected:null,points:[],links:[],hits:[],photos:new Map(),w:0,h:0};
@@ -2338,7 +2341,7 @@ const Ambient=(()=>{const cv=$('#ambient'),ctx=cv.getContext('2d');let w=0,h=0,d
   size();return {gust,wake};})();
 setTheme(document.documentElement.dataset.theme||'light',false,false);   // already painted in this theme above
 setTimeout(()=>Ambient.gust(10),500);
-if(SEASON.holiday&&$('#introSub'))$('#introSub').textContent=SEASON.holiday==='christmas'?'Merry Christmas from the Clark family':'Happy holidays from the Clark family';
+if(SEASON.holiday&&$('#introSub'))$('#introSub').textContent=(SEASON.holiday==='christmas'?'Merry Christmas':'Happy holidays')+(TREE.family?` from the ${TREE.family} family`:' from all of us');
 var introDone=false;   // var: the painter checks it before this line runs
 function finishIntro(){const first=!introDone;introDone=true;if(first)Ambient.gust(14);Install.ready();document.body.classList.remove('intro');const it=$('#intro');it.classList.add('fade');clearTimeout(it._t);it._t=setTimeout(()=>{it.hidden=true;},1100);schedule();}
 /* ---------- launch page: the painted welcome is the front door to every part of the family collection ---------- */
@@ -2400,6 +2403,12 @@ function openSettings(){const night=document.documentElement.dataset.theme==='da
     <div class="setRow"><div><b>Open the app to</b><span>What you see first each time</span></div>${seg('home',[['launch','Welcome page'],['map','Heritage Map']],Home.get())}</div>
     <div class="setRow"><div><b>Look</b><span>Day or night painting</span></div>${seg('theme',[['light','Day'],['dark','Night']],night?'dark':'light')}</div>
     <div class="setRow"><div><b>Moving effects</b><span>Snow, leaves and glints</span></div>${seg('calm',[['0','On'],['1','Off']],calm?'1':'0')}</div>
+    ${window.ClarkTree&&ClarkTree.isAdmin()?`<div class="setRow setName"><div><b>Name of the tree</b><span>Everyone in the family sees this. Only organizers can change it.</span></div>
+      <div class="setFields"><input id="setTreeName" maxlength="80" value="${esc(TREE.named?TREE.name:'')}" placeholder="e.g. The Rivera Family &amp; Kin">
+      <input id="setTreeShort" maxlength="24" value="${esc(TREE.named?TREE.short:'')}" placeholder="Home-screen name, e.g. Rivera &amp; Kin">
+      <input id="setTreeFamily" maxlength="40" value="${esc(TREE.family||'')}" placeholder="Family name for greetings, e.g. Rivera">
+      <button type="button" class="btn" id="setTreeSave">Save the name</button></div></div>`:''}
+    <div class="setRow"><div><b>How to use</b><span>A short guide to every part of the app</span></div><button type="button" class="btn" data-set-act="howto">Open the guide</button></div>
     ${canInstall||ME?`<div class="setRow setPhone"><div><b>This phone</b></div><div class="setBtns">${canInstall?'<button type="button" class="btn" data-set-act="install">Put the app on your home screen</button>':''}${ME?'<button type="button" class="btn" data-set-act="signout">Sign out of this phone</button>':''}</div></div>`:''}
     <div class="actions"><button class="btn primary" type="button" data-cancel>Done</button></div>`);
   $('#mbox').classList.add('settings');
@@ -2408,7 +2417,10 @@ function openSettings(){const night=document.documentElement.dataset.theme==='da
     if(k==='home'){try{localStorage.setItem('clarkHome',v);}catch(e){}}
     else if(k==='theme')setTheme(v,true);
     else if(k==='calm'){document.documentElement.classList.toggle('calm',v==='1');try{localStorage.setItem('clarkCalm',v);}catch(e){}}}));
-  $('#mbox').querySelectorAll('[data-set-act]').forEach(b=>b.addEventListener('click',()=>{closeModal();if(b.dataset.setAct==='install')$('#getAppBtn').click();else signOutMe();}));}
+  $('#mbox').querySelectorAll('[data-set-act]').forEach(b=>b.addEventListener('click',()=>{closeModal();const a=b.dataset.setAct;if(a==='install')$('#getAppBtn').click();else if(a==='howto')location.href='/how-to';else signOutMe();}));
+  const sv=$('#setTreeSave');if(sv)sv.onclick=async()=>{const name=$('#setTreeName').value.trim();if(!name){toast('Give the tree a name first.');return;}sv.disabled=true;sv.textContent='Saving…';
+    try{await ClarkTree.api('/api/admin/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,short:$('#setTreeShort').value.trim(),family:$('#setTreeFamily').value.trim()})});location.reload();}
+    catch(e){toast(e.message||'Could not save the name.');sv.disabled=false;sv.textContent='Save the name';}};}
 document.addEventListener('click',e=>{if(e.target.closest('.settingsBtn'))openSettings();});
 $('#homeBtn').onclick=openLaunch;
 function walk(){const it=$('#intro');if(it.classList.contains('go')||it.hidden)return;it.classList.add('go');
@@ -2420,7 +2432,7 @@ $('#introScene').addEventListener('click',walk);
 
 /* ---------- data ---------- */
 let rt=null;function schedule(){clearTimeout(rt);rt=setTimeout(()=>{if(!introDone||!loaded.people||!loaded.unions)return;
-  if(!Object.keys(P).length){showMsg('No one on the tree yet',canAdmin?'Use “+ Person” to add the first relative.':'The organizer hasn’t added anyone yet.');}else showMsg('');render();},60);}
+  if(!Object.keys(P).length){showMsg('No one on the tree yet',canAdmin?'Use “+ Person” to add the first relative, or bring in a tree from Ancestry or MyHeritage on the organizer page.':'The organizer hasn’t added anyone yet.');}else showMsg('');render();},60);}
 function subscribe(col,target,key){let timer=setTimeout(()=>{if(key&&!loaded[key])showMsg('Can’t reach the family records yet','Check your connection — this will fill in once it answers.');},10000);
   db.collection(col).onSnapshot(snap=>{if(!snap.metadata.fromCache)clearTimeout(timer);for(const k in target)delete target[k];snap.docs.forEach(d=>{target[d.id]=d.data();});
     if(key)loaded[key]=true;if(col==='submissions'){const n=snap.size;$('#reviewN').textContent=n;$('#reviewN').style.display=n?'':'none';}schedule();},

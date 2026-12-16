@@ -8,7 +8,10 @@ const cut = (s) => { if (!html.includes(s)) throw new Error('not found: ' + s.sl
 cut('<link rel="manifest" href="/manifest.webmanifest">\n');
 cut('<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">\n');
 cut('<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">\n');
-html = html.replace(/<title>[^<]*<\/title>/, '<title>Clark Family &amp; Kin — design simulator</title>');
+// The family's name is filled in by the server; the sandbox's made-up family is the Hales.
+const TREE = { name: 'The Hale Family & Kin', short: 'Hale & Kin', family: 'Hale', named: true };
+html = html.replaceAll('{{TREE_NAME}}', 'The Hale Family &amp; Kin').replaceAll('{{TREE_SHORT}}', 'Hale &amp; Kin').replace('<head>', `<head>\n<script>window.TREE=${JSON.stringify(TREE)};</script>`);
+html = html.replace(/<title>[^<]*<\/title>/, '<title>The Hale Family &amp; Kin — design simulator</title>');
 
 // A made-up family. Never real relatives in design files.
 const P = (first, last, born, parentUnion, extra = {}) => ({ first, last, born, ...(parentUnion ? { parentUnion } : {}), ...extra });

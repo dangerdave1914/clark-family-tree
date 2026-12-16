@@ -24,6 +24,7 @@ import shimJs from '../public/shim.js';
 import gedcomJs from '../public/gedcom.js';
 import swJs from '../public/sw.js';
 import manifestJson from '../public/manifest.webmanifest';
+import howtoHtml from '../public/howto.html';
 import icon192 from '../public/icons/icon-192.png';
 import icon512 from '../public/icons/icon-512.png';
 import iconMask from '../public/icons/maskable-512.png';
@@ -43,6 +44,7 @@ const PAGES = {
   '/gedcom.js': [gedcomJs, 'text/javascript; charset=utf-8'],
   // Home-screen app: manifest, service worker, icons
   '/manifest.webmanifest': [manifestJson, 'application/manifest+json'],
+  '/how-to': [howtoHtml, 'text/html; charset=utf-8'], '/howto': [howtoHtml, 'text/html; charset=utf-8'], '/help': [howtoHtml, 'text/html; charset=utf-8'],
   '/sw.js': [swJs, 'text/javascript; charset=utf-8'],
   '/icons/icon-192.png': [icon192, 'image/png', true], '/icons/icon-512.png': [icon512, 'image/png', true],
   '/icons/maskable-512.png': [iconMask, 'image/png', true], '/icons/apple-touch-icon.png': [iconApple, 'image/png', true],
@@ -607,6 +609,24 @@ async function adminWrite(env, op) {
   if (op.col === 'heirlooms' && data.photo) await approvePhotos(env, [data.photo]);
 }
 
+// ---------- the family's own name for its tree (organizer sets it in Settings, or after an import) ----------
+const NAME_DEFAULTS = { name: 'Our Family Tree', short: 'Branch', family: '' };
+async function treeNames(env) {
+  const out = { ...NAME_DEFAULTS };
+  try { for (const r of (await env.DB.prepare("SELECT key,value FROM settings WHERE key IN ('name','short','family')").all()).results) if (r.value) out[r.key] = r.value; } catch (e) {}
+  return out;
+}
+const htmlEsc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function fillNames(html, n) {
+  const data = JSON.stringify({ name: n.name, short: n.short, family: n.family, named: !!n.named }).replace(/</g, '\\u003c');
+  return html.replaceAll('{{TREE_NAME}}', htmlEsc(n.name)).replaceAll('{{TREE_SHORT}}', htmlEsc(n.short)).replace('<head>', `<head>\n<script>window.TREE=${data};</script>`);
+}
+async function manifestFor(env, start) {
+  const n = await treeNames(env), m = JSON.parse(manifestJson);
+  m.name = n.name; m.short_name = n.short; if (start) m.start_url = start;
+  return m;
+}
+
 // ---------- bringing in an existing family tree (GEDCOM, read in the organizer's browser by /gedcom.js) ----------
 const MAX_IMPORT = 2500;
 const REF_RE = /^@?[\w.-]{1,40}@?$/;
@@ -738,7 +758,7 @@ export default {
         for (const p of (await env.DB.prepare('SELECT id,first,middle,last,suffix,born,died,parent_union FROM people').all()).results)
           people[p.id] = { first: p.first, middle: p.middle, last: p.last, suffix: p.suffix, born: p.born, died: p.died, parentUnion: p.parent_union };
         for (const u of (await env.DB.prepare('SELECT id,a,b FROM unions').all()).results) unions[u.id] = { a: u.a, b: u.b };
-        return json({ people, unions });
+        return json({ treeId: env.TREE_ID || 'clark', people, unions });
       }
       // A five-minute, single-use pass that signs the person this phone is signed in as into Olive.
       if (path === '/api/olive/link' && method === 'GET') {
@@ -746,7 +766,7 @@ export default {
         const pid = await whoAmI(request, env);
         const p = pid ? await getPerson(env, pid) : null;
         if (!p) return fail('Open your personal sign-in link first, so Olive knows it’s you.', 403);
-        const body = btoa(JSON.stringify({ aud: 'olive', p: pid, n: fullName(p), t: url.origin, jti: randomToken(), exp: Date.now() + 5 * 60e3 })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        const body = btoa(JSON.stringify({ aud: 'olive', p: pid, n: fullName(p), t: url.origin, k: env.TREE_ID || 'clark', jti: randomToken(), exp: Date.now() + 5 * 60e3 })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
         const sig = await hmacHex(env.OLIVE_SECRET, 'enter-v1.' + body);
         const to = ({ 'estate-help': '/estate-help', 'plan-file': '/plan-file' })[url.searchParams.get('to')];
         return json({ url: `${String(env.OLIVE_URL).replace(/\/$/, '')}/enter?t=${body}.${sig}${to ? '&next=' + encodeURIComponent(to) : ''}` });
@@ -934,6 +954,13 @@ export default {
           const result = await applyUnlink(env, await request.json());
           return json({ ok: true, result });
         }
+        if (path === '/api/admin/settings' && method === 'POST') {
+          const b = await request.json().catch(() => ({}));
+          const name = clean(b.name, 80), short = clean(b.short, 24), family = clean(b.family, 40);
+          if (!name) return fail('Give the tree a name.');
+          await env.DB.batch([['name', name], ['short', short || name.slice(0, 24)], ['family', family || '']].map(([k, v]) => env.DB.prepare('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(k, v)));
+          return json({ ok: true, ...(await treeNames(env)) });
+        }
         if (path === '/api/admin/import' && method === 'POST') return json(await importTree(env, await request.json()));
         if (path === '/api/admin/imports' && method === 'GET') return json({ imports: (await env.DB.prepare('SELECT id,source,filename,people,unions,created_at,undone_at FROM imports ORDER BY created_at DESC LIMIT 20').all()).results });
         const undo = path.match(/^\/api\/admin\/imports\/(imp-[\w]{1,20})\/undo$/);
@@ -959,15 +986,18 @@ export default {
       }
       // A home-screen app on iPhone starts with the address in its manifest; a personal manifest carries this phone's sign-in into it.
       if (path === '/manifest.webmanifest' && method === 'GET' && HANDOFF_RE.test(url.searchParams.get('h') || '')) {
-        const m = JSON.parse(manifestJson);
-        m.start_url = '/?h=' + url.searchParams.get('h');
+        const m = await manifestFor(env, '/?h=' + url.searchParams.get('h'));
         return new Response(JSON.stringify(m), { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
       }
+      if (path === '/manifest.webmanifest' && (method === 'GET' || method === 'HEAD')) return new Response(method === 'HEAD' ? null : JSON.stringify(await manifestFor(env)), { headers: { 'content-type': 'application/manifest+json', ...PAGE_HEADERS } });
+      const isHtml = page && page[1].startsWith('text/html');
+      const names = isHtml ? await treeNames(env) : null;
+      if (names) { const set = await env.DB.prepare("SELECT 1 AS x FROM settings WHERE key='name'").first().catch(() => null); names.named = !!set; }
       if (page && method === 'GET' && page[1].startsWith('text/html') && separateAppJar(request.headers.get('user-agent'))) {
         const h = await makeHandoff(request, env, true);
-        if (h) return new Response(page[0].replace('<link rel="manifest" href="/manifest.webmanifest">', `<link rel="manifest" href="/manifest.webmanifest?h=${h}">`), { headers: { 'content-type': page[1], ...PAGE_HEADERS, 'cache-control': 'private, no-cache' } });
+        if (h) return new Response(fillNames(page[0], names).replace('<link rel="manifest" href="/manifest.webmanifest">', `<link rel="manifest" href="/manifest.webmanifest?h=${h}">`), { headers: { 'content-type': page[1], ...PAGE_HEADERS, 'cache-control': 'private, no-cache' } });
       }
-      if (page && (method === 'GET' || method === 'HEAD')) return new Response(method === 'HEAD' ? null : page[0], { headers: { 'content-type': page[1], ...(page[2] ? ICON_HEADERS : PAGE_HEADERS) } });
+      if (page && (method === 'GET' || method === 'HEAD')) return new Response(method === 'HEAD' ? null : isHtml ? fillNames(page[0], names) : page[0], { headers: { 'content-type': page[1], ...(page[2] ? ICON_HEADERS : PAGE_HEADERS) } });
       return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });
     } catch (err) {
       return fail(err && err.message ? err.message : 'Something went wrong.', 500);

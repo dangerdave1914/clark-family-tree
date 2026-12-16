@@ -8,12 +8,12 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Clark &amp; Kin">
+<meta name="apple-mobile-web-app-title" content="{{TREE_SHORT}}">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f3efe0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141726" media="(prefers-color-scheme: dark)">
 <meta name="robots" content="noindex">
-<title>Organizer · Clark Family Tree</title>
+<title>Organizer · {{TREE_NAME}}</title>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script>(function(){var t=null;try{t=localStorage.getItem('clarkTheme');}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;})();</script>
 <link rel="stylesheet" href="/family.css">
@@ -89,7 +89,7 @@ body{font-size:17px}
       <div id="gedHistory"></div>
     </div>
     <div class="card printcard">
-      <h2>Join The Clark Family &amp; Kin</h2>
+      <h2>Join {{TREE_NAME}}</h2>
       <p class="hint">Scan with your phone's camera, then follow the steps.</p>
       <div id="qr"></div>
       <p>Or visit <b id="joinUrl"></b><br>and type the code <b id="joinCode" style="font-size:24px;letter-spacing:.08em"></b></p>
@@ -190,11 +190,23 @@ function preview(){const g=Imp.g,keep=scope();$('#gstart').style.display=$('#ged
     const n=[...keep].filter(i=>!Imp.same[i]).length;$('#gedGo').textContent=`Add ${n} ${n===1?'person':'people'} to the tree`;$('#gedGo').disabled=!n;});
   $('#gedGo').onclick=doImport;}
 async function doImport(){const b=$('#gedGo');b.disabled=true;b.textContent='Adding…';
-  try{const plan=Gedcom.plan(Imp.g,scope(),Imp.same);
+  try{const keep=scope(),plan=Gedcom.plan(Imp.g,keep,Imp.same);
     const r=await api('/api/admin/import',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...plan,source:Imp.g.source,filename:Imp.file})});
     $('#gedPlan').innerHTML=`<p style="margin-top:14px">✓ <b>Added ${r.people} ${r.people===1?'person':'people'}</b> and ${r.unions} famil${r.unions===1?'y':'ies'}${r.matched?`, joined to ${r.matched} already on the tree`:''}. <a href="/">Open the tree</a> to see them. If something looks wrong, undo it below.</p>`;
-    Imp.g=null;tree=await api('/api/tree');history();}
+    const surnames={};for(const id of keep){const l=(Imp.g.people[id].last||'').trim();if(l)surnames[l]=(surnames[l]||0)+1;}
+    const top=Object.entries(surnames).sort((a,b)=>b[1]-a[1])[0];Imp.g=null;tree=await api('/api/tree');history();
+    if(!window.TREE||!TREE.named)nameCard(top?top[0]:'');}
   catch(err){$('#gedErr2').textContent=err.message;$('#gedErr2').classList.remove('hidden');b.disabled=false;b.textContent='Try again';}}
+
+function nameCard(surname){const old=document.getElementById('nameTree');if(old)old.remove();const box=document.createElement('div');box.className='card noprint';box.id='nameTree';
+  box.innerHTML=`<h2 style="margin:0 0 4px">Name your family’s tree</h2><p class="hint" style="margin:0 0 10px">Everyone sees this name on the welcome page and under the app’s icon. You can change it later in Settings.</p>
+    <label class="big" for="ntName">Name of the tree</label><input id="ntName" class="field" maxlength="80" value="${surname?esc('The '+surname+' Family & Kin'):''}" placeholder="e.g. The Rivera Family & Kin">
+    <label class="big" for="ntShort">Name under the app’s icon (short)</label><input id="ntShort" class="field" maxlength="24" value="${surname?esc(surname+' & Kin'):''}" placeholder="e.g. Rivera & Kin">
+    <label class="big" for="ntFam">Family name for greetings</label><input id="ntFam" class="field" maxlength="40" value="${esc(surname)}" placeholder="e.g. Rivera">
+    <p class="error hidden" id="ntErr"></p><button class="go" id="ntGo">Save the name</button>`;
+  $('#import').before(box);box.scrollIntoView({behavior:'smooth',block:'start'});
+  $('#ntGo').onclick=async()=>{try{const r=await api('/api/admin/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:$('#ntName').value.trim(),short:$('#ntShort').value.trim(),family:$('#ntFam').value.trim()})});
+    window.TREE={...r,named:true};const jc=document.querySelector('.printcard h2');if(jc)jc.textContent='Join '+r.name;document.title='Organizer · '+r.name;box.innerHTML=`<p style="margin:0">✓ The tree is now called <b>${esc(r.name)}</b>. <a href="/">Open it</a>.</p>`;}catch(e){$('#ntErr').textContent=e.message;$('#ntErr').classList.remove('hidden');}};}
 async function history(){try{const {imports}=await api('/api/admin/imports');
   $('#gedHistory').innerHTML=imports.length?`<div class="ghist"><b>Past imports</b>${imports.map(i=>`<div class="row"><span>${esc(i.filename||'A family-tree file')} · ${i.people} people · ${new Date(i.created_at).toLocaleDateString()}${i.undone_at?' · <i>undone</i>':''}</span>${i.undone_at?'':`<button class="link danger" data-undo="${esc(i.id)}" style="border:0">Undo</button>`}</div>`).join('')}</div>`:'';
   $('#gedHistory').querySelectorAll('[data-undo]').forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to undo';return;}
@@ -208,7 +220,7 @@ async function start(){
   const j=await api('/api/admin/joinlink');
   $('#joinUrl').textContent=location.host+'/join';$('#joinCode').textContent=j.code||'(not set)';
   if(window.QRCode&&j.code){$('#qr').innerHTML='';new QRCode($('#qr'),{text:j.url,width:240,height:240,correctLevel:QRCode.CorrectLevel.M});}
-  load();history();}
+  load();history();if(window.TREE&&!TREE.named)nameCard('');}
 $('#login').addEventListener('submit',async e=>{e.preventDefault();token=$('#tok').value.trim();
   try{await api('/api/admin/check');try{sessionStorage.setItem(KEY,token);if($('#remember').checked)localStorage.setItem(KEY,token);}catch(_){}start();}
   catch(err){$('#lerr').textContent='That password didn’t match.';$('#lerr').classList.remove('hidden');}});

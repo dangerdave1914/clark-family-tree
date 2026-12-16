@@ -290,7 +290,7 @@ let html = await (await fetch(BASE + '/', { headers: { cookie: hollis, 'user-age
 const mh = /manifest\.webmanifest\?h=([^"]+)"/.exec(html);
 ok(mh && mh[1] === persH.token, 'on iPhone the page points to a manifest that carries the sign-in');
 const man = await (await fetch(BASE + '/manifest.webmanifest?h=' + persH.token)).json();
-ok(man.start_url === '/?h=' + persH.token && man.id === '/' && man.short_name === 'Clark & Kin', 'that manifest opens the app with the handoff');
+ok(man.start_url === '/?h=' + persH.token && man.id === '/' && !!man.short_name, 'that manifest opens the app with the handoff');
 html = await (await fetch(BASE + '/', { headers: { cookie: hollis, 'user-agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' } })).text();
 ok(html.includes('<link rel="manifest" href="/manifest.webmanifest">'), 'Android keeps the plain manifest (its app shares Chrome’s sign-in)');
 html = await (await fetch(BASE + '/', { headers: { 'user-agent': ios } })).text();
@@ -329,6 +329,21 @@ await W(['p-t-dad', 'p-t-kid', 'p-t-mom', 'p-t-p1', 'p-t-p2', 'p-t-c1', 'p-t-sib
   const und = await r.json(); ok(r.ok && und.removed === 2, 'undo takes the imported people back off');
   const tree2 = await (await fetch(BASE + '/api/tree', { headers: fam })).json();
   ok(Object.keys(tree2.people).length === Object.keys(tree0.people).length && !tree2.people['p-nelson-parker'].parentUnion, 'after undo the tree is as it was');
+}
+
+// the tree's own name
+{
+  let page = await (await fetch(BASE + '/', { headers: fam })).text();
+  ok(!page.includes('{{TREE_NAME}}') && page.includes('window.TREE=') , 'pages are served with the family’s name filled in');
+  r = await fetch(BASE + '/api/admin/settings', { method: 'POST', headers: { ...fam, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Hijack' }) });
+  ok(r.status === 401, 'only an organizer can rename the tree');
+  r = await fetch(BASE + '/api/admin/settings', { method: 'POST', headers: { ...admin, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'The Test <Family> & Kin', short: 'Test & Kin', family: 'Test' }) });
+  ok(r.ok, 'the organizer names the tree');
+  page = await (await fetch(BASE + '/', { headers: fam })).text();
+  ok(page.includes('<h1>The Test &lt;Family&gt; &amp; Kin</h1>') && !page.includes('<Family>'), 'the name shows on the welcome page, safely escaped');
+  const mf = await (await fetch(BASE + '/manifest.webmanifest')).json();
+  ok(mf.name === 'The Test <Family> & Kin' && mf.short_name === 'Test & Kin', 'the home-screen app takes the name too');
+  const jp = await (await fetch(BASE + '/join')).text(); ok(jp.includes('The Test &lt;Family&gt; &amp; Kin'), 'the join page shows it');
 }
 
 console.log(`\n${pass} passed, ${failures} failed`);
