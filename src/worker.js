@@ -1034,6 +1034,11 @@ import { passkeyRoute, estateGate, passkeyStatus } from './passkeys.js';
 const PK = { whoAmI: (r, e) => whoAmI(r, e), isMember: (r, e) => isMember(r, e), memberCookieValue: (e) => memberCookieValue(e), getPerson: (e, id) => getPerson(e, id),
   fullName: (p) => fullName(p), treeNames: (e) => treeNames(e), readCookie: (r, n) => readCookie(r, n), sha256: (t) => sha256(t), randomToken: () => randomToken() };
 export { Family };
+import { serveMedia } from './media.js';
 export default {
-  fetch(request, env) { return env.FAMILIES ? platformFetch(request, env) : handleFamily(request, env); },
+  fetch(request, env) {
+    // How-to videos are the same for every family, so they're served before any family is chosen.
+    if (new URL(request.url).pathname.startsWith('/media/') && env.ASSETS && (request.method === 'GET' || request.method === 'HEAD')) return serveMedia(request, env);
+    return env.FAMILIES ? platformFetch(request, env) : handleFamily(request, env);
+  },
 };

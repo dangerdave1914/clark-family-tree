@@ -19,7 +19,7 @@
   // Keep the variables set in the Cloudflare dashboard (like OLIVE_URL) when GitHub redeploys.
   // Secrets are always kept; this keeps the plain-text ones too.
   // Heirloom paintings live in ./static (Cloudflare static assets: served directly, outside the Worker bundle size limit)
-  "assets": { "directory": "./static" },
+  "assets": { "directory": "./static", "binding": "ASSETS", "run_worker_first": ["/media/*"] },
   "keep_vars": true,
   "observability": { "enabled": true },
   // Branch as a platform: many families in one app, each in its own private store (a Durable Object), plus a small

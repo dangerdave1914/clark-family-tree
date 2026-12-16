@@ -538,7 +538,9 @@ html[data-theme=dark] #intro .dots{background:rgba(8,10,20,.3)}
 .setPhone{align-items:flex-start}.setName{align-items:flex-start}.setFields{display:flex;flex-direction:column;gap:6px;min-width:220px}.setFields input{font:15px Inter,system-ui,sans-serif;padding:9px 10px;border:1px solid var(--border);border-radius:3px;background:var(--paper);color:var(--ink)}
 @media(max-width:460px){.setFields{min-width:0;width:100%}}.setBtns{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
 @media(max-width:460px){.setRow{flex-direction:column;align-items:flex-start;gap:8px}.setBtns{align-items:flex-start}}
-html.calm #ambient,html.calm #intro .fx{display:none}html.calm #intro .dots i{animation:none}
+html.calm #ambient,html.calm #intro .fx{display:none}
+.howtoVid{display:block;width:auto;max-width:100%;max-height:min(68vh,640px);aspect-ratio:9/16;margin:6px auto 4px;border-radius:10px;border:1px solid var(--border);background:#f1ede2}
+#mbox.vidBox{text-align:center}#mbox.vidBox .lede{margin:0 0 8px}html.calm #intro .dots i{animation:none}
 </style>
 </head>
 <body class="intro">
@@ -551,6 +553,7 @@ html.calm #ambient,html.calm #intro .fx{display:none}html.calm #intro .dots i{an
     <button class="plate soon" data-go-launch="vault" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5 12 4l8 3.5V19H4Z M8 19v-6h8v6 M8 10h8"/></svg><b>Document Vault</b><span>Deeds, wills, papers</span></button>
     <button class="plate soon" data-go-launch="assets" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5M10 20v-5h4v5"/></svg><b>Assets</b><span>What you own and where</span></button>
     <a class="plate" href="/olive?to=plan-file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20c2-6 6-12 14-16-1 6-5 11-11 12l-3 4Zm3-4 4-4"/></svg><b>Wishes &amp; Will</b><span>Private, in Olive</span></a>
+    <button class="plate howtoPlate" data-go-launch="howto" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5Z"/></svg><b>How to use Branch</b><span>A three-minute video tour</span></button>
     <div class="fx" id="launchFx" aria-hidden="true"></div>
   </nav>
   <div class="dots" id="launchDots" role="tablist" aria-label="Choose a part of the collection"></div>
@@ -900,7 +903,7 @@ function modal(html,onSubmit){$('#mbox').innerHTML=html;$('#modal').classList.ad
   if(f)f.addEventListener('submit',async e=>{e.preventDefault();const b=f.querySelector('[type=submit]');if(b){b.disabled=true;b.textContent='Saving…';}
     try{await onSubmit(new FormData(f),f);closeModal();}catch(err){toast(err.message||'Could not save. Try again.');if(b){b.disabled=false;b.textContent='Try again';}}});
   $('#mbox').querySelectorAll('[data-cancel]').forEach(b=>b.addEventListener('click',closeModal));}
-function closeModal(){$('#modal').classList.remove('open');$('#mbox').innerHTML='';$('#mbox').classList.remove('settings');}
+function closeModal(){$('#modal').classList.remove('open');$('#mbox').innerHTML='';$('#mbox').classList.remove('settings','vidBox');}
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();});
 addEventListener('keydown',e=>{if(Lightbox.isOpen()){if(e.key==='Escape')Lightbox.close();else if(e.key==='ArrowLeft')Lightbox.step(-1);else if(e.key==='ArrowRight')Lightbox.step(1);return;}if(e.key==='Escape'){if($('#modal').classList.contains('open'))closeModal();else closeDrawer();}});
 
@@ -2379,6 +2382,7 @@ const SOON={vault:['Document Vault','A private place for the papers that matter:
   assets:['Assets','A record of what you own, where it is kept and roughly what it is worth, tied to who should receive it, so no one has to search for it later. Like everything private here, it is visible only to you and the people you choose.']};
 function launchGo(k){
   if(k==='artifacts')return showArtifacts();
+  if(k==='howto')return playHowto();
   const t=SOON[k];if(t)modal(`<h2>${esc(t[0])}</h2><p class="lede">${esc(t[1])}</p><p class="lede"><i>Coming soon.</i></p><div class="actions"><button class="btn primary" type="button" data-cancel>Close</button></div>`);}
 function showArtifacts(){
   const list=Object.entries(HL).filter(([,h])=>P[h.person]).sort((a,b)=>(fullName(a[1].person)).localeCompare(fullName(b[1].person)));
@@ -2388,6 +2392,19 @@ function showArtifacts(){
     <div class="actions"><button class="btn primary" type="button" data-cancel>Close</button></div>`);
   $('#mbox').querySelectorAll('[data-art-go]').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.artGo;closeModal();finishIntro();setTimeout(()=>openProfile(id),introDone&&loaded.people?350:900);}));}
 document.querySelectorAll('[data-go-launch]').forEach(b=>b.addEventListener('click',()=>launchGo(b.dataset.goLaunch)));
+/* The how-to video sits in the welcome carousel until this phone has watched it; after that it lives in Settings only. */
+const HOWTO_SEEN='branchHowtoSeen';
+try{if(localStorage.getItem(HOWTO_SEEN)==='1'){const hp=document.querySelector('#launch .howtoPlate');if(hp)hp.remove();}}catch(e){}
+// "Watched" means it played to the end or past three quarters; closing it early keeps it in the carousel.
+function playHowto(){
+  modal(`<h2>How to use Branch</h2><p class="lede">A three-minute tour of every part of the app.</p>
+    <video class="howtoVid" controls playsinline autoplay preload="metadata" poster="/media/branch-how-to.jpg" src="/media/branch-how-to.mp4"></video>
+    <div class="actions"><a class="btn" href="/how-to">Read the guide instead</a><button class="btn primary" type="button" data-cancel>Done</button></div>`);
+  $('#mbox').classList.add('vidBox');
+  const v=$('#mbox video'),seen=()=>{try{localStorage.setItem(HOWTO_SEEN,'1');}catch(e){}};
+  v.addEventListener('ended',seen);
+  v.addEventListener('timeupdate',()=>{if(v.duration&&v.currentTime/v.duration>=.75)seen();});
+  v.play&&v.play().catch(()=>{});}
 /* the carousel: one plate in the centre, the rest turning around it; a chain of dots shows where you are */
 const Carousel=(()=>{const nav=$('#launch'),plates=[...nav.querySelectorAll('.plate')],n=plates.length,dots=$('#launchDots'),fx=$('#launchFx');
   const names=plates.map(p=>p.querySelector('b').textContent);let at=0;
@@ -2432,7 +2449,7 @@ function openSettings(){const night=document.documentElement.dataset.theme==='da
       <input id="setTreeShort" maxlength="24" value="${esc(TREE.named?TREE.short:'')}" placeholder="Home-screen name, e.g. Rivera &amp; Kin">
       <input id="setTreeFamily" maxlength="40" value="${esc(TREE.family||'')}" placeholder="Family name for greetings, e.g. Rivera">
       <button type="button" class="btn" id="setTreeSave">Save the name</button></div></div>`:''}
-    <div class="setRow"><div><b>How to use</b><span>A short guide to every part of the app</span></div><button type="button" class="btn" data-set-act="howto">Open the guide</button></div>
+    <div class="setRow"><div><b>How to use</b><span>A three-minute video, or a short written guide to every part of the app</span></div><div class="setBtns"><button type="button" class="btn" data-set-act="video">Watch the video</button><button type="button" class="btn" data-set-act="howto">Read the guide</button></div></div>
     ${window.BranchPasskey&&BranchPasskey.supported()?`<div class="setRow"><div><b>Passkey</b><span>${pkSaved()?'Saved. Face ID or a fingerprint gets you in on any of your phones.':'Sign in with Face ID or a fingerprint instead of the family code, on any of your phones.'}</span></div>${pkSaved()?'<span class="setOk">✓ Saved</span>':'<button type="button" class="btn" data-set-act="passkey">Save a passkey</button>'}</div>`:''}
     ${canInstall||ME?`<div class="setRow setPhone"><div><b>This phone</b></div><div class="setBtns">${canInstall?'<button type="button" class="btn" data-set-act="install">Put the app on your home screen</button>':''}${ME?'<button type="button" class="btn" data-set-act="signout">Sign out of this phone</button>':''}</div></div>`:''}
     <div class="actions"><button class="btn primary" type="button" data-cancel>Done</button></div>`);
@@ -2442,7 +2459,7 @@ function openSettings(){const night=document.documentElement.dataset.theme==='da
     if(k==='home'){try{localStorage.setItem('clarkHome',v);}catch(e){}}
     else if(k==='theme')setTheme(v,true);
     else if(k==='calm'){document.documentElement.classList.toggle('calm',v==='1');try{localStorage.setItem('clarkCalm',v);}catch(e){}}}));
-  $('#mbox').querySelectorAll('[data-set-act]').forEach(b=>b.addEventListener('click',()=>{closeModal();const a=b.dataset.setAct;if(a==='install')$('#getAppBtn').click();else if(a==='howto')location.href='/how-to';else if(a==='passkey')setTimeout(()=>passkeyStep('save'),60);else signOutMe();}));
+  $('#mbox').querySelectorAll('[data-set-act]').forEach(b=>b.addEventListener('click',()=>{closeModal();const a=b.dataset.setAct;if(a==='install')$('#getAppBtn').click();else if(a==='howto')location.href='/how-to';else if(a==='video')setTimeout(playHowto,60);else if(a==='passkey')setTimeout(()=>passkeyStep('save'),60);else signOutMe();}));
   const sv=$('#setTreeSave');if(sv)sv.onclick=async()=>{const name=$('#setTreeName').value.trim();if(!name){toast('Give the tree a name first.');return;}sv.disabled=true;sv.textContent='Saving…';
     try{await ClarkTree.api('/api/admin/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,short:$('#setTreeShort').value.trim(),family:$('#setTreeFamily').value.trim()})});location.reload();}
     catch(e){toast(e.message||'Could not save the name.');sv.disabled=false;sv.textContent='Save the name';}};}
