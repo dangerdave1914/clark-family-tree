@@ -468,18 +468,65 @@ html[data-theme=dark]{--bark:#3a3229;--bark-hi:#55493a;--bark0:#1d1913;--bark2:#
 .trunk{fill:url(#heirBark);stroke:var(--brass);stroke-width:1.1;stroke-opacity:.45}
 .bark{stroke:var(--bark2);opacity:.45;stroke-width:1.6}.bark-dark{opacity:.5;stroke-width:1.6}
 .tuft,.gflowers{display:none}.ground{opacity:.38}
+
+/* ---------- launch page: brass-edged plates over the painting ---------- */
+#intro[hidden]{display:none}
+#intro .launch{position:absolute;left:50%;transform:translateX(-50%);bottom:max(9vh,calc(env(safe-area-inset-bottom) + 64px));display:grid;grid-template-columns:1.25fr repeat(4,1fr);gap:10px;width:min(980px,calc(100vw - 40px));z-index:2}
+#intro .plate{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;text-decoration:none;cursor:pointer;
+ background:rgba(247,242,231,.9);color:#2b241d;border:1px solid rgba(176,141,87,.85);border-radius:3px;padding:13px 10px 12px;
+ box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 0 0 3px rgba(247,242,231,.35),0 10px 24px rgba(41,35,25,.22);
+ backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);transition:transform .25s ease,box-shadow .25s ease;font:inherit}
+#intro .plate:hover{transform:translateY(-2px);box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 0 0 3px rgba(247,242,231,.45),0 14px 30px rgba(41,35,25,.28)}
+#intro .plate svg{width:22px;height:22px;fill:none;stroke:#80633c;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;margin-bottom:2px}
+#intro .plate b{font:600 19px/1.1 var(--display);letter-spacing:.01em}
+#intro .plate span{font:italic 14px/1.25 var(--display);color:#5a5045}
+#intro .plate.lead{background:rgba(31,58,46,.93);color:#f7f2e7;border-color:#b08d57}
+#intro .plate.lead svg{stroke:#d9b26f}#intro .plate.lead span{color:#e4d9c3}
+#intro .plate[data-go-launch=artifacts] svg{fill:rgba(156,70,58,.18);stroke:#9c463a}
+#intro .plate{position:relative}#intro .plate.soon::after{content:'Soon';position:absolute;top:7px;right:8px;font:500 9px/1 Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#80633c;opacity:.9}
+#intro .homePref{position:absolute;left:50%;transform:translateX(-50%);bottom:max(4vh,calc(env(safe-area-inset-bottom) + 16px));z-index:2;white-space:nowrap;
+ font:italic 15px var(--display);color:#f7f2e7;background:rgba(36,29,21,.42);padding:5px 14px;border-radius:20px;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#intro .homePref button{font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid rgba(247,242,231,.4);padding:2px 1px;margin:0 4px;cursor:pointer;opacity:.82}
+#intro .homePref button[aria-pressed=true]{opacity:1;border-bottom-color:#d9b26f;font-style:normal}
+html[data-theme=dark] #intro .plate{background:rgba(28,36,49,.88);color:#f4ebdd;border-color:rgba(217,178,111,.75);box-shadow:0 0 0 3px rgba(28,36,49,.3),0 10px 24px rgba(0,0,0,.35)}
+html[data-theme=dark] #intro .plate span{color:#cec3b2}html[data-theme=dark] #intro .plate svg{stroke:#d9b26f}
+html[data-theme=dark] #intro .plate.lead{background:rgba(217,178,111,.95);color:#121826}html[data-theme=dark] #intro .plate.lead svg{stroke:#1c2431}html[data-theme=dark] #intro .plate.lead span{color:#2b2419}
+html[data-theme=dark] #intro .plate[data-go-launch=artifacts] svg{fill:rgba(217,120,100,.2);stroke:#e0907c}
+html[data-theme=dark] #intro .plate.soon::after{color:#d9b26f}
+.artH{margin-bottom:2px}.artList{display:grid;gap:10px;max-height:min(56vh,520px);overflow:auto;margin:8px 0 4px;padding-right:4px}
+.art{border:1px solid var(--border);border-left:3px solid var(--brass);border-radius:3px;padding:10px 12px;background:var(--soft)}
+.artT{font:600 18px var(--display)}.artS{font:italic 15px/1.4 var(--display);color:var(--muted);margin:3px 0 7px}
+@media(max-width:720px){
+ #intro .launch{grid-template-columns:repeat(4,1fr);gap:7px;width:calc(100vw - 24px);bottom:max(7vh,calc(env(safe-area-inset-bottom) + 48px))}
+ #intro .plate.lead{grid-column:1/-1;flex-direction:row;justify-content:center;gap:10px;padding:13px}
+ #intro .plate.lead span{display:none}#intro .plate.lead b::after{content:' — walk to the tree';font:italic 400 16px var(--display)}
+ #intro .plate:not(.lead){padding:11px 4px 9px;gap:4px}#intro .plate:not(.lead) span{display:none}
+ #intro .plate:not(.lead) b{font-size:14.5px;line-height:1.08}#intro .plate svg{width:19px;height:19px}
+ #intro .plate.soon::after{top:4px;right:5px;font-size:7.5px;letter-spacing:.1em}
+ #intro .homePref{font-size:13.5px;bottom:max(2.4vh,calc(env(safe-area-inset-bottom) + 10px))}
+ #intro .skip{display:none}}
+@media(max-height:560px) and (min-width:721px){#intro .launch{bottom:56px}#intro .plate span{display:none}}
 </style>
 </head>
 <body class="intro">
 <canvas id="backdrop" class="scene" aria-hidden="true"></canvas>
 <div id="intro"><canvas class="scene" id="introScene" aria-hidden="true"></canvas>
   <div class="introtext"><svg class="crestMark" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="29"/><path d="M17 50q15-5 30 0M32 49V20m0 18-11-10-7-2m18 6 10-11 8-3M32 25l-5-9-6-4m11 8 5-8m-16 16-2-10m23 3 1-8M32 42l13-9 6-2M32 38 21 35l-7-5M32 49l-8 2m8-2 8 2"/><path d="M13 24q-5-5 2-8 0-7 7-6 3-6 10-2 7-5 12 1 8-1 9 6 7 2 4 9 6 5 0 10-1 8-10 6-5 6-13 1-7 6-13 0-9 2-11-5-7-3-3-10Z" opacity=".7"/></svg><h1>The Clark Family &amp; Kin</h1><p id="introSub">Every branch carries a story</p></div>
-  <button class="walk" id="walk">Walk to the tree</button><button class="skip" id="skip">Skip</button><button class="themeBtn introTheme" type="button" aria-label="Switch to night">☾</button></div>
+  <nav class="launch" id="launch" aria-label="The family collection">
+    <button class="plate lead" id="walk" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-8m0 3-3.5-3M12 14l3.5-3M5.5 12.5a3.5 3.5 0 0 1 .8-6.9 4.5 4.5 0 0 1 8.7-1 4 4 0 0 1 3.5 7.4 3.4 3.4 0 0 1-4.1 1.6H9.1a3.4 3.4 0 0 1-3.6-1.1Z"/></svg><b>Heritage Map</b><span>Walk to the tree</span></button>
+    <button class="plate" data-go-launch="artifacts" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.6 13a4.6 4.6 0 0 1 6.5-6.6l.9.9.9-.9a4.6 4.6 0 0 1 6.5 6.6Z"/></svg><b>Artifacts</b><span>Heirlooms and their stories</span></button>
+    <button class="plate soon" data-go-launch="vault" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5 12 4l8 3.5V19H4Z M8 19v-6h8v6 M8 10h8"/></svg><b>Document Vault</b><span>Deeds, wills, papers</span></button>
+    <button class="plate soon" data-go-launch="assets" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5M10 20v-5h4v5"/></svg><b>Assets</b><span>What you own and where</span></button>
+    <a class="plate" href="/olive?to=plan-file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20c2-6 6-12 14-16-1 6-5 11-11 12l-3 4Zm3-4 4-4"/></svg><b>Wishes &amp; Will</b><span>Private, in Olive</span></a>
+  </nav>
+  <div class="homePref" role="group" aria-label="Open the app to">Open the app to <button type="button" data-home="launch">this page</button> <button type="button" data-home="map">the Heritage Map</button></div>
+  <button class="skip" id="skip">Skip</button><button class="themeBtn introTheme" type="button" aria-label="Switch to night">☾</button></div>
 <header>
   <div class="brand"><svg class="crestMark" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="29"/><path d="M17 50q15-5 30 0M32 49V20m0 18-11-10-7-2m18 6 10-11 8-3M32 25l-5-9-6-4m11 8 5-8m-16 16-2-10m23 3 1-8M32 42l13-9 6-2M32 38 21 35l-7-5M32 49l-8 2m8-2 8 2"/><path d="M13 24q-5-5 2-8 0-7 7-6 3-6 10-2 7-5 12 1 8-1 9 6 7 2 4 9 6 5 0 10-1 8-10 6-5 6-13 1-7 6-13 0-9 2-11-5-7-3-3-10Z" opacity=".7"/></svg><h1>The Clark Family &amp; Kin</h1><span id="count">Loading…</span></div>
   <div class="search"><input id="q" type="search" placeholder="Find a relative…" autocomplete="off" enterkeyhint="search"><div class="results" id="results"></div></div>
   <button class="btn iconBtn" id="searchToggle" type="button" aria-label="Find a relative"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
   <nav id="dock" aria-label="Tree controls">
+    <button class="btn" id="homeBtn" type="button" aria-label="Back to the welcome page">Home</button>
     <div class="seg"><button id="v2" class="on">Tree</button><button id="v3">3D</button></div>
     <button class="btn" id="fit" aria-label="Fit the tree to the screen">Fit</button>
     <button class="btn hidden" id="unplacedBtn">Unplaced <span class="badge" id="unplacedN">0</span></button>
@@ -2262,11 +2309,34 @@ setTheme(document.documentElement.dataset.theme||'light',false,false);   // alre
 setTimeout(()=>Ambient.gust(10),500);
 if(SEASON.holiday&&$('#introSub'))$('#introSub').textContent=SEASON.holiday==='christmas'?'Merry Christmas from the Clark family':'Happy holidays from the Clark family';
 var introDone=false;   // var: the painter checks it before this line runs
-function finishIntro(){introDone=true;Ambient.gust(14);Install.ready();document.body.classList.remove('intro');const it=$('#intro');it.classList.add('fade');setTimeout(()=>it.remove(),1100);schedule();}
-function walk(){const it=$('#intro');if(it.classList.contains('go'))return;it.classList.add('go');
+function finishIntro(){const first=!introDone;introDone=true;if(first)Ambient.gust(14);Install.ready();document.body.classList.remove('intro');const it=$('#intro');it.classList.add('fade');clearTimeout(it._t);it._t=setTimeout(()=>{it.hidden=true;},1100);schedule();}
+/* ---------- launch page: the painted welcome is the front door to every part of the family collection ---------- */
+const Home={get(){try{return localStorage.getItem('clarkHome')||'launch';}catch(e){return 'launch';}},
+  set(v){try{localStorage.setItem('clarkHome',v);}catch(e){}Home.mark();toast(v==='map'?'The app will open straight to the Heritage Map.':'The app will open to this welcome page.');},
+  mark(){document.querySelectorAll('[data-home]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.home===Home.get())));}};
+function openLaunch(){const it=$('#intro'),sc=$('#introScene');clearTimeout(it._t);closeDrawer();
+  sc.style.transition='none';sc.style.transform='';it.classList.remove('go','fade');it.hidden=false;document.body.classList.add('intro');
+  paintScene(sc,'intro');requestAnimationFrame(()=>{sc.style.transition='';});}
+const SOON={vault:['Document Vault','A private place for the papers that matter: deeds, titles, wills, insurance policies and where the originals are kept. Only you, and the people you choose, will see it.'],
+  assets:['Assets','A record of what you own, where it is kept and roughly what it is worth, tied to who should receive it, so no one has to search for it later. Like everything private here, it is visible only to you and the people you choose.']};
+function launchGo(k){
+  if(k==='artifacts')return showArtifacts();
+  const t=SOON[k];if(t)modal(`<h2>${esc(t[0])}</h2><p class="lede">${esc(t[1])}</p><p class="lede"><i>Coming soon.</i></p><div class="actions"><button class="btn primary" type="button" data-cancel>Close</button></div>`);}
+function showArtifacts(){
+  const list=Object.entries(HL).filter(([,h])=>P[h.person]).sort((a,b)=>(fullName(a[1].person)).localeCompare(fullName(b[1].person)));
+  modal(`<h2 class="artH">Artifacts</h2><p class="lede">The things this family keeps, and the stories that come with them.</p>
+    ${list.length?`<div class="artList">${list.map(([id,h])=>`<div class="art"><div class="artT">${esc(h.title||'An heirloom')}</div>${h.story?`<div class="artS">${esc(h.story.length>160?h.story.slice(0,157)+'…':h.story)}</div>`:''}<button class="chip" type="button" data-art-go="${esc(h.person)}">Kept by ${esc(fullName(h.person))}</button></div>`).join('')}</div>`
+      :'<p class="none">No heirlooms have been added yet. Open your own card on the Heritage Map to add the first one.</p>'}
+    <div class="actions"><button class="btn primary" type="button" data-cancel>Close</button></div>`);
+  $('#mbox').querySelectorAll('[data-art-go]').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.artGo;closeModal();finishIntro();setTimeout(()=>openProfile(id),introDone&&loaded.people?350:900);}));}
+document.querySelectorAll('[data-go-launch]').forEach(b=>b.addEventListener('click',()=>launchGo(b.dataset.goLaunch)));
+document.querySelectorAll('[data-home]').forEach(b=>b.addEventListener('click',()=>Home.set(b.dataset.home)));Home.mark();
+$('#homeBtn').onclick=openLaunch;
+function walk(){const it=$('#intro');if(it.classList.contains('go')||it.hidden)return;it.classList.add('go');
  const sc=$('#introScene');const rm=matchMedia('(prefers-reduced-motion:reduce)').matches;
  if(!rm){sc.style.transformOrigin=Paint.heroFocus();sc.style.transform='scale(2.5)';setTimeout(finishIntro,1800);}else finishIntro();}
 $('#walk').onclick=walk;$('#skip').onclick=finishIntro;
+if(Home.get()==='map'&&!/[?&]h=/.test(location.search)){$('#intro').hidden=true;document.body.classList.remove('intro');setTimeout(finishIntro,0);}   // after the data code below has set up
 $('#introScene').addEventListener('click',walk);
 
 /* ---------- data ---------- */
