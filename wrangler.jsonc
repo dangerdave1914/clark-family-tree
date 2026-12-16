@@ -28,6 +28,8 @@
   "env": {
     "platform": {
       "name": "branch",
+      // The one public address (passkeys belong to it): www. and workers.dev redirect here.
+      "vars": { "CANONICAL_HOST": "oneclade.com" },
       "d1_databases": [
         { "binding": "PLATFORM", "database_name": "branch-platform", "database_id": "6738e344-eb42-4e5d-849e-64aa9bda31c9" }
       ],
