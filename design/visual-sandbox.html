@@ -465,18 +465,85 @@ html[data-theme=dark]{--bark:#3a3229;--bark-hi:#55493a;--bark0:#1d1913;--bark2:#
 .trunk{fill:url(#heirBark);stroke:var(--brass);stroke-width:1.1;stroke-opacity:.45}
 .bark{stroke:var(--bark2);opacity:.45;stroke-width:1.6}.bark-dark{opacity:.5;stroke-width:1.6}
 .tuft,.gflowers{display:none}.ground{opacity:.38}
+
+/* ---------- launch page: a carousel of plates over the painting, a chain of shimmering dots beneath ---------- */
+#intro[hidden]{display:none}
+#intro .launch{position:absolute;left:0;right:0;bottom:max(13vh,calc(env(safe-area-inset-bottom) + 96px));height:132px;z-index:2;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#intro .plate{--w:min(330px,74vw);position:absolute;left:50%;top:0;width:var(--w);margin-left:calc(var(--w) / -2);height:118px;box-sizing:border-box;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;text-decoration:none;cursor:pointer;font:inherit;
+ background:rgba(247,242,231,.92);color:#2b241d;border:1px solid rgba(176,141,87,.85);border-radius:3px;padding:12px 16px;
+ box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 0 0 3px rgba(247,242,231,.35),0 12px 28px rgba(41,35,25,.24);
+ backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+ transform:translateX(calc(var(--o,0) * 74%)) scale(calc(1 - var(--a,0) * .2));opacity:calc(1 - var(--a,0) * .55);z-index:calc(10 - var(--a,0) * 3);
+ transition:transform .55s cubic-bezier(.22,.8,.24,1),opacity .45s ease,box-shadow .3s ease}
+#intro .plate.far{opacity:0;pointer-events:none}
+#intro .plate:not(.on){filter:saturate(.7)}#intro .plate:not(.on) span{opacity:0}
+#intro .plate svg{width:24px;height:24px;fill:none;stroke:#80633c;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;margin-bottom:2px}
+#intro .plate b{font:600 23px/1.1 var(--display);letter-spacing:.01em}
+#intro .plate span{font:italic 16px/1.25 var(--display);color:#5a5045;transition:opacity .4s}
+#intro .plate.lead{background:rgba(31,58,46,.94);color:#f7f2e7;border-color:#b08d57}
+#intro .plate.lead svg{stroke:#d9b26f}#intro .plate.lead span{color:#e4d9c3}
+#intro .plate[data-go-launch=artifacts] svg{fill:rgba(156,70,58,.18);stroke:#9c463a}
+#intro .plate.soon::after{content:'Soon';position:absolute;top:8px;right:10px;font:500 9px/1 Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#80633c;opacity:.9}
+#intro .plate.on{box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 0 0 3px rgba(247,242,231,.42),0 0 26px rgba(217,178,111,.35),0 14px 32px rgba(41,35,25,.28)}
+/* the chain of dots */
+#intro .dots{position:absolute;left:50%;transform:translateX(-50%);bottom:max(9.5vh,calc(env(safe-area-inset-bottom) + 62px));z-index:2;display:flex;gap:4px;align-items:center;
+ padding:6px 10px;border-radius:20px;background:rgba(36,29,21,.22);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+#intro .dots button{width:22px;height:22px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center}
+#intro .dots i{display:block;width:7px;height:7px;border-radius:50%;background:#f1dcae;
+ box-shadow:0 0 4px 1px rgba(241,206,140,.55);animation:dotShimmer 3.2s ease-in-out infinite;animation-delay:calc(var(--i) * -.55s);transition:width .35s ease,height .35s ease,border-radius .35s}
+#intro .dots button[aria-selected=true] i{width:20px;height:7px;border-radius:4px;background:#fff3d6;box-shadow:0 0 8px 2px rgba(255,214,140,.85),0 0 18px 4px rgba(217,178,111,.45);animation-duration:2.2s}
+@keyframes dotShimmer{0%,100%{opacity:.55;filter:brightness(.9)}45%{opacity:1;filter:brightness(1.35)}55%{opacity:.95}}
+/* the moment a plate comes to the centre: hearts, leaves, glints */
+#intro .fx{position:absolute;left:50%;top:0;width:0;height:118px;pointer-events:none;z-index:20}
+#intro .fx > *{position:absolute;left:var(--x);top:var(--y);opacity:0;animation:var(--anim) var(--d,2.2s) ease-out var(--dl,0s) forwards}
+#intro .fx .leaf{width:var(--s,12px);height:var(--s,12px);fill:var(--c,#7d8f4e)}
+#intro .fx .glint{width:var(--s,6px);height:var(--s,6px);border-radius:50%;background:#fff4d8;box-shadow:0 0 6px 2px rgba(255,215,140,.9)}
+#intro .fx .sweep{width:var(--w);height:118px;overflow:hidden;border-radius:3px;opacity:1;animation:none}
+#intro .fx .sweep::before{content:'';position:absolute;top:-20%;bottom:-20%;width:38%;left:-45%;background:linear-gradient(100deg,transparent,rgba(255,240,200,.55),transparent);animation:sweep 1.4s ease-in-out .1s forwards}
+@keyframes rise{0%{opacity:0;transform:translate(0,0) scale(.6) rotate(0)}15%{opacity:1}100%{opacity:0;transform:translate(var(--dx,0),-110px) scale(1.05) rotate(var(--r,0deg))}}
+@keyframes twinkle{0%{opacity:0;transform:scale(.3)}30%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-26px) scale(.4)}}
+@keyframes sweep{to{left:120%}}
+#intro .homePref{position:absolute;left:50%;transform:translateX(-50%);bottom:max(3.5vh,calc(env(safe-area-inset-bottom) + 14px));z-index:2;white-space:nowrap;
+ font:italic 15px var(--display);color:#f7f2e7;background:rgba(36,29,21,.42);padding:5px 14px;border-radius:20px;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#intro .homePref button{font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid rgba(247,242,231,.4);padding:2px 1px;margin:0 4px;cursor:pointer;opacity:.82}
+#intro .homePref button[aria-pressed=true]{opacity:1;border-bottom-color:#d9b26f;font-style:normal}
+html[data-theme=dark] #intro .plate{background:rgba(28,36,49,.9);color:#f4ebdd;border-color:rgba(217,178,111,.75);box-shadow:0 0 0 3px rgba(28,36,49,.3),0 12px 28px rgba(0,0,0,.35)}
+html[data-theme=dark] #intro .plate.on{box-shadow:0 0 0 3px rgba(28,36,49,.3),0 0 28px rgba(217,178,111,.3),0 12px 28px rgba(0,0,0,.4)}
+html[data-theme=dark] #intro .plate span{color:#cec3b2}html[data-theme=dark] #intro .plate svg{stroke:#d9b26f}
+html[data-theme=dark] #intro .plate.lead{background:rgba(217,178,111,.95);color:#121826}html[data-theme=dark] #intro .plate.lead svg{stroke:#1c2431}html[data-theme=dark] #intro .plate.lead span{color:#2b2419}
+html[data-theme=dark] #intro .plate[data-go-launch=artifacts] svg{fill:rgba(217,120,100,.2);stroke:#e0907c}
+html[data-theme=dark] #intro .plate.soon::after{color:#d9b26f}
+html[data-theme=dark] #intro .dots{background:rgba(8,10,20,.3)}
+.artH{margin-bottom:2px}.artList{display:grid;gap:10px;max-height:min(56vh,520px);overflow:auto;margin:8px 0 4px;padding-right:4px}
+.art{border:1px solid var(--border);border-left:3px solid var(--brass);border-radius:3px;padding:10px 12px;background:var(--soft)}
+.artT{font:600 18px var(--display)}.artS{font:italic 15px/1.4 var(--display);color:var(--muted);margin:3px 0 7px}
+@media(max-width:720px){#intro .plate{--w:min(300px,76vw);transform:translateX(calc(var(--o,0) * 104%)) scale(calc(1 - var(--a,0) * .22));opacity:calc(1 - var(--a,0) * .8)}#intro .plate b{font-size:21px}
+ #intro .homePref{font-size:13.5px}#intro .skip{display:none}}
+@media(prefers-reduced-motion:reduce){#intro .plate{transition:none}#intro .dots i{animation:none}#intro .fx{display:none}}
 </style>
 </head>
 <body class="intro">
 <canvas id="backdrop" class="scene" aria-hidden="true"></canvas>
 <div id="intro"><canvas class="scene" id="introScene" aria-hidden="true"></canvas>
   <div class="introtext"><svg class="crestMark" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="29"/><path d="M17 50q15-5 30 0M32 49V20m0 18-11-10-7-2m18 6 10-11 8-3M32 25l-5-9-6-4m11 8 5-8m-16 16-2-10m23 3 1-8M32 42l13-9 6-2M32 38 21 35l-7-5M32 49l-8 2m8-2 8 2"/><path d="M13 24q-5-5 2-8 0-7 7-6 3-6 10-2 7-5 12 1 8-1 9 6 7 2 4 9 6 5 0 10-1 8-10 6-5 6-13 1-7 6-13 0-9 2-11-5-7-3-3-10Z" opacity=".7"/></svg><h1>The Clark Family &amp; Kin</h1><p id="introSub">Every branch carries a story</p></div>
-  <button class="walk" id="walk">Walk to the tree</button><button class="skip" id="skip">Skip</button><button class="themeBtn introTheme" type="button" aria-label="Switch to night">☾</button></div>
+  <nav class="launch" id="launch" aria-label="The family collection">
+    <button class="plate lead" id="walk" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-8m0 3-3.5-3M12 14l3.5-3M5.5 12.5a3.5 3.5 0 0 1 .8-6.9 4.5 4.5 0 0 1 8.7-1 4 4 0 0 1 3.5 7.4 3.4 3.4 0 0 1-4.1 1.6H9.1a3.4 3.4 0 0 1-3.6-1.1Z"/></svg><b>Heritage Map</b><span>Walk to the tree</span></button>
+    <button class="plate" data-go-launch="artifacts" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.6 13a4.6 4.6 0 0 1 6.5-6.6l.9.9.9-.9a4.6 4.6 0 0 1 6.5 6.6Z"/></svg><b>Heartifacts</b><span>Heirlooms and the stories they hold</span></button>
+    <button class="plate soon" data-go-launch="vault" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5 12 4l8 3.5V19H4Z M8 19v-6h8v6 M8 10h8"/></svg><b>Document Vault</b><span>Deeds, wills, papers</span></button>
+    <button class="plate soon" data-go-launch="assets" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5M10 20v-5h4v5"/></svg><b>Assets</b><span>What you own and where</span></button>
+    <a class="plate" href="/olive?to=plan-file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20c2-6 6-12 14-16-1 6-5 11-11 12l-3 4Zm3-4 4-4"/></svg><b>Wishes &amp; Will</b><span>Private, in Olive</span></a>
+    <div class="fx" id="launchFx" aria-hidden="true"></div>
+  </nav>
+  <div class="dots" id="launchDots" role="tablist" aria-label="Choose a part of the collection"></div>
+  <div class="homePref" role="group" aria-label="Open the app to">Open the app to <button type="button" data-home="launch">this page</button> <button type="button" data-home="map">the Heritage Map</button></div>
+  <button class="skip" id="skip">Skip</button><button class="themeBtn introTheme" type="button" aria-label="Switch to night">☾</button></div>
 <header>
   <div class="brand"><svg class="crestMark" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="29"/><path d="M17 50q15-5 30 0M32 49V20m0 18-11-10-7-2m18 6 10-11 8-3M32 25l-5-9-6-4m11 8 5-8m-16 16-2-10m23 3 1-8M32 42l13-9 6-2M32 38 21 35l-7-5M32 49l-8 2m8-2 8 2"/><path d="M13 24q-5-5 2-8 0-7 7-6 3-6 10-2 7-5 12 1 8-1 9 6 7 2 4 9 6 5 0 10-1 8-10 6-5 6-13 1-7 6-13 0-9 2-11-5-7-3-3-10Z" opacity=".7"/></svg><h1>The Clark Family &amp; Kin</h1><span id="count">Loading…</span></div>
   <div class="search"><input id="q" type="search" placeholder="Find a relative…" autocomplete="off" enterkeyhint="search"><div class="results" id="results"></div></div>
   <button class="btn iconBtn" id="searchToggle" type="button" aria-label="Find a relative"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
   <nav id="dock" aria-label="Tree controls">
+    <button class="btn" id="homeBtn" type="button" aria-label="Back to the welcome page">Home</button>
     <div class="seg"><button id="v2" class="on">Tree</button><button id="v3">3D</button></div>
     <button class="btn" id="fit" aria-label="Fit the tree to the screen">Fit</button>
     <button class="btn hidden" id="unplacedBtn">Unplaced <span class="badge" id="unplacedN">0</span></button>
@@ -2259,11 +2326,65 @@ setTheme(document.documentElement.dataset.theme||'light',false,false);   // alre
 setTimeout(()=>Ambient.gust(10),500);
 if(SEASON.holiday&&$('#introSub'))$('#introSub').textContent=SEASON.holiday==='christmas'?'Merry Christmas from the Clark family':'Happy holidays from the Clark family';
 var introDone=false;   // var: the painter checks it before this line runs
-function finishIntro(){introDone=true;Ambient.gust(14);Install.ready();document.body.classList.remove('intro');const it=$('#intro');it.classList.add('fade');setTimeout(()=>it.remove(),1100);schedule();}
-function walk(){const it=$('#intro');if(it.classList.contains('go'))return;it.classList.add('go');
+function finishIntro(){const first=!introDone;introDone=true;if(first)Ambient.gust(14);Install.ready();document.body.classList.remove('intro');const it=$('#intro');it.classList.add('fade');clearTimeout(it._t);it._t=setTimeout(()=>{it.hidden=true;},1100);schedule();}
+/* ---------- launch page: the painted welcome is the front door to every part of the family collection ---------- */
+const Home={get(){try{return localStorage.getItem('clarkHome')||'launch';}catch(e){return 'launch';}},
+  set(v){try{localStorage.setItem('clarkHome',v);}catch(e){}Home.mark();toast(v==='map'?'The app will open straight to the Heritage Map.':'The app will open to this welcome page.');},
+  mark(){document.querySelectorAll('[data-home]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.home===Home.get())));}};
+function openLaunch(){const it=$('#intro'),sc=$('#introScene');clearTimeout(it._t);closeDrawer();
+  sc.style.transition='none';sc.style.transform='';it.classList.remove('go','fade');it.hidden=false;document.body.classList.add('intro');
+  paintScene(sc,'intro');requestAnimationFrame(()=>{sc.style.transition='';});setTimeout(()=>Carousel.burst(),500);}
+const SOON={vault:['Document Vault','A private place for the papers that matter: deeds, titles, wills, insurance policies and where the originals are kept. Only you, and the people you choose, will see it.'],
+  assets:['Assets','A record of what you own, where it is kept and roughly what it is worth, tied to who should receive it, so no one has to search for it later. Like everything private here, it is visible only to you and the people you choose.']};
+function launchGo(k){
+  if(k==='artifacts')return showArtifacts();
+  const t=SOON[k];if(t)modal(`<h2>${esc(t[0])}</h2><p class="lede">${esc(t[1])}</p><p class="lede"><i>Coming soon.</i></p><div class="actions"><button class="btn primary" type="button" data-cancel>Close</button></div>`);}
+function showArtifacts(){
+  const list=Object.entries(HL).filter(([,h])=>P[h.person]).sort((a,b)=>(fullName(a[1].person)).localeCompare(fullName(b[1].person)));
+  modal(`<h2 class="artH">Heartifacts</h2><p class="lede">The things this family keeps, and the stories that come with them.</p>
+    ${list.length?`<div class="artList">${list.map(([id,h])=>`<div class="art"><div class="artT">${esc(h.title||'An heirloom')}</div>${h.story?`<div class="artS">${esc(h.story.length>160?h.story.slice(0,157)+'…':h.story)}</div>`:''}<button class="chip" type="button" data-art-go="${esc(h.person)}">Kept by ${esc(fullName(h.person))}</button></div>`).join('')}</div>`
+      :'<p class="none">No heirlooms have been added yet. Open your own card on the Heritage Map to add the first one.</p>'}
+    <div class="actions"><button class="btn primary" type="button" data-cancel>Close</button></div>`);
+  $('#mbox').querySelectorAll('[data-art-go]').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.artGo;closeModal();finishIntro();setTimeout(()=>openProfile(id),introDone&&loaded.people?350:900);}));}
+document.querySelectorAll('[data-go-launch]').forEach(b=>b.addEventListener('click',()=>launchGo(b.dataset.goLaunch)));
+/* the carousel: one plate in the centre, the rest turning around it; a chain of dots shows where you are */
+const Carousel=(()=>{const nav=$('#launch'),plates=[...nav.querySelectorAll('.plate')],n=plates.length,dots=$('#launchDots'),fx=$('#launchFx');
+  const names=plates.map(p=>p.querySelector('b').textContent);let at=0;
+  dots.innerHTML=names.map((t,i)=>`<button type="button" role="tab" aria-label="${esc(t)}" style="--i:${i}"><i></i></button>`).join('');
+  const dotBtns=[...dots.children];
+  function off(i){let o=i-at;if(o>n/2)o-=n;if(o<-n/2)o+=n;return o;}
+  function lay(){plates.forEach((p,i)=>{const o=off(i),a=Math.abs(o);p.style.setProperty('--o',o);p.style.setProperty('--a',Math.min(a,2));
+      p.classList.toggle('on',o===0);p.classList.toggle('far',a>1);p.tabIndex=o===0?0:-1;p.setAttribute('aria-hidden',String(o!==0));});
+    dotBtns.forEach((d,i)=>d.setAttribute('aria-selected',String(i===at)));}
+  const LEAF='<svg class="leaf" viewBox="0 0 24 24"><path d="M4 20C4 10 10 4 21 3c0 11-6 17-17 17Zm0 0 9-9"/></svg>';
+  const R=(a,b)=>a+Math.random()*(b-a);
+  function burst(){fx.innerHTML='';if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+    const kind=plates[at].dataset.goLaunch||(plates[at].id==='walk'?'map':'wishes'),w=plates[at].offsetWidth,parts=[];
+    const at2=(html,css)=>parts.push(`<span style="${css}">${html}</span>`);
+    if(kind==='artifacts')return;   // Heartifacts: the name carries the heart; the plate's warm glow is enough
+    if(kind==='map'){const c=['#7d8f4e','#94a35a','#6a7a40','#b08d57'];for(let k=0;k<7;k++)at2(LEAF,`--x:${R(-w/2,w/2-12)}px;--y:${R(50,100)}px;--s:${R(9,14)}px;--c:${c[k%4]};--dx:${R(10,50)}px;--r:${R(60,200)}deg;--anim:rise;--d:${R(2,3)}s;--dl:${R(0,.6)}s`);}
+    else if(kind==='vault')parts.push(`<span class="sweep" style="--w:${w}px;--x:${-w/2}px;--y:0px;--anim:none;opacity:1"></span>`);
+    else for(let k=0;k<10;k++)at2('<i class="glint" style="display:block"></i>',`--x:${R(-w/2-10,w/2+4)}px;--y:${R(-6,112)}px;--s:${R(3,6)}px;--anim:twinkle;--d:${R(1.2,2)}s;--dl:${R(0,.9)}s`);
+    fx.innerHTML=parts.join('');}
+  function go(i,quiet){at=((i%n)+n)%n;lay();if(!quiet)burst();}
+  // a tap on a side plate turns it to the centre instead of opening it
+  plates.forEach((p,i)=>p.addEventListener('click',e=>{if(off(i)!==0||nav._swiped){e.preventDefault();e.stopImmediatePropagation();if(!nav._swiped)go(i);}},true));
+  dotBtns.forEach((d,i)=>d.addEventListener('click',()=>go(i)));
+  let x0=null,y0=0;nav.addEventListener('pointerdown',e=>{x0=e.clientX;y0=e.clientY;nav._swiped=false;});
+  nav.addEventListener('pointermove',e=>{if(x0!==null&&Math.abs(e.clientX-x0)>12&&Math.abs(e.clientX-x0)>Math.abs(e.clientY-y0))nav._swiped=true;});
+  nav.addEventListener('pointerup',e=>{if(x0===null)return;const dx=e.clientX-x0;x0=null;if(nav._swiped&&Math.abs(dx)>36)go(at+(dx<0?1:-1));setTimeout(()=>{nav._swiped=false;},0);});
+  nav.addEventListener('pointercancel',()=>{x0=null;nav._swiped=false;});
+  addEventListener('keydown',e=>{if($('#intro').hidden||$('#modal').classList.contains('open'))return;if(e.key==='ArrowRight')go(at+1);else if(e.key==='ArrowLeft')go(at-1);});
+  go(0,true);setTimeout(()=>{if(!$('#intro').hidden)burst();},900);
+  return {go,burst};})();
+
+document.querySelectorAll('[data-home]').forEach(b=>b.addEventListener('click',()=>Home.set(b.dataset.home)));Home.mark();
+$('#homeBtn').onclick=openLaunch;
+function walk(){const it=$('#intro');if(it.classList.contains('go')||it.hidden)return;it.classList.add('go');
  const sc=$('#introScene');const rm=matchMedia('(prefers-reduced-motion:reduce)').matches;
  if(!rm){sc.style.transformOrigin=Paint.heroFocus();sc.style.transform='scale(2.5)';setTimeout(finishIntro,1800);}else finishIntro();}
 $('#walk').onclick=walk;$('#skip').onclick=finishIntro;
+if(Home.get()==='map'&&!/[?&]h=/.test(location.search)){$('#intro').hidden=true;document.body.classList.remove('intro');setTimeout(finishIntro,0);}   // after the data code below has set up
 $('#introScene').addEventListener('click',walk);
 
 /* ---------- data ---------- */
