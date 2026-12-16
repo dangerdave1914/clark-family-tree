@@ -1,0 +1,284 @@
+// Branch as a platform: many families, one app, no per-family setup in Cloudflare.
+//
+//   front door (platformFetch)  — decides which family a request belongs to, handles sign-up and organizer sign-in
+//   directory (env.PLATFORM D1) — families, join codes, organizer accounts and their sign-ins. No trees, photos or plans.
+//   one silo per family (Family) — a Durable Object with its own SQLite database, running the same tree code
+//                                  (handleFamily) that a single-family deployment runs.
+//
+// A family's join code and its internal organizer key are generated at sign-up and kept inside that family's silo.
+// The front door strips any x-branch-* header that comes from outside, so only it can say which family a request is
+// for and whether the sender is that family's organizer.
+import {
+  handleFamily, PAGES, PAGE_HEADERS, ICON_HEADERS, json, fail, sha256, randomToken, readCookie, normalizeCode,
+  fillNames, NAME_DEFAULTS, memberCookieValue,
+} from './worker.js';
+import m0001 from '../migrations/0001_schema.sql';
+import m0003 from '../migrations/0003_gallery.sql';
+import m0004 from '../migrations/0004_diag.sql';
+import m0005 from '../migrations/0005_names.sql';
+import m0006 from '../migrations/0006_intakes.sql';
+import m0007 from '../migrations/0007_personal_signin.sql';
+import m0008 from '../migrations/0008_designations.sql';
+import m0009 from '../migrations/0009_private_plans.sql';
+import m0010 from '../migrations/0010_intakes_moved.sql';
+import m0011 from '../migrations/0011_imports.sql';
+import m0012 from '../migrations/0012_settings.sql';
+import landingHtml from '../public/landing.html';
+import startHtml from '../public/start.html';
+
+// The tree's own migrations, in order (0002 is the Clark family's seed data and never runs in a new family).
+const FAMILY_MIGRATIONS = [[1, m0001], [3, m0003], [4, m0004], [5, m0005], [6, m0006], [7, m0007], [8, m0008], [9, m0009], [10, m0010], [11, m0011], [12, m0012]];
+const FID_RE = /^f[0-9a-f]{20}$/;
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I/L
+const INTERNAL = 'https://family.internal';
+
+function statements(sqlText) {
+  return sqlText.split('\n').map((l) => l.replace(/--.*$/, '')).join('\n').split(';').map((s) => s.trim()).filter(Boolean);
+}
+
+// ---------- a family's silo ----------
+// The tree code speaks D1 (prepare/bind/first/all/run/batch). This adapter gives it the same calls over the silo's own SQLite.
+function d1Adapter(ctx) {
+  const sql = ctx.storage.sql;
+  const clean = (args) => args.map((v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v));
+  class Statement {
+    constructor(query, args = []) { this.query = query; this.args = args; }
+    bind(...args) { return new Statement(this.query, clean(args)); }
+    exec() { const c = sql.exec(this.query, ...this.args); const results = c.toArray(); return { success: true, results, meta: { changes: c.rowsWritten, rows_written: c.rowsWritten } }; }
+    async first(col) { const r = this.exec().results[0]; return r === undefined ? null : col ? r[col] : r; }
+    async all() { return this.exec(); }
+    async run() { return this.exec(); }
+    async raw() { return this.exec().results.map((r) => Object.values(r)); }
+  }
+  return {
+    prepare: (q) => new Statement(q),
+    batch: async (list) => ctx.storage.transactionSync(() => list.map((s) => s.exec())),
+    exec: async (q) => { for (const s of statements(q)) sql.exec(s); return { count: 1 }; },
+  };
+}
+
+export class Family {
+  constructor(ctx, env) {
+    this.ctx = ctx; this.env = env; this.db = d1Adapter(ctx);
+    ctx.blockConcurrencyWhile(async () => this.migrate());
+  }
+  migrate() {
+    const sql = this.ctx.storage.sql;
+    sql.exec('CREATE TABLE IF NOT EXISTS _schema (version INTEGER NOT NULL)');
+    const row = sql.exec('SELECT version FROM _schema').toArray()[0];
+    let v = row ? row.version : 0;
+    if (!row) sql.exec('INSERT INTO _schema (version) VALUES (0)');
+    for (const [n, text] of FAMILY_MIGRATIONS) {
+      if (n <= v) continue;
+      this.ctx.storage.transactionSync(() => { for (const s of statements(text)) sql.exec(s); sql.exec('UPDATE _schema SET version=?', n); });
+      v = n;
+    }
+  }
+  setting(k) { const r = this.ctx.storage.sql.exec('SELECT value FROM settings WHERE key=?', k).toArray()[0]; return r ? r.value : null; }
+  setSetting(k, v) { this.ctx.storage.sql.exec('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', k, v); }
+
+  async fetch(request) {
+    const fid = request.headers.get('x-branch-family');
+    if (!FID_RE.test(fid || '')) return fail('Not allowed.', 403);
+    const url = new URL(request.url);
+    if (url.pathname === '/__branch/init' && request.headers.get('x-branch-internal') === '1') {
+      const b = await request.json().catch(() => ({}));
+      if (!this.setting('join_code')) {
+        this.setSetting('join_code', String(b.code || ''));
+        this.setSetting('secret', randomToken() + randomToken());
+        this.setSetting('family_id', fid);
+      }
+      return json({ ok: true });
+    }
+    const code = this.setting('join_code'), secret = this.setting('secret');
+    if (!code || !secret || this.setting('family_id') !== fid) return fail('This family isn’t set up.', 404);
+    const env = { ...this.env, DB: this.db, FAMILY_CODE: code, ADMIN_TOKEN: secret, TREE_ID: fid, FAMILY_ID: fid };
+    if (url.pathname === '/__branch/welcome' && request.headers.get('x-branch-internal') === '1') {
+      return json({ ok: true }, 200, { 'set-cookie': `fam=${await memberCookieValue(env)}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax` });
+    }
+    // A signed-in organizer (checked by the front door) acts with the family's own organizer key, which never leaves the silo.
+    const headers = new Headers(request.headers);
+    headers.delete('authorization');
+    if (request.headers.get('x-branch-organizer') === '1') headers.set('authorization', 'Bearer ' + secret);
+    return handleFamily(new Request(request, { headers }), env);
+  }
+}
+
+// ---------- the directory ----------
+const DIRECTORY = [
+  'CREATE TABLE IF NOT EXISTS families (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, created_by TEXT)',
+  'CREATE TABLE IF NOT EXISTS join_codes (code TEXT PRIMARY KEY, family_id TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT, pw_hash TEXT NOT NULL, pw_salt TEXT NOT NULL, created_at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS memberships (account_id TEXT NOT NULL, family_id TEXT NOT NULL, role TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (account_id, family_id))',
+  'CREATE TABLE IF NOT EXISTS org_sessions (token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, created_at INTEGER NOT NULL, last_seen INTEGER NOT NULL, revoked INTEGER NOT NULL DEFAULT 0)',
+  'CREATE TABLE IF NOT EXISTS attempts (key TEXT PRIMARY KEY, count INTEGER NOT NULL, window_start INTEGER NOT NULL)',
+];
+let directoryReady = null;
+function directory(env) {
+  if (!directoryReady) directoryReady = env.PLATFORM.batch(DIRECTORY.map((s) => env.PLATFORM.prepare(s))).catch((e) => { directoryReady = null; throw e; });
+  return directoryReady;
+}
+
+// Slows down guessing: at most `max` tries per key in a 15-minute window.
+async function tooMany(env, key, max) {
+  const now = Date.now(), win = 15 * 60e3;
+  const r = await env.PLATFORM.prepare('SELECT count, window_start FROM attempts WHERE key=?').bind(key).first();
+  if (!r || now - r.window_start > win) { await env.PLATFORM.prepare('INSERT INTO attempts (key,count,window_start) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET count=1, window_start=excluded.window_start').bind(key, now).run(); return false; }
+  if (r.count >= max) return true;
+  await env.PLATFORM.prepare('UPDATE attempts SET count=count+1 WHERE key=?').bind(key).run();
+  return false;
+}
+const clientKey = (request) => request.headers.get('cf-connecting-ip') || 'local';
+
+// Passwords: PBKDF2-SHA256, 100,000 rounds, a random salt each.
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+async function hashPassword(password, saltHex) {
+  const salt = saltHex ? Uint8Array.from(saltHex.match(/../g).map((h) => parseInt(h, 16))) : crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 100000 }, key, 256);
+  return { hash: hex(bits), salt: hex(salt) };
+}
+function sameText(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+
+function newJoinCode() {
+  const r = crypto.getRandomValues(new Uint8Array(8));
+  const c = [...r].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
+  return c.slice(0, 4) + '-' + c.slice(4);
+}
+const newFamilyId = () => 'f' + hex(crypto.getRandomValues(new Uint8Array(10)));
+const newAccountId = () => 'a' + hex(crypto.getRandomValues(new Uint8Array(10)));
+const emailOk = (e) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(e);
+
+function silo(env, fid) { return env.FAMILIES.get(env.FAMILIES.idFromName(fid)); }
+async function siloCall(env, fid, path, body) {
+  return silo(env, fid).fetch(new Request(INTERNAL + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-branch-family': fid, 'x-branch-internal': '1' }, body: JSON.stringify(body || {}) }));
+}
+async function organizerFor(env, token) {
+  if (!token || token.length > 80) return null;
+  const s = await env.PLATFORM.prepare('SELECT account_id, last_seen FROM org_sessions WHERE token_hash=? AND revoked=0').bind(await sha256(token)).first();
+  if (!s || Date.now() - s.last_seen > 90 * 864e5) return null;
+  if (Date.now() - s.last_seen > 864e5) await env.PLATFORM.prepare('UPDATE org_sessions SET last_seen=? WHERE token_hash=?').bind(Date.now(), await sha256(token)).run();
+  return s.account_id;
+}
+const fidCookie = (fid) => `fid=${fid}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`;
+
+// Sign-in for an organizer: a session token for the organizer page, plus this phone's family cookies.
+async function signedIn(env, accountId, fid, extra = {}) {
+  const token = randomToken(), now = Date.now();
+  await env.PLATFORM.prepare('INSERT INTO org_sessions (token_hash,account_id,created_at,last_seen) VALUES (?,?,?,?)').bind(await sha256(token), accountId, now, now).run();
+  const welcome = await siloCall(env, fid, '/__branch/welcome');
+  const res = json({ ok: true, token, family: fid, ...extra });
+  res.headers.append('set-cookie', fidCookie(fid));
+  const fam = welcome.headers.get('set-cookie'); if (fam) res.headers.append('set-cookie', fam);
+  return res;
+}
+
+async function platformApi(request, env, path) {
+  const method = request.method;
+  if (path === '/api/platform/signup' && method === 'POST') {
+    if (await tooMany(env, 'signup:' + clientKey(request), 10)) return fail('Too many tries. Wait a few minutes and try again.', 429);
+    const b = await request.json().catch(() => ({}));
+    const name = String(b.name || '').trim().slice(0, 80), email = String(b.email || '').trim().toLowerCase(), password = String(b.password || '');
+    if (!name) return fail('Tell us your name.');
+    if (!emailOk(email)) return fail('That email address doesn’t look right.');
+    if (password.length < 10) return fail('Choose a password of at least 10 characters.');
+    if (await env.PLATFORM.prepare('SELECT 1 FROM accounts WHERE email=?').bind(email).first()) return fail('There’s already an account with that email. Sign in instead.', 409);
+    const accountId = newAccountId(), fid = newFamilyId(), now = Date.now(), pw = await hashPassword(password);
+    let code = null;
+    for (let i = 0; i < 5 && !code; i++) {
+      const c = newJoinCode();
+      const r = await env.PLATFORM.prepare('INSERT OR IGNORE INTO join_codes (code,family_id) VALUES (?,?)').bind(normalizeCode(c), fid).run();
+      if (r.meta && r.meta.changes === 1) code = c;
+    }
+    if (!code) return fail('Couldn’t set up the family. Try again.', 500);
+    await env.PLATFORM.batch([
+      env.PLATFORM.prepare('INSERT INTO accounts (id,email,name,pw_hash,pw_salt,created_at) VALUES (?,?,?,?,?,?)').bind(accountId, email, name, pw.hash, pw.salt, now),
+      env.PLATFORM.prepare('INSERT INTO families (id,created_at,created_by) VALUES (?,?,?)').bind(fid, now, accountId),
+      env.PLATFORM.prepare('INSERT INTO memberships (account_id,family_id,role,created_at) VALUES (?,?,?,?)').bind(accountId, fid, 'organizer', now),
+    ]);
+    const init = await siloCall(env, fid, '/__branch/init', { code });
+    if (!init.ok) return fail('Couldn’t set up the family. Try again.', 500);
+    return signedIn(env, accountId, fid, { code });
+  }
+  if (path === '/api/platform/login' && method === 'POST') {
+    const b = await request.json().catch(() => ({}));
+    const email = String(b.email || '').trim().toLowerCase(), password = String(b.password || '');
+    if (await tooMany(env, 'login:' + clientKey(request), 20) || (email && await tooMany(env, 'login:' + email, 8))) return fail('Too many tries. Wait a few minutes and try again.', 429);
+    const a = email ? await env.PLATFORM.prepare('SELECT id,pw_hash,pw_salt FROM accounts WHERE email=?').bind(email).first() : null;
+    const check = await hashPassword(password, a ? a.pw_salt : '00'.repeat(16));
+    if (!a || !sameText(check.hash, a.pw_hash)) return fail('That email and password didn’t match.', 401);
+    const m = await env.PLATFORM.prepare("SELECT family_id FROM memberships WHERE account_id=? AND role='organizer' ORDER BY created_at LIMIT 1").bind(a.id).first();
+    if (!m) return fail('This account isn’t an organizer of any family yet.', 403);
+    return signedIn(env, a.id, m.family_id);
+  }
+  if (path === '/api/platform/logout' && method === 'POST') {
+    const auth = request.headers.get('authorization') || '';
+    if (auth.startsWith('Bearer ')) await env.PLATFORM.prepare('UPDATE org_sessions SET revoked=1 WHERE token_hash=?').bind(await sha256(auth.slice(7))).run();
+    return json({ ok: true });
+  }
+  return fail('Not found', 404);
+}
+
+// Pages when no family is chosen yet: the Branch landing page, sign-up, and the join and organizer pages unbranded.
+function lobbyPage(path) {
+  const names = { ...NAME_DEFAULTS, named: false, platform: true };
+  if (path === '/' || path === '/index.html') return new Response(fillNames(landingHtml, names), { headers: { 'content-type': 'text/html; charset=utf-8', ...PAGE_HEADERS } });
+  const page = PAGES[path];
+  if (page && page[1].startsWith('text/html')) return new Response(fillNames(page[0], names), { headers: { 'content-type': page[1], ...PAGE_HEADERS } });
+  // Shared files that belong to no family: the stylesheet, scripts, icons and the plain home-screen manifest.
+  if (page) return new Response(page[0], { headers: { 'content-type': page[1], ...(page[2] ? ICON_HEADERS : PAGE_HEADERS) } });
+  return null;
+}
+
+export async function platformFetch(request, env) {
+  const url = new URL(request.url), path = url.pathname, method = request.method;
+  try {
+    await directory(env);
+    // nothing from outside may speak for the front door
+    const headers = new Headers(request.headers);
+    for (const k of [...headers.keys()]) if (k.startsWith('x-branch-')) headers.delete(k);
+
+    if (path.startsWith('/api/platform/')) return await platformApi(request, env, path);
+    if (path === '/start' && (method === 'GET' || method === 'HEAD')) return new Response(method === 'HEAD' ? null : startHtml, { headers: { 'content-type': 'text/html; charset=utf-8', ...PAGE_HEADERS } });
+    if (path === '/manifest.webmanifest' && !url.searchParams.get('f') && !readCookie(request, 'fid')) {
+      const page = PAGES[path]; return new Response(page[0], { headers: { 'content-type': page[1], ...PAGE_HEADERS } });
+    }
+
+    // Which family? A link's ?f=, else this phone's fid cookie; joining with a code finds it from the code.
+    const fromLink = url.searchParams.get('f');
+    let fid = FID_RE.test(fromLink || '') ? fromLink : readCookie(request, 'fid');
+    if (!FID_RE.test(fid || '')) fid = null;
+    let setFid = fid && fid === fromLink;
+    if (path === '/api/join' && method === 'POST') {
+      if (await tooMany(env, 'join:' + clientKey(request), 15)) return fail('Too many tries. Wait a few minutes and try again.', 429);
+      const b = await request.clone().json().catch(() => ({}));
+      const row = await env.PLATFORM.prepare('SELECT family_id FROM join_codes WHERE code=?').bind(normalizeCode(b.code)).first();
+      if (!row) return fail('That code didn’t match. Check the card and try again.', 403);
+      fid = row.family_id; setFid = true;
+    }
+    // An organizer's sign-in counts only for a family they organize.
+    let organizer = false;
+    const auth = request.headers.get('authorization') || '';
+    if (auth.startsWith('Bearer ')) {
+      const account = await organizerFor(env, auth.slice(7));
+      if (account) {
+        if (!fid) { const m = await env.PLATFORM.prepare("SELECT family_id FROM memberships WHERE account_id=? AND role='organizer' ORDER BY created_at LIMIT 1").bind(account).first(); if (m) { fid = m.family_id; setFid = true; } }
+        if (fid) organizer = !!(await env.PLATFORM.prepare("SELECT 1 FROM memberships WHERE account_id=? AND family_id=? AND role='organizer'").bind(account, fid).first());
+      }
+    }
+    if (fid && !(await env.PLATFORM.prepare('SELECT 1 FROM families WHERE id=?').bind(fid).first())) fid = null;
+    if (!fid) {
+      if (method === 'GET' || method === 'HEAD') { const p = lobbyPage(path); if (p) return p; }
+      if (path === '/api/me') return json({ member: false, admin: false, person: null, name: null, olive: false, platform: true });
+      if (path.startsWith('/api/') || path.startsWith('/_blob/')) return fail('Open your family’s link, or join with your family code, first.', 401);
+      return Response.redirect(url.origin + '/', 302);
+    }
+    headers.set('x-branch-family', fid);
+    if (organizer) headers.set('x-branch-organizer', '1');
+    let res = await silo(env, fid).fetch(new Request(request, { headers }));
+    if (setFid) { res = new Response(res.body, res); res.headers.append('set-cookie', fidCookie(fid)); }
+    return res;
+  } catch (err) {
+    return fail(err && err.message ? err.message : 'Something went wrong.', 500);
+  }
+}

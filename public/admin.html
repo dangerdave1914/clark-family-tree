@@ -53,7 +53,9 @@ body{font-size:17px}
   <p class="lede noprint">Check what the family sends in, bring in a tree you already have, and share the join card.</p>
 
   <form id="login" class="card hidden noprint">
-    <label class="big" for="tok">Organizer password</label>
+    <div id="emailRow" class="hidden"><label class="big" for="email">Email</label>
+    <input id="email" type="email" class="field" autocomplete="email"></div>
+    <label class="big" for="tok" id="tokLabel">Organizer password</label>
     <input id="tok" type="password" class="field" autocomplete="current-password">
     <label class="hint"><input type="checkbox" id="remember"> Remember on this device</label>
     <p id="lerr" class="error hidden" role="alert"></p>
@@ -221,10 +223,17 @@ async function start(){
   $('#joinUrl').textContent=location.host+'/join';$('#joinCode').textContent=j.code||'(not set)';
   if(window.QRCode&&j.code){$('#qr').innerHTML='';new QRCode($('#qr'),{text:j.url,width:240,height:240,correctLevel:QRCode.CorrectLevel.M});}
   load();history();if(window.TREE&&!TREE.named)nameCard('');}
+const PLATFORM=!!(window.TREE&&TREE.platform);
+if(PLATFORM){$('#emailRow').classList.remove('hidden');$('#tokLabel').textContent='Password';$('#login').insertAdjacentHTML('beforeend','<p class="hint" style="margin-top:12px">New here? <a href="/start">Start your family’s tree</a></p>');}
+$('#login').addEventListener('submit',async e=>{if(!PLATFORM)return;e.preventDefault();e.stopImmediatePropagation();
+  try{const r=await fetch('/api/platform/login',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify({email:$('#email').value,password:$('#tok').value})});
+    const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'That didn’t work.');
+    try{sessionStorage.setItem(KEY,d.token);if($('#remember').checked)localStorage.setItem(KEY,d.token);}catch(_){}location.reload();}
+  catch(err){$('#lerr').textContent=err.message;$('#lerr').classList.remove('hidden');}});
 $('#login').addEventListener('submit',async e=>{e.preventDefault();token=$('#tok').value.trim();
   try{await api('/api/admin/check');try{sessionStorage.setItem(KEY,token);if($('#remember').checked)localStorage.setItem(KEY,token);}catch(_){}start();}
   catch(err){$('#lerr').textContent='That password didn’t match.';$('#lerr').classList.remove('hidden');}});
-$('#signout').onclick=()=>{try{sessionStorage.removeItem(KEY);localStorage.removeItem(KEY);}catch(_){}location.reload();};
+$('#signout').onclick=()=>{if(PLATFORM&&token)fetch('/api/platform/logout',{method:'POST',headers:{authorization:'Bearer '+token}}).catch(()=>{});try{sessionStorage.removeItem(KEY);localStorage.removeItem(KEY);}catch(_){}location.reload();};
 if(token)start();else $('#login').classList.remove('hidden');
 </script>
 </body>

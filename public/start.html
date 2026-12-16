@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<meta name="robots" content="noindex">
+<title>Start your family’s tree · Branch</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#2b241d;--paper:#f7f2e7;--brass:#b08d57;--oak:#1f3a2e;--muted:#655e53;--line:#d8c9b1}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.5 Inter,system-ui,sans-serif;color:var(--ink);background:#efe7d6}
+main{max-width:480px;margin:0 auto;padding:30px 20px 60px}
+a{color:var(--oak)}
+h1{font:600 clamp(36px,8vw,46px)/1.05 'Cormorant Garamond',Georgia,serif;margin:14px 0 6px}
+.lede{font:italic 20px/1.4 'Cormorant Garamond',Georgia,serif;color:var(--muted);margin:0 0 20px}
+form{background:var(--paper);border:1px solid var(--line);border-left:3px solid var(--brass);border-radius:3px;padding:20px}
+label{display:block;font-weight:600;margin:14px 0 4px}label:first-child{margin-top:0}
+.hint{font-size:14px;color:var(--muted);margin:2px 0 0}
+input{width:100%;font:17px Inter,system-ui,sans-serif;padding:12px;border:1px solid var(--line);border-radius:3px;background:#fffdf8;color:var(--ink)}
+button{width:100%;margin-top:20px;font:600 18px Inter,system-ui,sans-serif;padding:14px;border:0;border-radius:3px;background:var(--oak);color:#f7f2e7;cursor:pointer}
+button:disabled{opacity:.6}
+.error{color:#9a2d22;margin:12px 0 0}
+ol{padding-left:20px;margin:18px 0 0;color:var(--muted);font-size:15.5px}
+</style>
+</head>
+<body>
+<main>
+  <a href="/">← Branch</a>
+  <h1>Start your family’s tree</h1>
+  <p class="lede">You’ll be the organizer: the person who sets up the tree and invites the family.</p>
+  <form id="f">
+    <label for="name">Your name</label><input id="name" autocomplete="name" required maxlength="80">
+    <label for="email">Email</label><input id="email" type="email" autocomplete="email" required>
+    <p class="hint">You sign in with this. We don’t share it.</p>
+    <label for="pw">Password</label><input id="pw" type="password" autocomplete="new-password" minlength="10" required>
+    <p class="hint">At least 10 characters.</p>
+    <p class="error" id="err" hidden></p>
+    <button id="go">Create our family’s tree</button>
+  </form>
+  <ol><li>Bring in a tree you already have from Ancestry or MyHeritage, or add people by hand.</li><li>Give your tree its name.</li><li>Invite the family with a code, a printed card or personal links.</li></ol>
+  <p class="hint" style="margin-top:18px">Already have an account? <a href="/admin">Sign in</a></p>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+$('#f').addEventListener('submit',async e=>{e.preventDefault();const b=$('#go');b.disabled=true;b.textContent='Setting up…';$('#err').hidden=true;
+  try{const r=await fetch('/api/platform/signup',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify({name:$('#name').value,email:$('#email').value,password:$('#pw').value})});
+    const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'That didn’t work. Try again.');
+    try{localStorage.setItem('clarkTreeAdmin',d.token);sessionStorage.setItem('clarkTreeAdmin',d.token);}catch(_){}
+    location.href='/admin?welcome=1';}
+  catch(err){$('#err').textContent=err.message;$('#err').hidden=false;b.disabled=false;b.textContent='Create our family’s tree';}});
+</script>
+</body>
+</html>

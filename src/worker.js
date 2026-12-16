@@ -31,7 +31,7 @@ import iconMask from '../public/icons/maskable-512.png';
 import iconApple from '../public/icons/apple-touch-icon.png';
 import icon32 from '../public/icons/favicon-32.png';
 
-const PAGES = {
+export const PAGES = {
   '/': [indexHtml, 'text/html; charset=utf-8'], '/index.html': [indexHtml, 'text/html; charset=utf-8'],
   '/join': [joinHtml, 'text/html; charset=utf-8'], '/join.html': [joinHtml, 'text/html; charset=utf-8'],
   // The way into Olive (signed in as you). /estate and the old /plan address land on Olive's estate help.
@@ -50,12 +50,12 @@ const PAGES = {
   '/icons/maskable-512.png': [iconMask, 'image/png', true], '/icons/apple-touch-icon.png': [iconApple, 'image/png', true],
   '/apple-touch-icon.png': [iconApple, 'image/png', true], '/favicon.ico': [icon32, 'image/png', true], '/icons/favicon-32.png': [icon32, 'image/png', true],
 };
-const ICON_HEADERS = { 'cache-control': 'public, max-age=604800', 'x-content-type-options': 'nosniff' };
-const PAGE_HEADERS = { 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-robots-tag': 'noindex' };
+export const ICON_HEADERS = { 'cache-control': 'public, max-age=604800', 'x-content-type-options': 'nosniff' };
+export const PAGE_HEADERS = { 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-robots-tag': 'noindex' };
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
-const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...headers } });
-const fail = (message, status = 400) => json({ error: message }, status);
+export const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...headers } });
+export const fail = (message, status = 400) => json({ error: message }, status);
 const newId = (prefix) => `${prefix}-${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`;
 
 const PERSON_FIELDS = ['first', 'middle', 'last', 'suffix', 'nick', 'born', 'died', 'notes', 'verify', 'photo'];
@@ -69,20 +69,20 @@ const STAGES = new Set(['baby', 'child', 'teen', 'school', 'young', 'wedding', '
 const MAX_GALLERY_BATCH = 24;
 
 // ---------- auth helpers ----------
-async function hmacHex(secret, message) {
+export async function hmacHex(secret, message) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message));
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
-function safeEqual(a, b) {
+export function safeEqual(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
-const normalizeCode = (c) => String(c || '').trim().toUpperCase().replace(/[\s-]/g, '');
-async function memberCookieValue(env) { return hmacHex(normalizeCode(env.FAMILY_CODE), 'clark-family-member-v1'); }
-function readCookie(request, name) {
+export const normalizeCode = (c) => String(c || '').trim().toUpperCase().replace(/[\s-]/g, '');
+export async function memberCookieValue(env) { return hmacHex(normalizeCode(env.FAMILY_CODE), 'clark-family-member-v1'); }
+export function readCookie(request, name) {
   const raw = request.headers.get('cookie') || '';
   for (const part of raw.split(';')) {
     const [k, ...v] = part.trim().split('=');
@@ -137,8 +137,8 @@ const separateAppJar = (ua) => /iPhone|iPad|iPod|Macintosh/.test(ua || '') && !/
 
 // ---------- personal sign-in ----------
 const INVITE_DAYS = 14;
-const sha256 = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
-const randomToken = () => { const b = crypto.getRandomValues(new Uint8Array(24)); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+export const sha256 = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+export const randomToken = () => { const b = crypto.getRandomValues(new Uint8Array(24)); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 // Which person on the tree this phone is signed in as, or null.
 async function whoAmI(request, env) {
   const c = readCookie(request, 'who');
@@ -610,20 +610,20 @@ async function adminWrite(env, op) {
 }
 
 // ---------- the family's own name for its tree (organizer sets it in Settings, or after an import) ----------
-const NAME_DEFAULTS = { name: 'Our Family Tree', short: 'Branch', family: '' };
+export const NAME_DEFAULTS = { name: 'Our Family Tree', short: 'Branch', family: '' };
 async function treeNames(env) {
   const out = { ...NAME_DEFAULTS };
   try { for (const r of (await env.DB.prepare("SELECT key,value FROM settings WHERE key IN ('name','short','family')").all()).results) if (r.value) out[r.key] = r.value; } catch (e) {}
   return out;
 }
-const htmlEsc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function fillNames(html, n) {
-  const data = JSON.stringify({ name: n.name, short: n.short, family: n.family, named: !!n.named }).replace(/</g, '\\u003c');
+export const htmlEsc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export function fillNames(html, n) {
+  const data = JSON.stringify({ name: n.name, short: n.short, family: n.family, named: !!n.named, platform: !!n.platform }).replace(/</g, '\\u003c');
   return html.replaceAll('{{TREE_NAME}}', htmlEsc(n.name)).replaceAll('{{TREE_SHORT}}', htmlEsc(n.short)).replace('<head>', `<head>\n<script>window.TREE=${data};</script>`);
 }
 async function manifestFor(env, start) {
   const n = await treeNames(env), m = JSON.parse(manifestJson);
-  m.name = n.name; m.short_name = n.short; if (start) m.start_url = start;
+  m.name = n.name; m.short_name = n.short; if (start) m.start_url = start; else if (env.FAMILY_ID) m.start_url = '/?f=' + env.FAMILY_ID;
   return m;
 }
 
@@ -701,8 +701,10 @@ async function undoImport(env, id) {
 }
 
 // ---------- router ----------
-export default {
-  async fetch(request, env) {
+// One family's tree: everything below runs against env.DB (that family's database) and the family's own settings.
+// Single-family deployments call it directly; the multi-family platform (src/platform.js) calls it inside each family's store.
+export async function handleFamily(request, env) {
+  {
     const url = new URL(request.url);
     const path = url.pathname;
     const method = request.method;
@@ -911,7 +913,7 @@ export default {
           if (!p) return fail('That person is no longer on the tree.', 404);
           const t = randomToken(), now = Date.now();
           await env.DB.prepare('INSERT INTO invites (token_hash,person,created_at,expires_at,used_at) VALUES (?,?,?,?,NULL)').bind(await sha256(t), p.id, now, now + INVITE_DAYS * 864e5).run();
-          return json({ ok: true, url: `${url.origin}/me?t=${t}`, name: fullName(p), days: INVITE_DAYS });
+          return json({ ok: true, url: `${url.origin}/me?t=${t}${env.FAMILY_ID ? '&f=' + env.FAMILY_ID : ''}`, name: fullName(p), days: INVITE_DAYS });
         }
         if (path === '/api/admin/signin-status' && method === 'GET') {
           const id = url.searchParams.get('person');
@@ -986,12 +988,13 @@ export default {
       }
       // A home-screen app on iPhone starts with the address in its manifest; a personal manifest carries this phone's sign-in into it.
       if (path === '/manifest.webmanifest' && method === 'GET' && HANDOFF_RE.test(url.searchParams.get('h') || '')) {
-        const m = await manifestFor(env, '/?h=' + url.searchParams.get('h'));
+        const m = await manifestFor(env, '/?h=' + url.searchParams.get('h') + (env.FAMILY_ID ? '&f=' + env.FAMILY_ID : ''));
         return new Response(JSON.stringify(m), { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
       }
       if (path === '/manifest.webmanifest' && (method === 'GET' || method === 'HEAD')) return new Response(method === 'HEAD' ? null : JSON.stringify(await manifestFor(env)), { headers: { 'content-type': 'application/manifest+json', ...PAGE_HEADERS } });
       const isHtml = page && page[1].startsWith('text/html');
       const names = isHtml ? await treeNames(env) : null;
+      if (names) names.platform = !!env.FAMILY_ID;
       if (names) { const set = await env.DB.prepare("SELECT 1 AS x FROM settings WHERE key='name'").first().catch(() => null); names.named = !!set; }
       if (page && method === 'GET' && page[1].startsWith('text/html') && separateAppJar(request.headers.get('user-agent'))) {
         const h = await makeHandoff(request, env, true);
@@ -1002,5 +1005,11 @@ export default {
     } catch (err) {
       return fail(err && err.message ? err.message : 'Something went wrong.', 500);
     }
-  },
+  }
+}
+
+import { platformFetch, Family } from './platform.js';
+export { Family };
+export default {
+  fetch(request, env) { return env.FAMILIES ? platformFetch(request, env) : handleFamily(request, env); },
 };

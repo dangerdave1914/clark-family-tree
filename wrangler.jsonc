@@ -5,7 +5,7 @@
   "main": "src/worker.js",
   "compatibility_date": "2025-09-01",
   "rules": [
-    { "type": "Text", "globs": ["**/*.html", "**/*.css", "**/public/*.js", "**/*.webmanifest"], "fallthrough": false },
+    { "type": "Text", "globs": ["**/*.html", "**/*.css", "**/public/*.js", "**/*.webmanifest", "**/migrations/*.sql"], "fallthrough": false },
     { "type": "Data", "globs": ["**/*.png"], "fallthrough": false }
   ],
   "d1_databases": [
@@ -22,15 +22,17 @@
   "assets": { "directory": "./static" },
   "keep_vars": true,
   "observability": { "enabled": true },
-  // Other families' copies of Branch: same code, their own Worker, database and family code.
-  // Deploy one with:  npx wrangler deploy --env self   (Cloudflare: a second Worker from this repo, deploy command as above)
+  // Branch as a platform: many families in one app, each in its own private store (a Durable Object), plus a small
+  // directory of families, join codes and organizer accounts. No per-family setup in Cloudflare.
+  // Deploy with:  npx wrangler deploy --env platform
   "env": {
-    "self": {
-      "name": "branch-self",
-      "vars": { "TREE_ID": "self" },
+    "platform": {
+      "name": "branch",
       "d1_databases": [
-        { "binding": "DB", "database_name": "branch-self", "database_id": "d5e75211-b964-4177-aacf-09cce1e83dd0", "migrations_dir": "migrations" }
-      ]
+        { "binding": "PLATFORM", "database_name": "branch-platform", "database_id": "6738e344-eb42-4e5d-849e-64aa9bda31c9" }
+      ],
+      "durable_objects": { "bindings": [{ "name": "FAMILIES", "class_name": "Family" }] },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Family"] }]
     }
   }
 }
