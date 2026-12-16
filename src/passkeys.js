@@ -107,7 +107,7 @@ export async function passkeyRoute(request, env, h) {
     const p = me ? await h.getPerson(env, me) : null;
     const handle = `${env.FAMILY_ID || env.TREE_ID || 'family'}.${me || 'm' + randomId().slice(0, 12)}`.slice(0, 64);
     const options = await generateRegistrationOptions({
-      rpName: names.short || 'Branch', rpID,
+      rpName: names.short || 'OneClade', rpID,
       userName: p ? `${h.fullName(p)} · ${names.short}` : `${names.short} family member`,
       userDisplayName: p ? h.fullName(p) : `${names.short} family member`,
       userID: new TextEncoder().encode(handle),

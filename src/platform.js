@@ -260,7 +260,7 @@ export async function platformFetch(request, env) {
       if (ch) await env.PLATFORM.prepare('DELETE FROM pk_challenges WHERE id=?').bind(ch.id).run();
       if (!ch || ch.expires_at < Date.now()) return fail('That took too long. Tap the button again.', 400);
       const pfid = familyFromUserHandle(b.response && b.response.response && b.response.response.userHandle);
-      if (!pfid || !(await env.PLATFORM.prepare('SELECT 1 FROM families WHERE id=?').bind(pfid).first())) return json({ error: 'This passkey isn’t for a family on Branch. Use your family code instead.', code: 'unknown-passkey' }, 404);
+      if (!pfid || !(await env.PLATFORM.prepare('SELECT 1 FROM families WHERE id=?').bind(pfid).first())) return json({ error: 'This passkey isn’t for a family on OneClade. Use your family code instead.', code: 'unknown-passkey' }, 404);
       headers.set('x-branch-family', pfid);
       headers.set('x-branch-internal', '1');
       headers.set('x-branch-challenge', ch.challenge);

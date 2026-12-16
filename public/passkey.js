@@ -1,4 +1,4 @@
-// Branch passkeys, the phone side. Every function here must be started by a tap (phones allow one passkey prompt per tap).
+// OneClade passkeys, the phone side. Every function here must be started by a tap (phones allow one passkey prompt per tap).
 //   BranchPasskey.supported()  -> true when this browser can save and use passkeys
 //   BranchPasskey.inAppBrowser() -> true inside Facebook, Instagram and similar apps, where passkeys don't work
 //   BranchPasskey.save()       -> saves a passkey for this phone's sign-in (family, or you personally)

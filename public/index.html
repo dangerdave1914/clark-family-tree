@@ -553,7 +553,7 @@ html.calm #ambient,html.calm #intro .fx{display:none}
     <button class="plate soon" data-go-launch="vault" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5 12 4l8 3.5V19H4Z M8 19v-6h8v6 M8 10h8"/></svg><b>Document Vault</b><span>Deeds, wills, papers</span></button>
     <button class="plate soon" data-go-launch="assets" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5M10 20v-5h4v5"/></svg><b>Assets</b><span>What you own and where</span></button>
     <a class="plate" href="/olive?to=plan-file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20c2-6 6-12 14-16-1 6-5 11-11 12l-3 4Zm3-4 4-4"/></svg><b>Wishes &amp; Will</b><span>Private, in Olive</span></a>
-    <button class="plate howtoPlate" data-go-launch="howto" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5Z"/></svg><b>How to use Branch</b><span>A three-minute video tour</span></button>
+    <button class="plate howtoPlate" data-go-launch="howto" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5Z"/></svg><b>How to use OneClade</b><span>A three-minute video tour</span></button>
     <div class="fx" id="launchFx" aria-hidden="true"></div>
   </nav>
   <div class="dots" id="launchDots" role="tablist" aria-label="Choose a part of the collection"></div>
@@ -595,7 +595,7 @@ const PALETTE=['#5f9d52','#86bd68','#d98fa0','#7aa7c7','#c9a24a','#9a7bc0'];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let db=null,user=null,assets=null,canAdmin=false,canWrite=null,myId=null;
-window.TREE=window.TREE||{name:document.title,short:'Branch',family:'',named:true};
+window.TREE=window.TREE||{name:document.title,short:'OneClade',family:'',named:true};
 try{if(localStorage.getItem('clarkCalm')==='1')document.documentElement.classList.add('calm');}catch(e){}
 let ME=null; /* the tree person this phone is signed in as (personal link), if any */
 let PKS={mine:0,fresh:false}; /* this person's passkeys: how many, and whether one was used in the last 15 minutes */
@@ -2397,7 +2397,7 @@ const HOWTO_SEEN='branchHowtoSeen';
 try{if(localStorage.getItem(HOWTO_SEEN)==='1'){const hp=document.querySelector('#launch .howtoPlate');if(hp)hp.remove();}}catch(e){}
 // "Watched" means it played to the end or past three quarters; closing it early keeps it in the carousel.
 function playHowto(){
-  modal(`<h2>How to use Branch</h2><p class="lede">A three-minute tour of every part of the app.</p>
+  modal(`<h2>How to use OneClade</h2><p class="lede">A three-minute tour of every part of the app.</p>
     <video class="howtoVid" controls playsinline autoplay preload="metadata" poster="/media/branch-how-to.jpg" src="/media/branch-how-to.mp4"></video>
     <div class="actions"><a class="btn" href="/how-to">Read the guide instead</a><button class="btn primary" type="button" data-cancel>Done</button></div>`);
   $('#mbox').classList.add('vidBox');

@@ -619,7 +619,7 @@ async function adminWrite(env, op) {
 }
 
 // ---------- the family's own name for its tree (organizer sets it in Settings, or after an import) ----------
-export const NAME_DEFAULTS = { name: 'Our Family Tree', short: 'Branch', family: '' };
+export const NAME_DEFAULTS = { name: 'Our Family Tree', short: 'OneClade', family: '' };
 async function treeNames(env) {
   const out = { ...NAME_DEFAULTS };
   try { for (const r of (await env.DB.prepare("SELECT key,value FROM settings WHERE key IN ('name','short','family')").all()).results) if (r.value) out[r.key] = r.value; } catch (e) {}
