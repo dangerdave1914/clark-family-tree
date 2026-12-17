@@ -27,7 +27,9 @@ const say=(h,p,btn)=>{S.innerHTML=`<h2>${h}</h2><p>${p}</p>${btn||''}`;};
   let me={};try{const r=await fetch('/api/me',{credentials:'same-origin'});me=await r.json();}catch(e){}
   if(!me.member){location.href='/join?next='+encodeURIComponent(location.pathname);return;}
   if(!me.olive){say('Olive is almost ready','<b>Olive</b> is your private space for planning what passes down and getting estate help — only you (and, for estate requests, the Olive team) can see what you put there, never the family organizer. It hasn’t been switched on for this family yet. Please check back soon.','<a class="go secondary" href="/">Back to the tree</a>');return;}
-  if(!me.person){say('Olive is personal','Olive plans around <b>your</b> place in the family, so this phone needs to be signed in as you. Ask the family organizer for your <b>personal sign-in link</b>, open it on this phone, then come back here.','<a class="go secondary" href="/">Back to the tree</a>');return;}
+  if(!me.person){
+    if(me.link&&me.link.pending){say('Almost there','You’ve put yourself on the tree. Once the family organizer approves it, this phone opens as you and Olive opens with your passkey.','<a class="go secondary" href="/">Back to the tree</a>');return;}
+    say('Olive is personal','Olive plans around <b>your</b> place in the family, so first tell the tree which person is you. Put in your name: if you’re already on the tree, you’ll pick yourself; if not, you’ll be added. Your passkey gets tied to you once the family organizer approves it.','<a class="go" href="/add">This is me — find or add myself</a><a class="go secondary" href="/">Back to the tree</a>');return;}
   go();
 })();
 // Olive holds your estate plans, so it opens only after your passkey (Face ID, a fingerprint or the phone's PIN).

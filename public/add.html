@@ -15,6 +15,7 @@
 <meta name="robots" content="noindex">
 <title>Add yourself · {{TREE_NAME}}</title>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="/passkey.js"></script>
 <script>(function(){var t=null;try{t=localStorage.getItem('clarkTheme');}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;})();try{var z=parseFloat(localStorage.getItem('oneTextSize'));if(z>=.8&&z<=1.6)document.documentElement.style.setProperty('--tz',z);}catch(e){}</script>
 <link rel="stylesheet" href="/family.css">
 </head>
@@ -254,6 +255,7 @@ const screens=[
   wire:()=>{$('#send').onclick=send;}},
  {id:'done',html:()=>`<h2>Thank you${st.helper?'':', '+esc(st.first)}!</h2>
    <p class="big" style="font-weight:400">${esc(st.first)} will appear on the tree once the family organizer checks it.</p>
+   ${!st.helper&&LINKED?`<p class="hint">Your passkey is saved with this. Once the organizer approves you, this phone opens as you, and Olive and your private plans open with your passkey: Face ID, a fingerprint or your phone’s PIN.</p>`:''}
    <button class="go" id="again">Add another person</button><a class="go secondary" href="/">See the family tree</a>`,
   wire:()=>{$('#again').onclick=()=>{const keepHelper=st.helper,hn=st.helperName;st=blank();st.helper=keepHelper;st.helperName=hn;go(keepHelper?2:0);};}},
 ];
@@ -272,8 +274,19 @@ function alertMsg(m){let e=$('#screen .error');if(!e){e=document.createElement('
 
 async function upload(blob){if(!blob)return null;const r=await fetch('/api/photos',{method:'POST',headers:{'content-type':blob.type||'image/jpeg'},body:blob,credentials:'same-origin'});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'The photo didn’t upload.');return d.id;}
-async function send(){const b=$('#send');b.disabled=true;b.textContent='Sending…';$('#err').classList.add('hidden');
+// "This is me": someone adding themselves on a phone that isn't signed in as anyone yet saves a passkey first.
+// The organizer's approval then ties that passkey to them, so Olive and their private plans know it's them.
+let ME=null,LINKED=false;
+async function send(){const b=$('#send');b.disabled=true;$('#err').classList.add('hidden');
   try{
+    if(!st.helper&&ME&&ME.member&&!ME.person&&ME.link){
+      if(ME.link.ready)LINKED=true;
+      else if(window.BranchPasskey&&BranchPasskey.supported()){
+        b.textContent='Waiting for your phone…';
+        try{await BranchPasskey.save();try{localStorage.setItem('branchPk','1');}catch(e){}LINKED=true;}catch(e){LINKED=false;}
+      }
+    }
+    b.textContent='Sending…';
     const photo=await upload(st.photo),kphoto=await upload(st.keep.photo);
     const body={kind:'intake',submitter:st.helper?st.helperName:`${st.first} ${st.last}`.trim(),helper:!!st.helper,
       person:{first:st.first,middle:st.middle,last:st.last,suffix:st.suffix,nick:st.nick,born:st.born,photo},
@@ -286,6 +299,7 @@ async function send(){const b=$('#send');b.disabled=true;b.textContent='Sending�
     go(screens.findIndex(s=>s.id==='done'));
   }catch(e){$('#err').textContent=e.message+' Check the internet connection and tap Send again.';$('#err').classList.remove('hidden');b.disabled=false;b.textContent='Try sending again';}}
 
+fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(m=>{ME=m;}).catch(()=>{});
 (async()=>{const r=await fetch('/api/tree',{credentials:'same-origin'});
   if(r.status===401){location.href='/join?next=/add';return;}
   if(r.ok)tree=await r.json();render();})();

@@ -604,8 +604,8 @@ let PKS={mine:0,fresh:false}; /* this person's passkeys: how many, and whether o
 let PV={me:null,mine:[],toMe:[],family:[]}; /* private plans this phone may see — filtered by the server */
 async function loadPrivate(){try{const r=await fetch('/api/private',{credentials:'same-origin'});if(r.ok)PV=await r.json();}catch(e){}
   if(sel&&$('#drawer').classList.contains('open'))openProfile(sel,true);}
-let OLIVE=false;
-if(window.ClarkTree&&ClarkTree.me)ClarkTree.me().then(m=>{ME=(m&&m.person)||null;OLIVE=!!(m&&m.olive);PKS=(m&&m.passkey)||PKS;loadPrivate();});
+let OLIVE=false,LINK=null,MEMBER=false;
+if(window.ClarkTree&&ClarkTree.me)ClarkTree.me().then(m=>{ME=(m&&m.person)||null;OLIVE=!!(m&&m.olive);LINK=(m&&m.link)||null;MEMBER=!!(m&&m.member);PKS=(m&&m.passkey)||PKS;loadPrivate();});
 let P={},U={},HL={},GL={},SUB={},DS={};
 // Stages of life for gallery photos (keep in step with STAGES in the worker)
 const STAGES=[['baby','Baby'],['child','Childhood'],['teen','Teen years'],['school','School & sports'],['young','Young adult'],['wedding','Wedding'],['family','Raising a family'],['work','Work & service'],['later','Later years'],['other','Other']];
@@ -1223,6 +1223,8 @@ async function signinForm(id){const first=esc(P[id].first||fullName(id));
   $('#siCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#siUrl').value);toast('Link copied.');}catch(e){$('#siUrl').select();}};
   const rv=$('#siRevoke');if(rv)rv.onclick=async()=>{try{await ClarkTree.api('/api/admin/signout-person',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({person:id})});
     toast(`${P[id].first||'They'} is signed out everywhere.`);closeModal();}catch(e){toast(e.message);}};}
+// Signed in with only the family code (or a passkey not tied to anyone yet): sign out all the way, back to the front door.
+async function signOutAll(){try{await fetch('/api/signout-me?all=1',{method:'POST',credentials:'same-origin'});}catch(e){}location.href='/join';}
 async function signOutMe(){try{await fetch('/api/signout-me',{method:'POST',credentials:'same-origin'});}catch(e){}
   ME=null;if(window.ClarkTree)ClarkTree.resetMe();toast('This phone is signed out. You can still see the tree.');closeDrawer&&closeDrawer();}
 function removeForm(id){modal(`<form><h2>Remove ${esc(fullName(id))}?</h2><p class="lead">This takes them off the tree. Their children stay, connected to the other parent if one is recorded. This can’t be undone.</p>
@@ -2456,7 +2458,8 @@ function openSettings(){const night=document.documentElement.dataset.theme==='da
       <button type="button" class="btn" id="setTreeSave">Save the name</button></div></div>`:''}
     <div class="setRow"><div><b>How to use</b><span>A three-minute video, or a short written guide to every part of the app</span></div><div class="setBtns"><button type="button" class="btn" data-set-act="video">Watch the video</button><button type="button" class="btn" data-set-act="howto">Read the guide</button></div></div>
     ${window.BranchPasskey&&BranchPasskey.supported()?`<div class="setRow"><div><b>Passkey</b><span>${pkSaved()?'Saved. Face ID or a fingerprint gets you in on any of your phones.':'Sign in with Face ID or a fingerprint instead of the family code, on any of your phones.'}</span></div>${pkSaved()?'<span class="setOk">✓ Saved</span>':'<button type="button" class="btn" data-set-act="passkey">Save a passkey</button>'}</div>`:''}
-    ${canInstall||ME?`<div class="setRow setPhone"><div><b>This phone</b></div><div class="setBtns">${canInstall?'<button type="button" class="btn" data-set-act="install">Put the app on your home screen</button>':''}${ME?'<button type="button" class="btn" data-set-act="signout">Sign out of this phone</button>':''}</div></div>`:''}
+    ${!ME&&LINK?`<div class="setRow"><div><b>This is me</b><span>${LINK.pending?'You’ve put yourself on the tree. Once the organizer approves it, this phone opens as you and Olive opens with your passkey.':'Tell the tree which person you are, so Olive and your private plans open for you. If you’re already on the tree, you’ll pick yourself; if not, you’ll be added.'}</span></div>${LINK.pending?'<span class="setOk">Waiting for approval</span>':'<a class="btn" href="/add" style="text-decoration:none">Find or add myself</a>'}</div>`:''}
+    ${canInstall||ME||MEMBER?`<div class="setRow setPhone"><div><b>This phone</b></div><div class="setBtns">${canInstall?'<button type="button" class="btn" data-set-act="install">Put the app on your home screen</button>':''}${ME?'<button type="button" class="btn" data-set-act="signout">Sign out of this phone</button>':MEMBER?'<button type="button" class="btn" data-set-act="signoutAll">Sign out of this phone</button>':''}</div></div>`:''}
     <div class="actions"><button class="btn primary" type="button" data-cancel>Done</button></div>`);
   $('#mbox').classList.add('settings');
   const tzIn=$('#setTz');if(tzIn)tzIn.addEventListener('input',()=>{const z=Math.min(1.6,Math.max(.8,parseFloat(tzIn.value)||1.2));
@@ -2466,7 +2469,7 @@ function openSettings(){const night=document.documentElement.dataset.theme==='da
     if(k==='home'){try{localStorage.setItem('clarkHome',v);}catch(e){}}
     else if(k==='theme')setTheme(v,true);
     else if(k==='calm'){document.documentElement.classList.toggle('calm',v==='1');try{localStorage.setItem('clarkCalm',v);}catch(e){}}}));
-  $('#mbox').querySelectorAll('[data-set-act]').forEach(b=>b.addEventListener('click',()=>{closeModal();const a=b.dataset.setAct;if(a==='install')$('#getAppBtn').click();else if(a==='howto')location.href='/how-to';else if(a==='video')setTimeout(playHowto,60);else if(a==='passkey')setTimeout(()=>passkeyStep('save'),60);else signOutMe();}));
+  $('#mbox').querySelectorAll('[data-set-act]').forEach(b=>b.addEventListener('click',()=>{closeModal();const a=b.dataset.setAct;if(a==='install')$('#getAppBtn').click();else if(a==='howto')location.href='/how-to';else if(a==='video')setTimeout(playHowto,60);else if(a==='passkey')setTimeout(()=>passkeyStep('save'),60);else if(a==='signoutAll')signOutAll();else signOutMe();}));
   const sv=$('#setTreeSave');if(sv)sv.onclick=async()=>{const name=$('#setTreeName').value.trim();if(!name){toast('Give the tree a name first.');return;}sv.disabled=true;sv.textContent='Saving…';
     try{await ClarkTree.api('/api/admin/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,short:$('#setTreeShort').value.trim(),family:$('#setTreeFamily').value.trim()})});location.reload();}
     catch(e){toast(e.message||'Could not save the name.');sv.disabled=false;sv.textContent='Save the name';}};}
