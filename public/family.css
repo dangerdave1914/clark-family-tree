@@ -72,3 +72,6 @@ textarea.field{min-height:150px;resize:vertical}
 /* passkeys on the join page */
 .or{text-align:center;margin:16px 0 8px;color:var(--muted);font-style:italic}
 #pkIn .small{text-align:center;margin-top:8px}
+
+/* Text size: a notch large by default (older relatives); Settings → Text size multiplies it (--tz, saved on the phone). */
+.wrap{zoom:calc(1.06 * var(--tz,1.2))}

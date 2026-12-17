@@ -13,7 +13,7 @@
 <meta name="theme-color" content="#f3efe0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141726" media="(prefers-color-scheme: dark)">
 <title>{{TREE_NAME}}</title>
-<script>(function(){var t=null;try{t=localStorage.getItem('clarkTheme');}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;})();</script>
+<script>(function(){var t=null;try{t=localStorage.getItem('clarkTheme');}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;})();try{var z=parseFloat(localStorage.getItem('oneTextSize'));if(z>=.8&&z<=1.6)document.documentElement.style.setProperty('--tz',z);}catch(e){}</script>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -530,7 +530,7 @@ html[data-theme=dark] #intro .dots{background:rgba(8,10,20,.3)}
 #intro .introTheme.settingsBtn{display:grid;place-items:center;padding:0;width:42px;height:42px}
 .mbox.settings{max-width:460px}.mbox.settings h2{font:600 28px var(--display);margin:0 0 6px}
 .setRow{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-top:1px solid var(--border)}
-.setRow b{display:block;font:600 18px var(--display)}.setRow .setOk{font:600 15px var(--display);font-style:normal;color:var(--accent,#3f6b46);white-space:nowrap}.setRow span{display:block;font:italic 14.5px var(--display);color:var(--muted)}
+.setRow b{display:block;font:600 18px var(--display)}.tzWrap{display:flex;align-items:center;gap:10px;min-width:200px}.tzWrap input{flex:1;accent-color:var(--accent,#3f6b46);height:32px}.tzA{font:600 15px var(--display)}.tzA.big{font-size:26px}.setRow .setOk{font:600 15px var(--display);font-style:normal;color:var(--accent,#3f6b46);white-space:nowrap}.setRow span{display:block;font:italic 14.5px var(--display);color:var(--muted)}
 .setSeg{display:flex;border:1px solid var(--brass);border-radius:3px;overflow:hidden;flex:none}
 .setSeg button{font:500 14px Inter,system-ui,sans-serif;background:none;border:0;color:var(--ink);padding:9px 13px;cursor:pointer;min-height:40px}
 .setSeg button+button{border-left:1px solid var(--brass)}
@@ -539,6 +539,8 @@ html[data-theme=dark] #intro .dots{background:rgba(8,10,20,.3)}
 @media(max-width:460px){.setFields{min-width:0;width:100%}}.setBtns{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
 @media(max-width:460px){.setRow{flex-direction:column;align-items:flex-start;gap:8px}.setBtns{align-items:flex-start}}
 html.calm #ambient,html.calm #intro .fx{display:none}
+/* Text size: large by default for older relatives; Settings → Text size multiplies it (--tz). The tree itself zooms with a pinch. */
+#drawer>*,#mbox>*{zoom:calc(1.18 * var(--tz,1.2))}#intro .introtext{zoom:var(--tz,1.2)}
 .howtoVid{display:block;width:auto;max-width:100%;max-height:min(68vh,640px);aspect-ratio:9/16;margin:6px auto 4px;border-radius:10px;border:1px solid var(--border);background:#f1ede2}
 #mbox.vidBox{text-align:center}#mbox.vidBox .lede{margin:0 0 8px}html.calm #intro .dots i{animation:none}
 </style>
@@ -2440,7 +2442,10 @@ const Carousel=(()=>{const nav=$('#launch'),plates=[...nav.querySelectorAll('.pl
 function openSettings(){const night=document.documentElement.dataset.theme==='dark',calm=document.documentElement.classList.contains('calm');
   const canInstall=!$('#getAppBtn').classList.contains('hidden')&&!matchMedia('(display-mode: standalone)').matches;
   const seg=(key,opts,cur)=>`<div class="setSeg" role="group">${opts.map(([v,t])=>`<button type="button" data-set="${key}" data-v="${v}" aria-pressed="${v===cur}">${t}</button>`).join('')}</div>`;
+  const tz=(()=>{try{const z=parseFloat(localStorage.getItem('oneTextSize'));return z>=.8&&z<=1.6?z:1.2;}catch(e){return 1.2;}})();
   modal(`<h2>Settings</h2>
+    <div class="setRow setText"><div><b>Text size</b><span>Slide to make the words bigger or smaller</span></div>
+      <div class="tzWrap"><span class="tzA" aria-hidden="true">A</span><input type="range" id="setTz" min="0.8" max="1.6" step="0.05" value="${tz}" aria-label="Text size"><span class="tzA big" aria-hidden="true">A</span></div></div>
     <div class="setRow"><div><b>Open the app to</b><span>What you see first each time</span></div>${seg('home',[['launch','Welcome page'],['map','Heritage Map']],Home.get())}</div>
     <div class="setRow"><div><b>Look</b><span>Day or night painting</span></div>${seg('theme',[['light','Day'],['dark','Night']],night?'dark':'light')}</div>
     <div class="setRow"><div><b>Moving effects</b><span>Snow, leaves and glints</span></div>${seg('calm',[['0','On'],['1','Off']],calm?'1':'0')}</div>
@@ -2454,6 +2459,8 @@ function openSettings(){const night=document.documentElement.dataset.theme==='da
     ${canInstall||ME?`<div class="setRow setPhone"><div><b>This phone</b></div><div class="setBtns">${canInstall?'<button type="button" class="btn" data-set-act="install">Put the app on your home screen</button>':''}${ME?'<button type="button" class="btn" data-set-act="signout">Sign out of this phone</button>':''}</div></div>`:''}
     <div class="actions"><button class="btn primary" type="button" data-cancel>Done</button></div>`);
   $('#mbox').classList.add('settings');
+  const tzIn=$('#setTz');if(tzIn)tzIn.addEventListener('input',()=>{const z=Math.min(1.6,Math.max(.8,parseFloat(tzIn.value)||1.2));
+    document.documentElement.style.setProperty('--tz',z);try{localStorage.setItem('oneTextSize',String(z));}catch(e){}});
   $('#mbox').querySelectorAll('[data-set]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.set,v=b.dataset.v;
     b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
     if(k==='home'){try{localStorage.setItem('clarkHome',v);}catch(e){}}
