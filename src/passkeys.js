@@ -88,6 +88,27 @@ async function checkAssertion(env, url, response, expectedChallenge) {
   return { row };
 }
 
+
+// ---- "This is me" tickets: this phone holds a passkey that isn't tied to anyone yet ----
+const TICKET_MS = 30 * 864e5;
+async function ticketCookie(env, h, credId) {
+  const t = h.randomToken(), now = Date.now();
+  await env.DB.prepare('DELETE FROM pk_tickets WHERE expires_at < ? OR cred_id = ?').bind(now, credId).run();
+  await env.DB.prepare('INSERT INTO pk_tickets (id_hash,cred_id,created_at,expires_at) VALUES (?,?,?,?)').bind(await h.sha256(t), credId, now, now + TICKET_MS).run();
+  return `pkc=${t}; Path=/; Max-Age=${TICKET_MS / 1000}; HttpOnly; Secure; SameSite=Lax`;
+}
+// The passkey this phone proved it holds (and whether it's tied to someone yet), or null.
+export async function ticketPasskey(request, env, h) {
+  const t = h.readCookie(request, 'pkc');
+  if (!t || t.length > 64) return null;
+  const row = await env.DB.prepare('SELECT k.cred_id, k.person FROM pk_tickets t JOIN passkeys k ON k.cred_id = t.cred_id WHERE t.id_hash=? AND t.expires_at > ?').bind(await h.sha256(t), Date.now()).first();
+  return row || null;
+}
+export async function dropTicket(request, env, h) {
+  const t = h.readCookie(request, 'pkc');
+  if (t && t.length <= 64) await env.DB.prepare('DELETE FROM pk_tickets WHERE id_hash=?').bind(await h.sha256(t)).run();
+}
+
 // Handles /api/passkey/*. Returns a Response, or null when the path is not a passkey route.
 export async function passkeyRoute(request, env, h) {
   const url = new URL(request.url), path = url.pathname;
@@ -132,7 +153,9 @@ export async function passkeyRoute(request, env, h) {
     await env.DB.prepare('INSERT INTO passkeys (cred_id,person,public_key,counter,transports,synced,created_at,last_used) VALUES (?,?,?,?,?,?,?,?)')
       .bind(c.id, me || null, isoBase64URL.fromBuffer(c.publicKey), c.counter, c.transports ? JSON.stringify(c.transports) : null, v.registrationInfo.credentialBackedUp ? 1 : 0, Date.now(), Date.now()).run();
     if (me) { const s = await sessionRow(request, env, h); if (s) await env.DB.prepare('UPDATE sessions SET pk_at=? WHERE id_hash=?').bind(Date.now(), s.id_hash).run(); }
-    return reply({ ok: true, synced: !!v.registrationInfo.credentialBackedUp, personal: !!me });
+    // Not signed in as anyone yet: remember on this phone which passkey it holds, for "This is me".
+    const cookies = me ? [] : [await ticketCookie(env, h, c.id)];
+    return reply({ ok: true, synced: !!v.registrationInfo.credentialBackedUp, personal: !!me }, 200, cookies);
   }
 
   // ---- sign in with a passkey (no code needed) ----
@@ -157,7 +180,7 @@ export async function passkeyRoute(request, env, h) {
       await env.DB.prepare('INSERT INTO sessions (id_hash,person,created_at,last_seen,revoked,pk_at) VALUES (?,?,?,?,0,?)').bind(await h.sha256(sid), p.id, now, now, now).run();
       cookies.push(cookie('who', sid));
       person = p.id; name = h.fullName(p);
-    }
+    } else cookies.push(await ticketCookie(env, h, row.cred_id));   // a passkey not tied to anyone yet: ready for "This is me"
     return reply({ ok: true, person, name }, 200, cookies);
   }
 

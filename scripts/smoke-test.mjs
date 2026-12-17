@@ -293,12 +293,12 @@ r = await fetch(BASE + '/?h=' + persH.token, { redirect: 'manual', headers: { co
 ok(!cookiesOf(r).length, 'opening the app again does not mint new sign-ins');
 const ios = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 let html = await (await fetch(BASE + '/', { headers: { cookie: hollis, 'user-agent': ios } })).text();
-const mh = /manifest\.webmanifest\?h=([^"]+)"/.exec(html);
+const mh = /manifest\.webmanifest\?v=2&h=([^"]+)"/.exec(html);
 ok(mh && mh[1] === persH.token, 'on iPhone the page points to a manifest that carries the sign-in');
 const man = await (await fetch(BASE + '/manifest.webmanifest?h=' + persH.token)).json();
 ok(man.start_url === '/?h=' + persH.token && man.id === '/' && !!man.short_name, 'that manifest opens the app with the handoff');
 html = await (await fetch(BASE + '/', { headers: { cookie: hollis, 'user-agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' } })).text();
-ok(html.includes('<link rel="manifest" href="/manifest.webmanifest">'), 'Android keeps the plain manifest (its app shares Chrome’s sign-in)');
+ok(html.includes('<link rel="manifest" href="/manifest.webmanifest?v=2">'), 'Android keeps the plain manifest (its app shares Chrome’s sign-in)');
 html = await (await fetch(BASE + '/', { headers: { 'user-agent': ios } })).text();
 ok(!html.includes('?h='), 'a stranger’s page carries no handoff');
 await fetch(BASE + '/api/admin/signout-person', { method: 'POST', headers: { ...admin, 'content-type': 'application/json' }, body: JSON.stringify({ person: 'p-ho' }) });

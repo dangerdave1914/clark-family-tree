@@ -558,10 +558,18 @@ async function applyClaim(env, s, submitter) {
   return id;
 }
 
+// "This is me": the relative sent the form from a phone holding a passkey that isn't tied to anyone yet. Approving it
+// ties that passkey to the entry (new, or the existing one they said was them). Never to someone who already has a passkey.
+async function linkIntakePasskey(env, sub, pid) {
+  if (!sub.cred || !pid) return;
+  const has = (await env.DB.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE person=?').bind(pid).first()).n;
+  if (has) return;
+  await env.DB.prepare('UPDATE passkeys SET person=? WHERE cred_id=? AND person IS NULL').bind(pid, sub.cred).run();
+}
 async function approveSubmission(env, sub) {
   const s = JSON.parse(sub.payload);
   const who = sub.submitter || 'a family member';
-  if (sub.kind === 'intake') return applyIntake(env, s, who);
+  if (sub.kind === 'intake') { const pid = await applyIntake(env, s, who); await linkIntakePasskey(env, sub, pid); return pid; }
   if (sub.kind === 'link') { if (s.rel === 'same') throw new Error('Only the organizer can merge duplicates.'); await applyLink(env, s); return s.anchor; }
   if (sub.kind === 'person') { const id = await applyRelative(env, s.rel, s.anchor, s.union, s.data || {}); await approvePhotos(env, [s.data && s.data.photo]); return id; }
   if (sub.kind === 'edit') {
@@ -737,9 +745,30 @@ export async function handleFamily(request, env) {
         return json({ ok: true }, 200, { 'set-cookie': `fam=${v}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax` });
       }
       if (path === '/api/me') {
-        const person = await whoAmI(request, env);
+        let person = await whoAmI(request, env);
+        const member = await isMember(request, env);
+        let link = null, headers = {};
+        if (!person && member) {
+          const t = await ticketPasskey(request, env, PK);
+          if (t && t.person && (await getPerson(env, t.person))) {
+            // The organizer approved "This is me": this phone (which proved it holds that passkey) is now signed in as them.
+            // Their estate still asks for the passkey itself (no pk_at here).
+            const sid = randomToken(), now = Date.now();
+            await env.DB.prepare('INSERT INTO sessions (id_hash,person,created_at,last_seen,revoked) VALUES (?,?,?,?,0)').bind(await sha256(sid), t.person, now, now).run();
+            await dropTicket(request, env, PK);
+            headers = new Headers(JSON_HEADERS);
+            headers.append('set-cookie', `who=${sid}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`);
+            headers.append('set-cookie', 'pkc=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax');
+            person = t.person;
+          } else if (t) {
+            const sub = await env.DB.prepare("SELECT status FROM submissions WHERE cred=? AND kind='intake' ORDER BY created_at DESC LIMIT 1").bind(t.cred_id).first();
+            link = { ready: true, pending: !!(sub && sub.status === 'pending') };
+          } else link = { ready: false, pending: false };
+        }
         const p = person ? await getPerson(env, person) : null;
-        return json({ member: await isMember(request, env), admin: isAdmin(request, env), person, name: p ? fullName(p) : null, olive: oliveConnected(env), passkey: await passkeyStatus(request, env, PK, person) });
+        const body = { member, admin: isAdmin(request, env), person, name: p ? fullName(p) : null, olive: oliveConnected(env), passkey: await passkeyStatus(request, env, PK, person), link };
+        if (headers instanceof Headers) return new Response(JSON.stringify(body), { status: 200, headers });
+        return json(body);
       }
       // A personal link: one use, then this phone is signed in as that relative (and joined to the family).
       if (path === '/api/claim-invite' && method === 'POST') {
@@ -799,7 +828,11 @@ export async function handleFamily(request, env) {
       if (path === '/api/signout-me' && method === 'POST') {
         const c = readCookie(request, 'who');
         if (c) await env.DB.prepare('UPDATE sessions SET revoked=1 WHERE id_hash=?').bind(await sha256(c)).run();
-        return json({ ok: true }, 200, { 'set-cookie': 'who=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax' });
+        const all = url.searchParams.get('all') === '1';   // all the way out: the family code (or a passkey) is needed again
+        if (all) await dropTicket(request, env, PK);
+        const headers = new Headers(JSON_HEADERS);
+        for (const k of all ? ['who', 'fam', 'pkc'] : ['who']) headers.append('set-cookie', `${k}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
+        return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
       }
 
       const member = await isMember(request, env);
@@ -930,8 +963,11 @@ export async function handleFamily(request, env) {
         const submitter = clean(body.submitter, 100);
         const { submitter: _s, by: _b, at: _a, ...payload } = body;
         const id = newId('s');
-        await env.DB.prepare("INSERT INTO submissions (id,kind,payload,submitter,status,created_at) VALUES (?,?,?,?,'pending',?)")
-          .bind(id, body.kind, JSON.stringify(payload), submitter, Date.now()).run();
+        // Someone adding themselves (not for a relative) from a phone with a passkey not tied to anyone yet: carry the passkey.
+        let cred = null;
+        if (body.kind === 'intake' && !body.helper) { const t = await ticketPasskey(request, env, PK); if (t && !t.person) cred = t.cred_id; }
+        await env.DB.prepare("INSERT INTO submissions (id,kind,payload,submitter,status,created_at,cred) VALUES (?,?,?,?,'pending',?,?)")
+          .bind(id, body.kind, JSON.stringify(payload), submitter, Date.now(), cred).run();
         return json({ ok: true, id });
       }
 
@@ -968,7 +1004,7 @@ export async function handleFamily(request, env) {
         if (path === '/api/admin/joinlink') return json({ code: env.FAMILY_CODE || null, url: `${url.origin}/join?code=${encodeURIComponent(env.FAMILY_CODE || '')}` });
         if (path === '/api/admin/submissions' && method === 'GET') {
           const rows = (await env.DB.prepare("SELECT * FROM submissions WHERE status='pending' ORDER BY created_at").all()).results;
-          return json({ submissions: rows.map((r) => ({ id: r.id, kind: r.kind, submitter: r.submitter, at: r.created_at, payload: JSON.parse(r.payload) })) });
+          return json({ submissions: rows.map((r) => ({ id: r.id, kind: r.kind, submitter: r.submitter, at: r.created_at, passkey: !!r.cred, payload: JSON.parse(r.payload) })) });
         }
         const act = path.match(/^\/api\/admin\/submissions\/([\w-]{1,80})\/(approve|decline)$/);
         if (act && method === 'POST') {
@@ -1030,7 +1066,7 @@ export async function handleFamily(request, env) {
       if (names) { const set = await env.DB.prepare("SELECT 1 AS x FROM settings WHERE key='name'").first().catch(() => null); names.named = !!set; }
       if (page && method === 'GET' && page[1].startsWith('text/html') && separateAppJar(request.headers.get('user-agent'))) {
         const h = await makeHandoff(request, env, true);
-        if (h) return new Response(fillNames(page[0], names).replace('<link rel="manifest" href="/manifest.webmanifest">', `<link rel="manifest" href="/manifest.webmanifest?h=${h}">`), { headers: { 'content-type': page[1], ...PAGE_HEADERS, 'cache-control': 'private, no-cache' } });
+        if (h) return new Response(fillNames(page[0], names).replace('<link rel="manifest" href="/manifest.webmanifest?v=2">', `<link rel="manifest" href="/manifest.webmanifest?v=2&h=${h}">`), { headers: { 'content-type': page[1], ...PAGE_HEADERS, 'cache-control': 'private, no-cache' } });
       }
       if (page && (method === 'GET' || method === 'HEAD')) return new Response(method === 'HEAD' ? null : isHtml ? fillNames(page[0], names) : page[0], { headers: { 'content-type': page[1], ...(page[2] ? ICON_HEADERS : PAGE_HEADERS) } });
       return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });
@@ -1041,7 +1077,7 @@ export async function handleFamily(request, env) {
 }
 
 import { platformFetch, Family, OliveGate, issueOlivePass } from './platform.js';
-import { passkeyRoute, estateGate, passkeyStatus } from './passkeys.js';
+import { passkeyRoute, estateGate, passkeyStatus, ticketPasskey, dropTicket } from './passkeys.js';
 // What the passkey module needs from here (passed in, so it stays a separate file).
 const PK = { whoAmI: (r, e) => whoAmI(r, e), isMember: (r, e) => isMember(r, e), memberCookieValue: (e) => memberCookieValue(e), getPerson: (e, id) => getPerson(e, id),
   fullName: (p) => fullName(p), treeNames: (e) => treeNames(e), readCookie: (r, n) => readCookie(r, n), sha256: (t) => sha256(t), randomToken: () => randomToken() };
