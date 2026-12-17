@@ -209,7 +209,7 @@ const screens=[
    ${ms.map(id=>`<button type="button" class="pick ${st.claim===id?'on':''}" data-claim="${esc(id)}">${face(id)}<span><b>${esc(name(id))}${tree.people[id].nick?` “${esc(tree.people[id].nick)}”`:''}</b><small>${esc(whoIs(id))}</small></span></button>`).join('')}
    <button type="button" class="go secondary" id="notMe">${st.helper?'No — none of these':'No — that’s not me'}</button>
    <button class="link" id="back">Back</button>`;},
-  wire:()=>{document.querySelectorAll('[data-claim]').forEach(b=>b.onclick=()=>{st.claim=b.dataset.claim;const p=tree.people[st.claim];if(!st.born&&p.born)st.born=p.born;if(!st.nick&&p.nick)st.nick=p.nick;go(next(step));});
+  wire:()=>{document.querySelectorAll('[data-claim]').forEach(b=>b.onclick=()=>{st.claim=b.dataset.claim;const p=tree.people[st.claim];if(!st.born&&p.born){const y=String(p.born).match(/\d{4}/);if(y)st.born=y[0];}if(!st.nick&&p.nick)st.nick=p.nick;go(next(step));});
     $('#notMe').onclick=()=>{st.claim=null;go(next(step));};}},
  {id:'photo',html:()=>`<h2>Let's take ${W.your} picture</h2><p class="hint">Hold the phone at arm's length, in good light.</p>
    ${st.photoUrl?`<img class="photo-preview" src="${st.photoUrl}" alt="">`:''}
