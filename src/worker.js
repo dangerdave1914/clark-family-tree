@@ -133,7 +133,17 @@ async function claimHandoff(request, env, token) {
 }
 // Olive's address must be a plain web address (https://host), or localhost while developing.
 const oliveUrlOk = (u) => /^https:\/\/[^/\s]+\/?$/.test(String(u || '')) || /^http:\/\/localhost(:\d+)?\/?$/.test(String(u || ''));
-const oliveConnected = (env) => !!(env.OLIVE_SECRET && oliveUrlOk(env.OLIVE_URL));
+// Olive is connected by a shared secret (a single-family deployment), or, on the platform, by a private binding
+// between the two Workers (no secret: Olive redeems one-use passes and reads trees through OneClade's OliveGate).
+const oliveConnected = (env) => oliveUrlOk(env.OLIVE_URL) && !!(env.OLIVE_SECRET || (env.FAMILY_ID && env.PLATFORM));
+// The family's shape for Olive: names, birth/death years, who is whose child and who married whom. Nothing else.
+export async function oliveTreeShape(env) {
+  const people = {}, unions = {};
+  for (const p of (await env.DB.prepare('SELECT id,first,middle,last,suffix,born,died,parent_union FROM people').all()).results)
+    people[p.id] = { first: p.first, middle: p.middle, last: p.last, suffix: p.suffix, born: p.born, died: p.died, parentUnion: p.parent_union };
+  for (const u of (await env.DB.prepare('SELECT id,a,b FROM unions').all()).results) unions[u.id] = { a: u.a, b: u.b };
+  return { treeId: env.TREE_ID || 'clark', people, unions };
+}
 // Safari-family browsers, where a home-screen app starts with empty cookies.
 const separateAppJar = (ua) => /iPhone|iPad|iPod|Macintosh/.test(ua || '') && !/Chrome\/|Chromium|Edg\/|Firefox\//.test(ua || '');
 
@@ -766,11 +776,7 @@ export async function handleFamily(request, env) {
         if (!env.OLIVE_SECRET) return fail('Olive is not connected.', 404);
         const auth = request.headers.get('authorization') || '';
         if (!safeEqual(auth, 'Olive ' + (await hmacHex(env.OLIVE_SECRET, 'tree-read-v1')))) return fail('Not allowed.', 401);
-        const people = {}, unions = {};
-        for (const p of (await env.DB.prepare('SELECT id,first,middle,last,suffix,born,died,parent_union FROM people').all()).results)
-          people[p.id] = { first: p.first, middle: p.middle, last: p.last, suffix: p.suffix, born: p.born, died: p.died, parentUnion: p.parent_union };
-        for (const u of (await env.DB.prepare('SELECT id,a,b FROM unions').all()).results) unions[u.id] = { a: u.a, b: u.b };
-        return json({ treeId: env.TREE_ID || 'clark', people, unions });
+        return json(await oliveTreeShape(env));
       }
       // A five-minute, single-use pass that signs the person this phone is signed in as into Olive.
       if (path === '/api/olive/link' && method === 'GET') {
@@ -779,9 +785,15 @@ export async function handleFamily(request, env) {
         const p = pid ? await getPerson(env, pid) : null;
         if (!p) return fail('Open your personal sign-in link first, so Olive knows it’s you.', 403);
         { const g = await estateGate(request, env, PK, pid); if (g) return g; }
+        const to = ({ 'estate-help': '/estate-help', 'plan-file': '/plan-file' })[url.searchParams.get('to')];
+        const olive = String(env.OLIVE_URL).replace(/\/$/, '');
+        // On the platform: a one-use pass that Olive redeems through the private binding. No shared secret.
+        if (env.FAMILY_ID && env.PLATFORM && !env.OLIVE_SECRET) {
+          const token = await issueOlivePass(env, env.FAMILY_ID, pid, fullName(p), url.origin);
+          return json({ url: `${olive}/enter?p=${token}${to ? '&next=' + encodeURIComponent(to) : ''}` });
+        }
         const body = btoa(JSON.stringify({ aud: 'olive', p: pid, n: fullName(p), t: url.origin, k: env.TREE_ID || 'clark', jti: randomToken(), exp: Date.now() + 5 * 60e3 })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
         const sig = await hmacHex(env.OLIVE_SECRET, 'enter-v1.' + body);
-        const to = ({ 'estate-help': '/estate-help', 'plan-file': '/plan-file' })[url.searchParams.get('to')];
         return json({ url: `${String(env.OLIVE_URL).replace(/\/$/, '')}/enter?t=${body}.${sig}${to ? '&next=' + encodeURIComponent(to) : ''}` });
       }
       if (path === '/api/signout-me' && method === 'POST') {
@@ -1028,12 +1040,12 @@ export async function handleFamily(request, env) {
   }
 }
 
-import { platformFetch, Family } from './platform.js';
+import { platformFetch, Family, OliveGate, issueOlivePass } from './platform.js';
 import { passkeyRoute, estateGate, passkeyStatus } from './passkeys.js';
 // What the passkey module needs from here (passed in, so it stays a separate file).
 const PK = { whoAmI: (r, e) => whoAmI(r, e), isMember: (r, e) => isMember(r, e), memberCookieValue: (e) => memberCookieValue(e), getPerson: (e, id) => getPerson(e, id),
   fullName: (p) => fullName(p), treeNames: (e) => treeNames(e), readCookie: (r, n) => readCookie(r, n), sha256: (t) => sha256(t), randomToken: () => randomToken() };
-export { Family };
+export { Family, OliveGate };
 import { serveMedia } from './media.js';
 export default {
   fetch(request, env) {

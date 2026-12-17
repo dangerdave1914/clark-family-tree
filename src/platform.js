@@ -10,8 +10,9 @@
 // for and whether the sender is that family's organizer.
 import {
   handleFamily, PAGES, PAGE_HEADERS, ICON_HEADERS, json, fail, sha256, randomToken, readCookie, normalizeCode,
-  fillNames, NAME_DEFAULTS, memberCookieValue,
+  fillNames, NAME_DEFAULTS, memberCookieValue, oliveTreeShape,
 } from './worker.js';
+import { WorkerEntrypoint } from 'cloudflare:workers';
 import { generateAuthenticationOptions } from '@simplewebauthn/server';
 import { familyFromUserHandle } from './passkeys.js';
 import m0001 from '../migrations/0001_schema.sql';
@@ -96,6 +97,8 @@ export class Family {
     const code = this.setting('join_code'), secret = this.setting('secret');
     if (!code || !secret || this.setting('family_id') !== fid) return fail('This family isn’t set up.', 404);
     const env = { ...this.env, DB: this.db, FAMILY_CODE: code, ADMIN_TOKEN: secret, TREE_ID: fid, FAMILY_ID: fid };
+    // Olive's read of this family's shape, asked for by OliveGate (the private binding), never from the web.
+    if (url.pathname === '/__branch/olive-tree' && request.headers.get('x-branch-internal') === '1') return json(await oliveTreeShape(env));
     if (url.pathname === '/__branch/welcome' && request.headers.get('x-branch-internal') === '1') {
       return json({ ok: true }, 200, { 'set-cookie': `fam=${await memberCookieValue(env)}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax` });
     }
@@ -117,6 +120,8 @@ const DIRECTORY = [
   'CREATE TABLE IF NOT EXISTS attempts (key TEXT PRIMARY KEY, count INTEGER NOT NULL, window_start INTEGER NOT NULL)',
   // Passkey sign-in starts here, before the family is known; the passkey itself names the family. Five-minute challenges only.
   'CREATE TABLE IF NOT EXISTS pk_challenges (id TEXT PRIMARY KEY, challenge TEXT NOT NULL, expires_at INTEGER NOT NULL)',
+  // Passes into Olive: five minutes, one use, one family and one person. Only hashes are kept.
+  'CREATE TABLE IF NOT EXISTS olive_passes (token_hash TEXT PRIMARY KEY, family_id TEXT NOT NULL, person TEXT NOT NULL, name TEXT, origin TEXT, expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)',
 ];
 let directoryReady = null;
 function directory(env) {
@@ -155,6 +160,39 @@ const newAccountId = () => 'a' + hex(crypto.getRandomValues(new Uint8Array(10)))
 const emailOk = (e) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(e);
 
 function silo(env, fid) { return env.FAMILIES.get(env.FAMILIES.idFromName(fid)); }
+
+// ---------- Olive, for every family ----------
+// OneClade gives a signed-in, passkey-checked person a one-use pass; Olive redeems it through OliveGate, a private
+// entrypoint only another Worker on this account can bind to (it has no web address). No shared secret exists.
+export async function issueOlivePass(env, fid, person, name, origin) {
+  await directory(env);
+  const token = randomToken() + randomToken(), now = Date.now();
+  await env.PLATFORM.prepare('DELETE FROM olive_passes WHERE expires_at < ?').bind(now - 864e5).run();
+  await env.PLATFORM.prepare('INSERT INTO olive_passes (token_hash,family_id,person,name,origin,expires_at,used) VALUES (?,?,?,?,?,?,0)')
+    .bind(await sha256(token), fid, String(person), String(name || '').slice(0, 120), String(origin || ''), now + 5 * 60e3).run();
+  return token;
+}
+export class OliveGate extends WorkerEntrypoint {
+  // A pass works once, for five minutes. Returns who it is for, or null.
+  async redeem(token) {
+    if (!/^[A-Za-z0-9_-]{40,80}$/.test(String(token || ''))) return null;
+    await directory(this.env);
+    const h = await sha256(String(token));
+    const row = await this.env.PLATFORM.prepare('SELECT * FROM olive_passes WHERE token_hash=?').bind(h).first();
+    if (!row || row.used || row.expires_at < Date.now()) return null;
+    const r = await this.env.PLATFORM.prepare('UPDATE olive_passes SET used=1 WHERE token_hash=? AND used=0').bind(h).run();
+    if (!r.meta || r.meta.changes !== 1) return null;
+    return { familyId: row.family_id, person: row.person, name: row.name, origin: row.origin };
+  }
+  // One family's shape (names, years, parents and marriages), for that family's Olive sessions only.
+  async tree(fid) {
+    if (!FID_RE.test(String(fid || ''))) return null;
+    await directory(this.env);
+    if (!(await this.env.PLATFORM.prepare('SELECT 1 FROM families WHERE id=?').bind(fid).first())) return null;
+    const res = await silo(this.env, fid).fetch(new Request(INTERNAL + '/__branch/olive-tree', { headers: { 'x-branch-family': fid, 'x-branch-internal': '1' } }));
+    return res.ok ? res.json() : null;
+  }
+}
 async function siloCall(env, fid, path, body) {
   return silo(env, fid).fetch(new Request(INTERNAL + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-branch-family': fid, 'x-branch-internal': '1' }, body: JSON.stringify(body || {}) }));
 }
