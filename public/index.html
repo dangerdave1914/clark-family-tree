@@ -170,6 +170,7 @@ html[data-theme=dark] .scene{background:linear-gradient(#232b5e 0%,#5a4a8a 38%,#
 #scanBtn{position:fixed;right:16px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:64px;height:64px;border-radius:50%;border:1px solid var(--border);background:var(--paper);color:var(--ink);box-shadow:var(--shadow);font:600 11px Inter,system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 #scanBtn[aria-pressed=true]{background:var(--accent2);color:#fff;border-color:transparent}
 body.intro #scanBtn,body.mode3d #scanBtn{display:none}
+body:has(#drawer.open) #scanBtn,body:has(#modal.open) #scanBtn{display:none}
 #scanLayer{position:fixed;inset:0;z-index:30;touch-action:none;cursor:crosshair}
 #scanLayer[hidden]{display:none}
 #lens{position:absolute;left:0;top:0;width:180px;height:180px;margin:-90px 0 0 -90px;border-radius:50%;overflow:hidden;background:color-mix(in srgb,var(--paper) 88%,transparent);border:3px solid var(--paper);box-shadow:0 10px 34px rgba(30,40,25,.35),inset 0 0 0 1px rgba(0,0,0,.08);will-change:transform;pointer-events:none}
