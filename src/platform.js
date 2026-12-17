@@ -28,11 +28,13 @@ import m0011 from '../migrations/0011_imports.sql';
 import m0012 from '../migrations/0012_settings.sql';
 import m0013 from '../migrations/0013_passkeys.sql';
 import m0014 from '../migrations/0014_passkey_link.sql';
+import m0015 from '../migrations/0015_security.sql';
+import { newJoinCode, orgPasskeys, orgRegisterOptions, orgRegister, orgLoginOptions, orgLogin, orgDeletePasskey } from './security.js';
 import landingHtml from '../public/landing.html';
 import startHtml from '../public/start.html';
 
 // The tree's own migrations, in order (0002 is the Clark family's seed data and never runs in a new family).
-const FAMILY_MIGRATIONS = [[1, m0001], [3, m0003], [4, m0004], [5, m0005], [6, m0006], [7, m0007], [8, m0008], [9, m0009], [10, m0010], [11, m0011], [12, m0012], [13, m0013], [14, m0014]];
+const FAMILY_MIGRATIONS = [[1, m0001], [3, m0003], [4, m0004], [5, m0005], [6, m0006], [7, m0007], [8, m0008], [9, m0009], [10, m0010], [11, m0011], [12, m0012], [13, m0013], [14, m0014], [15, m0015]];
 const FID_RE = /^f[0-9a-f]{20}$/;
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I/L
 const INTERNAL = 'https://family.internal';
@@ -97,7 +99,18 @@ export class Family {
     }
     const code = this.setting('join_code'), secret = this.setting('secret');
     if (!code || !secret || this.setting('family_id') !== fid) return fail('This family isn’t set up.', 404);
-    const env = { ...this.env, DB: this.db, FAMILY_CODE: code, ADMIN_TOKEN: secret, TREE_ID: fid, FAMILY_ID: fid };
+    // The "I'm family" cookie is signed with member_key, which starts as the first code, so a new family code doesn't sign
+    // anyone out; only "sign everyone out" changes it.
+    const memberKey = this.setting('member_key') || code;
+    const env = { ...this.env, DB: this.db, FAMILY_CODE: code, MEMBER_KEY: memberKey, ADMIN_TOKEN: secret, TREE_ID: fid, FAMILY_ID: fid,
+      setFamilyCode: async (newCode, newMemberKey) => {
+        const r = await this.env.PLATFORM.prepare('INSERT OR IGNORE INTO join_codes (code,family_id) VALUES (?,?)').bind(normalizeCode(newCode), fid).run();
+        if (!(r.meta && r.meta.changes === 1)) throw new Error('That code is taken. Try again.');
+        await this.env.PLATFORM.prepare('DELETE FROM join_codes WHERE code=? AND family_id=?').bind(normalizeCode(code), fid).run();
+        if (!this.setting('member_key')) this.setSetting('member_key', memberKey);
+        if (newMemberKey) this.setSetting('member_key', newMemberKey);
+        this.setSetting('join_code', newCode);
+      } };
     // Olive's read of this family's shape, asked for by OliveGate (the private binding), never from the web.
     if (url.pathname === '/__branch/olive-tree' && request.headers.get('x-branch-internal') === '1') return json(await oliveTreeShape(env));
     if (url.pathname === '/__branch/welcome' && request.headers.get('x-branch-internal') === '1') {
@@ -122,6 +135,9 @@ const DIRECTORY = [
   // Passkey sign-in starts here, before the family is known; the passkey itself names the family. Five-minute challenges only.
   'CREATE TABLE IF NOT EXISTS pk_challenges (id TEXT PRIMARY KEY, challenge TEXT NOT NULL, expires_at INTEGER NOT NULL)',
   // Passes into Olive: five minutes, one use, one family and one person. Only hashes are kept.
+  // Organizer passkeys (account level), kept apart from relatives' passkeys. User handle "org.<account id>".
+  'CREATE TABLE IF NOT EXISTS org_passkeys (cred_id TEXT PRIMARY KEY, account TEXT NOT NULL, public_key TEXT NOT NULL, counter INTEGER NOT NULL DEFAULT 0, transports TEXT, label TEXT, created_at INTEGER NOT NULL, last_used INTEGER)',
+  'CREATE TABLE IF NOT EXISTS org_pk_challenges (id TEXT PRIMARY KEY, challenge TEXT NOT NULL, account TEXT, expires_at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS olive_passes (token_hash TEXT PRIMARY KEY, family_id TEXT NOT NULL, person TEXT NOT NULL, name TEXT, origin TEXT, expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)',
 ];
 let directoryReady = null;
@@ -151,11 +167,6 @@ async function hashPassword(password, saltHex) {
 }
 function sameText(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
 
-function newJoinCode() {
-  const r = crypto.getRandomValues(new Uint8Array(8));
-  const c = [...r].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
-  return c.slice(0, 4) + '-' + c.slice(4);
-}
 const newFamilyId = () => 'f' + hex(crypto.getRandomValues(new Uint8Array(10)));
 const newAccountId = () => 'a' + hex(crypto.getRandomValues(new Uint8Array(10)));
 const emailOk = (e) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(e);
@@ -254,6 +265,37 @@ async function platformApi(request, env, path) {
     const m = await env.PLATFORM.prepare("SELECT family_id FROM memberships WHERE account_id=? AND role='organizer' ORDER BY created_at LIMIT 1").bind(a.id).first();
     if (!m) return fail('This account isn’t an organizer of any family yet.', 403);
     return signedIn(env, a.id, m.family_id);
+  }
+  // ---- organizer passkeys ----
+  const bearer = () => { const a = request.headers.get('authorization') || ''; return a.startsWith('Bearer ') ? a.slice(7) : ''; };
+  if (path === '/api/platform/passkey/login-options' && method === 'POST') {
+    if (await tooMany(env, 'orgpk:' + clientKey(request), 20)) return fail('Too many tries. Wait a few minutes and try again.', 429);
+    return json(await orgLoginOptions(env.PLATFORM, new URL(request.url)));
+  }
+  if (path === '/api/platform/passkey/login' && method === 'POST') {
+    const r = await orgLogin(env.PLATFORM, new URL(request.url), await request.json().catch(() => ({})));
+    if (r.error) return fail(r.error, r.status);
+    const m = await env.PLATFORM.prepare("SELECT family_id FROM memberships WHERE account_id=? AND role='organizer' ORDER BY created_at LIMIT 1").bind(r.account).first();
+    if (!m) return fail('This account isn’t an organizer of any family yet.', 403);
+    return signedIn(env, r.account, m.family_id);
+  }
+  if (path.startsWith('/api/platform/passkey') && path !== '/api/platform/passkey/login-options' && path !== '/api/platform/passkey/login') {
+    const account = await organizerFor(env, bearer());
+    if (!account) return fail('Sign in first.', 401);
+    const url = new URL(request.url);
+    if (path === '/api/platform/passkeys' && method === 'GET') return json({ passkeys: (await orgPasskeys(env.PLATFORM, account)).map((c) => ({ id: c.cred_id, label: c.label, created_at: c.created_at, last_used: c.last_used })) });
+    if (path === '/api/platform/passkey/register-options' && method === 'POST') {
+      const a = await env.PLATFORM.prepare('SELECT email FROM accounts WHERE id=?').bind(account).first();
+      return json(await orgRegisterOptions(env.PLATFORM, url, { account, userName: (a && a.email) || 'OneClade organizer', rpName: 'OneClade' }));
+    }
+    if (path === '/api/platform/passkey/register' && method === 'POST') {
+      const b = await request.json().catch(() => ({}));
+      const r = await orgRegister(env.PLATFORM, url, b, account, b.label);
+      return r.error ? fail(r.error, r.status) : json({ ok: true });
+    }
+    const del = path.match(/^\/api\/platform\/passkeys\/([A-Za-z0-9_-]{8,200})$/);
+    if (del && method === 'DELETE') { await orgDeletePasskey(env.PLATFORM, account, del[1]); return json({ ok: true }); }
+    return fail('Not found', 404);
   }
   if (path === '/api/platform/logout' && method === 'POST') {
     const auth = request.headers.get('authorization') || '';
