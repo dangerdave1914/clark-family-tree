@@ -28,6 +28,10 @@ body{font-size:17px}
 .keep img{width:70px;height:70px;object-fit:cover;border-radius:10px}
 .btns{display:flex;gap:10px;margin-top:14px}.btns .go{margin:0;font-size:18px;padding:12px}
 .danger{border-color:var(--danger);color:var(--danger);background:transparent}
+.secBlock{border-top:1px solid var(--border,#ddd);padding-top:14px;margin-top:14px}.secBlock h3{margin:0 0 6px;font-size:19px}
+.ev{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border,#eee);font-size:15.5px}.ev:last-child{border-bottom:0}
+.ev .dot{width:10px;height:10px;border-radius:50%;margin-top:6px;flex:none;background:#9aa}.ev.notice .dot{background:#6b8f5e}.ev.warning .dot{background:#c98a1b}.ev.critical .dot{background:#b3261e}
+.ev small{display:block;color:var(--muted,#777);font-size:13px;margin-top:2px}.lane{font:600 13px Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--muted,#777);margin:12px 0 2px}
 #qr{display:flex;justify-content:center;padding:14px;background:#fff;border-radius:16px;margin:10px 0}
 .printcard{text-align:center}
 @media print{body{background:#fff}.noprint{display:none!important}.card{box-shadow:none;border:0}.printcard h2{font-size:34px}}
@@ -53,6 +57,8 @@ body{font-size:17px}
   <p class="lede noprint">Check what the family sends in, bring in a tree you already have, and share the join card.</p>
 
   <form id="login" class="card hidden noprint">
+    <button type="button" class="go" id="pkLogin" style="width:100%">Sign in with a passkey</button>
+    <p class="hint" style="text-align:center;margin:10px 0 14px">or</p>
     <div id="emailRow" class="hidden"><label class="big" for="email">Email</label>
     <input id="email" type="email" class="field" autocomplete="email"></div>
     <label class="big" for="tok" id="tokLabel">Organizer password</label>
@@ -97,13 +103,27 @@ body{font-size:17px}
       <p>Or visit <b id="joinUrl"></b><br>and type the code <b id="joinCode" style="font-size:24px;letter-spacing:.08em"></b></p>
       <button class="go noprint" onclick="print()">Print this card</button>
     </div>
+    <div class="card noprint" id="security">
+      <h2>Security</h2>
+      <div class="secBlock"><h3>Activity</h3><p class="hint">What needs you first, then warnings, then recent activity. Private plans and codes never appear here.</p><div id="activity"><p class="hint">Loading…</p></div></div>
+      <div class="secBlock"><h3>Family code</h3>
+        <p class="hint">If a join card got lost or passed around, make a new code. Family who already joined stay in. The old card stops working.</p>
+        <label class="hint" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="codeEveryone"> <span>Also sign out everyone who came in with the old code. Use this if strangers may have joined. People signed in as themselves, and anyone with a passkey, stay in.</span></label>
+        <p class="error hidden" id="codeErr"></p><button class="go" id="codeNew">Make a new family code</button></div>
+      <div class="secBlock"><h3>Organizer passkeys</h3>
+        <p class="hint" id="orgPkHint">Sign in to this page with Face ID, a fingerprint or your phone’s PIN instead of a password.</p>
+        <div id="orgPkList"></div><p class="error hidden" id="orgPkErr"></p>
+        <button class="go" id="orgPkAdd">Save a passkey for organizer sign-in</button>
+        <button class="go danger hidden" id="orgEndAll" style="margin-top:10px">End all organizer sign-ins</button></div>
+    </div>
     <button class="link noprint" id="signout">Sign out</button>
   </div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="/passkey.js"></script>
 <script src="/gedcom.js"></script>
 <script>
-const $=s=>document.querySelector(s);
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='clarkTreeAdmin';let token=null;try{token=sessionStorage.getItem(KEY)||localStorage.getItem(KEY);}catch(e){}
 let tree={people:{},unions:{}};const photoUrls={};
@@ -223,8 +243,39 @@ async function start(){
   const j=await api('/api/admin/joinlink');
   $('#joinUrl').textContent=location.host+'/join';$('#joinCode').textContent=j.code||'(not set)';
   if(window.QRCode&&j.code){$('#qr').innerHTML='';new QRCode($('#qr'),{text:j.url,width:240,height:240,correctLevel:QRCode.CorrectLevel.M});}
-  load();history();if(window.TREE&&!TREE.named)nameCard('');}
+  load();history();security();if(window.TREE&&!TREE.named)nameCard('');}
 const PLATFORM=!!(window.TREE&&TREE.platform);
+// ---- Security: activity, family code, organizer passkeys ----
+async function joinCard(){const j=await api('/api/admin/joinlink');$('#joinUrl').textContent=j.url?new URL(j.url).origin.replace(/^https?:\/\//,''):'';$('#joinCode').textContent=j.code||'';
+  if(window.QRCode&&j.code){$('#qr').innerHTML='';new QRCode($('#qr'),{text:j.url,width:240,height:240,correctLevel:QRCode.CorrectLevel.M});}}
+const ago=t=>{const s=(Date.now()-new Date(t))/1000;return s<90?'just now':s<5400?Math.round(s/60)+' min ago':s<129600?Math.round(s/3600)+' h ago':new Date(t).toLocaleDateString();};
+async function activity(){try{const {events}=await api('/api/admin/events?limit=150');const week=Date.now()-7*864e5;
+  const needs=events.filter(e=>e.needs!=='none'&&new Date(e.at)>week&&e.severity!=='info'),warn=events.filter(e=>(e.severity==='warning'||e.severity==='critical')&&e.needs==='none'&&new Date(e.at)>week),
+    recent=events.filter(e=>e.severity!=='info'&&!needs.includes(e)&&!warn.includes(e)).slice(0,12);
+  const row=e=>`<div class="ev ${esc(e.severity)}"><span class="dot"></span><div>${esc(e.summary)}<small>${ago(e.at)}${e.count>1?' · '+e.count+' times':''}</small></div></div>`;
+  $('#activity').innerHTML=(needs.length?'<div class="lane">Needs you</div>'+needs.map(row).join(''):'<p class="hint">Nothing needs you right now.</p>')+
+    (warn.length?'<div class="lane">Warnings this week</div>'+warn.map(row).join(''):'')+(recent.length?'<div class="lane">Recent</div>'+recent.map(row).join(''):'');}
+  catch(e){$('#activity').innerHTML='<p class="hint">Activity couldn’t load.</p>';}}
+async function orgPks(){const base=PLATFORM?'/api/platform/passkeys':'/api/admin/org-passkeys';
+  try{const r=await fetch(base,{headers:{authorization:'Bearer '+token}});const j=await r.json();const l=j.passkeys||[];
+    $('#orgPkList').innerHTML=l.length?l.map(p=>`<div class="row"><span>${esc(p.label||'Organizer passkey')}<br><small class="hint">Saved ${new Date(p.created_at).toLocaleDateString()}${p.last_used?' · last used '+ago(p.last_used):''}</small></span><button class="link" data-rmpk="${esc(p.id)}">Remove</button></div>`).join(''):'<p class="hint">No organizer passkey yet.</p>';
+    $$('[data-rmpk]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this organizer passkey? It won’t be able to sign in here anymore.'))return;
+      await fetch(base+'/'+encodeURIComponent(b.dataset.rmpk),{method:'DELETE',headers:{authorization:'Bearer '+token}});orgPks();activity();});}catch(e){}}
+function security(){activity();orgPks();if(!PLATFORM)$('#orgEndAll').classList.remove('hidden');
+  if(!(window.BranchPasskey&&BranchPasskey.supported())){$('#orgPkAdd').disabled=true;$('#orgPkHint').textContent=window.BranchPasskey?BranchPasskey.whyNot():'';}
+  $('#orgPkAdd').onclick=async()=>{$('#orgPkErr').classList.add('hidden');const label=(navigator.userAgent.match(/iPhone|iPad|Android|Mac|Windows/)||['This device'])[0]+' · '+new Date().toLocaleDateString();
+    try{await BranchPasskey.org.save(token,PLATFORM,label);orgPks();activity();}catch(e){$('#orgPkErr').textContent=e.message;$('#orgPkErr').classList.remove('hidden');}};
+  $('#orgEndAll').onclick=async()=>{if(!confirm('End every organizer sign-in, including this one? You’ll sign in again with your passkey or the organizer key.'))return;
+    await api('/api/admin/signout-organizers',{method:'POST'});try{sessionStorage.removeItem(KEY);localStorage.removeItem(KEY);}catch(_){}location.reload();};
+  $('#codeNew').onclick=async()=>{const all=$('#codeEveryone').checked;
+    if(!confirm(all?'Make a new family code AND sign out everyone who came in with the old one? They’ll need the new code or their passkey to get back in.':'Make a new family code? The old join card stops working. Family already in stay in.'))return;
+    $('#codeErr').classList.add('hidden');try{const r=await api('/api/admin/family-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({everyone:all})});
+      await joinCard();$('#codeEveryone').checked=false;activity();alert('New family code: '+r.code+'\n\nPrint the new join card below, or send the new link.');}
+    catch(e){$('#codeErr').textContent=e.message||'That didn’t work.';$('#codeErr').classList.remove('hidden');}};}
+$('#pkLogin').onclick=async()=>{$('#lerr').classList.add('hidden');
+  if(!(window.BranchPasskey&&BranchPasskey.supported())){$('#lerr').textContent=window.BranchPasskey?BranchPasskey.whyNot():'Passkeys aren’t available here.';$('#lerr').classList.remove('hidden');return;}
+  try{const d=await BranchPasskey.org.signIn(PLATFORM);try{sessionStorage.setItem(KEY,d.token);if($('#remember').checked)localStorage.setItem(KEY,d.token);}catch(_){}location.reload();}
+  catch(err){$('#lerr').textContent=err.message;$('#lerr').classList.remove('hidden');}};
 if(PLATFORM){$('#emailRow').classList.remove('hidden');$('#tokLabel').textContent='Password';$('#login').insertAdjacentHTML('beforeend','<p class="hint" style="margin-top:12px">New here? <a href="/start">Start your family’s tree</a></p>');}
 $('#login').addEventListener('submit',async e=>{if(!PLATFORM)return;e.preventDefault();e.stopImmediatePropagation();
   try{const r=await fetch('/api/platform/login',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify({email:$('#email').value,password:$('#tok').value})});
@@ -234,7 +285,7 @@ $('#login').addEventListener('submit',async e=>{if(!PLATFORM)return;e.preventDef
 $('#login').addEventListener('submit',async e=>{e.preventDefault();token=$('#tok').value.trim();
   try{await api('/api/admin/check');try{sessionStorage.setItem(KEY,token);if($('#remember').checked)localStorage.setItem(KEY,token);}catch(_){}start();}
   catch(err){$('#lerr').textContent='That password didn’t match.';$('#lerr').classList.remove('hidden');}});
-$('#signout').onclick=()=>{if(PLATFORM&&token)fetch('/api/platform/logout',{method:'POST',headers:{authorization:'Bearer '+token}}).catch(()=>{});try{sessionStorage.removeItem(KEY);localStorage.removeItem(KEY);}catch(_){}location.reload();};
+$('#signout').onclick=()=>{if(PLATFORM&&token)fetch('/api/platform/logout',{method:'POST',headers:{authorization:'Bearer '+token}}).catch(()=>{});else if(token)fetch('/api/admin/signout',{method:'POST',headers:{authorization:'Bearer '+token}}).catch(()=>{});try{sessionStorage.removeItem(KEY);localStorage.removeItem(KEY);}catch(_){}location.reload();};
 if(token)start();else $('#login').classList.remove('hidden');
 </script>
 </body>

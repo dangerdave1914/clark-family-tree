@@ -83,7 +83,7 @@ export function safeEqual(a, b) {
   return diff === 0;
 }
 export const normalizeCode = (c) => String(c || '').trim().toUpperCase().replace(/[\s-]/g, '');
-export async function memberCookieValue(env) { return hmacHex(normalizeCode(env.FAMILY_CODE), 'clark-family-member-v1'); }
+export async function memberCookieValue(env) { return hmacHex(normalizeCode(env.MEMBER_KEY || env.FAMILY_CODE), 'clark-family-member-v1'); }
 export function readCookie(request, name) {
   const raw = request.headers.get('cookie') || '';
   for (const part of raw.split(';')) {
@@ -95,14 +95,16 @@ export function readCookie(request, name) {
 async function isMember(request, env) {
   if (!env.FAMILY_CODE) return false;
   const c = readCookie(request, 'fam');
-  return !!c && safeEqual(c, await memberCookieValue(env));
+  if (c && safeEqual(c, await memberCookieValue(env))) return true;
+  // Someone signed in as themselves is family, even after the organizer signs out everyone who came in by code.
+  return !!(await whoAmI(request, env));
 }
 // ---------- home-screen handoff ----------
 // iPhones (and Macs) give a home-screen app its own cookie jar, separate from Safari, and links opened inside
 // Facebook's browser keep their cookies there. A handoff token carries this phone's membership (and, when it is
 // personal, its sign-in) into the new place. Tokens are signed, not stored: "f" means family membership only;
 // otherwise it names a session by its hash, so signing that phone out (or changing the family code) kills it.
-const handoffKey = (env) => `${normalizeCode(env.FAMILY_CODE)}|${env.ADMIN_TOKEN || ''}`;
+const handoffKey = (env) => `${normalizeCode(env.MEMBER_KEY || env.FAMILY_CODE)}|${env.ADMIN_TOKEN || ''}`;
 const HANDOFF_RE = /^(f|[0-9a-f]{64})\.([0-9a-f]{32})$/;
 async function makeHandoff(request, env, personal) {
   if (!env.FAMILY_CODE || !(await isMember(request, env))) return null;
@@ -160,10 +162,13 @@ async function whoAmI(request, env) {
   if (Date.now() - row.last_seen > 864e5) await env.DB.prepare('UPDATE sessions SET last_seen=? WHERE id_hash=?').bind(Date.now(), await sha256(c)).run();
   return row.person;
 }
-function isAdmin(request, env) {
-  if (!env.ADMIN_TOKEN) return false;
+// The organizer: the organizer key, or (Clark tree) a session from an organizer passkey sign-in.
+async function isAdmin(request, env) {
   const h = request.headers.get('authorization') || '';
-  return h.startsWith('Bearer ') && safeEqual(h.slice(7), env.ADMIN_TOKEN);
+  if (!h.startsWith('Bearer ')) return false;
+  const t = h.slice(7);
+  if (env.ADMIN_TOKEN && safeEqual(t, env.ADMIN_TOKEN)) return true;
+  return !env.FAMILY_ID && (await orgSessionValid(env.DB, t));
 }
 
 // ---------- data helpers ----------
@@ -563,8 +568,13 @@ async function applyClaim(env, s, submitter) {
 async function linkIntakePasskey(env, sub, pid) {
   if (!sub.cred || !pid) return;
   const has = (await env.DB.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE person=?').bind(pid).first()).n;
-  if (has) return;
+  if (has) {
+    await logEvent(env, { type: 'identity.claim_conflict', severity: 'warning', needs: 'review', subject: { person: pid },
+      summary: 'A "This is me" request was approved for someone who already has a passkey, so the new passkey was not linked.' });
+    return;
+  }
   await env.DB.prepare('UPDATE passkeys SET person=? WHERE cred_id=? AND person IS NULL').bind(pid, sub.cred).run();
+  await logEvent(env, { type: 'identity.claim_linked', severity: 'notice', subject: { person: pid }, summary: 'A "This is me" request was approved and the passkey linked.' });
 }
 async function approveSubmission(env, sub) {
   const s = JSON.parse(sub.payload);
@@ -740,7 +750,9 @@ export async function handleFamily(request, env) {
       if (path === '/api/join' && method === 'POST') {
         const body = await request.json().catch(() => ({}));
         if (!env.FAMILY_CODE) return fail('The family code has not been set up yet.', 503);
-        if (!safeEqual(normalizeCode(body.code), normalizeCode(env.FAMILY_CODE))) return fail('That code didn’t match. Check the card and try again.', 403);
+        if (!env.FAMILY_ID && await tooManyTries(env.DB, 'join:' + clientKey(request), 15)) { await logCodeFailure(env, request); return fail('Too many tries. Wait a few minutes and try again.', 429); }
+        if (!safeEqual(normalizeCode(body.code), normalizeCode(env.FAMILY_CODE))) { await logCodeFailure(env, request); return fail('That code didn’t match. Check the card and try again.', 403); }
+        await logEvent(env, { type: 'auth.code_join', severity: 'info', summary: 'A phone joined with the family code.', group: 'codejoin:' + new Date().toISOString().slice(0, 13) , summaryFor: (n) => `${n} phones joined with the family code this hour.` });
         const v = await memberCookieValue(env);
         return json({ ok: true }, 200, { 'set-cookie': `fam=${v}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax` });
       }
@@ -766,7 +778,7 @@ export async function handleFamily(request, env) {
           } else link = { ready: false, pending: false };
         }
         const p = person ? await getPerson(env, person) : null;
-        const body = { member, admin: isAdmin(request, env), person, name: p ? fullName(p) : null, olive: oliveConnected(env), passkey: await passkeyStatus(request, env, PK, person), link };
+        const body = { member, admin: await isAdmin(request, env), person, name: p ? fullName(p) : null, olive: oliveConnected(env), passkey: await passkeyStatus(request, env, PK, person), link };
         if (headers instanceof Headers) return new Response(JSON.stringify(body), { status: 200, headers });
         return json(body);
       }
@@ -836,7 +848,7 @@ export async function handleFamily(request, env) {
       }
 
       const member = await isMember(request, env);
-      const admin = isAdmin(request, env);
+      const admin = await isAdmin(request, env);
 
       // Device diagnostics from the tree page: screen size, phone model and painting events only.
       if (path === '/api/diag' && method === 'POST') {
@@ -968,12 +980,86 @@ export async function handleFamily(request, env) {
         if (body.kind === 'intake' && !body.helper) { const t = await ticketPasskey(request, env, PK); if (t && !t.person) cred = t.cred_id; }
         await env.DB.prepare("INSERT INTO submissions (id,kind,payload,submitter,status,created_at,cred) VALUES (?,?,?,?,'pending',?,?)")
           .bind(id, body.kind, JSON.stringify(payload), submitter, Date.now(), cred).run();
+        if (cred) await logEvent(env, { type: 'identity.claim_pending', severity: 'notice', needs: 'approve', subject: { display_name: String(submitter || '').slice(0, 80) },
+          summary: 'A relative added themselves from their own phone with a passkey. Approve only if you’re sure it’s really them.' });
         return json({ ok: true, id });
       }
 
       // ----- organizer only -----
+      // Organizer passkey sign-in (Clark tree; OneClade organizers sign in at the front door).
+      if (!env.FAMILY_ID && path === '/api/org-passkey/login-options' && method === 'POST') {
+        if (await tooManyTries(env.DB, 'orgpk:' + clientKey(request), 20)) return fail('Too many tries. Wait a few minutes and try again.', 429);
+        const o = await orgLoginOptions(env.DB, url, 'organizer');
+        return o.error ? fail(o.error, o.status) : json(o);
+      }
+      if (!env.FAMILY_ID && path === '/api/org-passkey/login' && method === 'POST') {
+        const r = await orgLogin(env.DB, url, await request.json().catch(() => ({})));
+        if (r.error) {
+          const dev = await tag(clientKey(request));
+          await logEvent(env, { type: 'org.signin_failures', severity: 'notice', needs: 'review', group: 'orgfail:' + dev, subject: { device: 'd_' + dev },
+            summary: '1 failed organizer passkey sign-in.', summaryFor: (n) => `${n} failed organizer sign-ins from one device in the last hour.`, raise: (n) => (n >= 10 ? 'critical' : n >= 3 ? 'warning' : 'notice') });
+          return fail(r.error, r.status);
+        }
+        await logEvent(env, { type: 'org.signin', severity: 'notice', summary: 'The organizer signed in with a passkey.' });
+        return json({ ok: true, token: await newOrgSession(env.DB) });
+      }
+      // Sign out on all my phones: ends every sign-in for the person this phone is signed in as.
+      if (path === '/api/signout-everywhere' && method === 'POST') {
+        const me = await whoAmI(request, env);
+        if (!me) return fail('This phone isn’t signed in as anyone.', 401);
+        await env.DB.prepare('UPDATE sessions SET revoked=1 WHERE person=? AND revoked=0').bind(me).run();
+        await logEvent(env, { type: 'auth.signout_all', severity: 'notice', summary: 'Someone signed out on all of their phones.', subject: { person: me } });
+        const hd = new Headers(JSON_HEADERS); hd.append('set-cookie', 'who=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax');
+        return new Response(JSON.stringify({ ok: true }), { status: 200, headers: hd });
+      }
       if (path.startsWith('/api/admin/')) {
-        if (!admin) return fail('Organizer password needed.', 401);
+        if (!admin) {
+          if ((request.headers.get('authorization') || '').startsWith('Bearer ')) {
+            const dev = await tag(clientKey(request));
+            await logEvent(env, { type: 'org.signin_failures', severity: 'notice', needs: 'review', group: 'orgfail:' + dev, subject: { device: 'd_' + dev },
+              summary: '1 wrong organizer key.', summaryFor: (n) => `${n} wrong organizer keys from one device in the last hour.`, raise: (n) => (n >= 10 ? 'critical' : n >= 3 ? 'warning' : 'notice') });
+          }
+          return fail('Organizer password needed.', 401);
+        }
+        // ---- security: family code, activity, organizer passkeys ----
+        if (path === '/api/admin/family-code' && method === 'POST') {
+          if (!env.setFamilyCode) return fail('This family’s code can’t be changed here.', 400);
+          const b = await request.json().catch(() => ({}));
+          const code = newJoinCode(), memberKey = b.everyone ? newMemberKey() : null;
+          await env.setFamilyCode(code, memberKey);
+          await logEvent(env, b.everyone
+            ? { type: 'org.code_rotated', severity: 'warning', summary: 'The organizer made a new family code and signed out everyone who came in with the old one.' }
+            : { type: 'org.code_rotated', severity: 'notice', summary: 'The organizer made a new family code.' });
+          return json({ ok: true, code, url: `${url.origin}/join?code=${encodeURIComponent(code)}`, everyone: !!b.everyone });
+        }
+        if (path === '/api/admin/events' && method === 'GET') return json({ events: await listEvents(env, { limit: Number(url.searchParams.get('limit')) || 200 }) });
+        if (!env.FAMILY_ID && path === '/api/admin/org-passkeys' && method === 'GET') return json({ passkeys: (await orgPasskeys(env.DB, 'organizer')).map((c) => ({ id: c.cred_id, label: c.label, created_at: c.created_at, last_used: c.last_used })) });
+        if (!env.FAMILY_ID && path === '/api/admin/org-passkey/register-options' && method === 'POST') {
+          const names = await treeNames(env);
+          return json(await orgRegisterOptions(env.DB, url, { account: 'organizer', userName: `${names.short} organizer`, rpName: names.short }));
+        }
+        if (!env.FAMILY_ID && path === '/api/admin/org-passkey/register' && method === 'POST') {
+          const b = await request.json().catch(() => ({}));
+          const r = await orgRegister(env.DB, url, b, 'organizer', b.label);
+          if (r.error) return fail(r.error, r.status);
+          await logEvent(env, { type: 'org.passkey_added', severity: 'notice', summary: 'An organizer passkey was added.' });
+          return json({ ok: true });
+        }
+        const delOrgPk = path.match(/^\/api\/admin\/org-passkeys\/([A-Za-z0-9_-]{8,200})$/);
+        if (!env.FAMILY_ID && delOrgPk && method === 'DELETE') {
+          await orgDeletePasskey(env.DB, 'organizer', delOrgPk[1]);
+          await logEvent(env, { type: 'org.passkey_removed', severity: 'warning', summary: 'An organizer passkey was removed.' });
+          return json({ ok: true });
+        }
+        if (!env.FAMILY_ID && path === '/api/admin/signout-organizers' && method === 'POST') {
+          await endAllOrgSessions(env.DB);
+          await logEvent(env, { type: 'org.signout_all', severity: 'notice', summary: 'All organizer sign-ins were ended.' });
+          return json({ ok: true });
+        }
+        if (!env.FAMILY_ID && path === '/api/admin/signout' && method === 'POST') {
+          await endOrgSession(env.DB, (request.headers.get('authorization') || '').slice(7));
+          return json({ ok: true });
+        }
         if (path === '/api/admin/check') return json({ ok: true });
         if (path === '/api/admin/invite' && method === 'POST') {
           const b = await request.json().catch(() => ({}));
@@ -1031,10 +1117,18 @@ export async function handleFamily(request, env) {
           await env.DB.batch([['name', name], ['short', short || name.slice(0, 24)], ['family', family || '']].map(([k, v]) => env.DB.prepare('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(k, v)));
           return json({ ok: true, ...(await treeNames(env)) });
         }
-        if (path === '/api/admin/import' && method === 'POST') return json(await importTree(env, await request.json()));
+        if (path === '/api/admin/import' && method === 'POST') {
+          const r = await importTree(env, await request.json());
+          await logEvent(env, { type: 'data.import', severity: 'notice', summary: `A family file was imported${r && r.people ? ` (${r.people} people)` : ''}.` });
+          return json(r);
+        }
         if (path === '/api/admin/imports' && method === 'GET') return json({ imports: (await env.DB.prepare('SELECT id,source,filename,people,unions,created_at,undone_at FROM imports ORDER BY created_at DESC LIMIT 20').all()).results });
         const undo = path.match(/^\/api\/admin\/imports\/(imp-[\w]{1,20})\/undo$/);
-        if (undo && method === 'POST') return json(await undoImport(env, undo[1]));
+        if (undo && method === 'POST') {
+          const r = await undoImport(env, undo[1]);
+          await logEvent(env, { type: 'data.bulk_delete', severity: 'warning', needs: 'review', summary: 'An import was undone, removing the people it added.' });
+          return json(r);
+        }
         if (path === '/api/admin/write' && method === 'POST') {
           const body = await request.json();
           const ops = Array.isArray(body.ops) ? body.ops.slice(0, 20) : [];
@@ -1078,9 +1172,11 @@ export async function handleFamily(request, env) {
 
 import { platformFetch, Family, OliveGate, issueOlivePass } from './platform.js';
 import { passkeyRoute, estateGate, passkeyStatus, ticketPasskey, dropTicket } from './passkeys.js';
+import { clarkFamilyKeys, newJoinCode, newMemberKey, tooManyTries, clientKey, tag, logEvent, listEvents, logCodeFailure,
+  orgPasskeys, orgRegisterOptions, orgRegister, orgLoginOptions, orgLogin, orgDeletePasskey, newOrgSession, orgSessionValid, endOrgSession, endAllOrgSessions } from './security.js';
 // What the passkey module needs from here (passed in, so it stays a separate file).
 const PK = { whoAmI: (r, e) => whoAmI(r, e), isMember: (r, e) => isMember(r, e), memberCookieValue: (e) => memberCookieValue(e), getPerson: (e, id) => getPerson(e, id),
-  fullName: (p) => fullName(p), treeNames: (e) => treeNames(e), readCookie: (r, n) => readCookie(r, n), sha256: (t) => sha256(t), randomToken: () => randomToken() };
+  fullName: (p) => fullName(p), treeNames: (e) => treeNames(e), readCookie: (r, n) => readCookie(r, n), sha256: (t) => sha256(t), randomToken: () => randomToken(), logEvent: (e, ev) => logEvent(e, ev) };
 export { Family, OliveGate };
 import { serveMedia } from './media.js';
 export default {
@@ -1094,6 +1190,6 @@ export default {
     }
     // How-to videos are the same for every family, so they're served before any family is chosen.
     if (new URL(request.url).pathname.startsWith('/media/') && env.ASSETS && (request.method === 'GET' || request.method === 'HEAD')) return serveMedia(request, env);
-    return env.FAMILIES ? platformFetch(request, env) : handleFamily(request, env);
+    return env.FAMILIES ? platformFetch(request, env) : clarkFamilyKeys(env).then((e) => handleFamily(request, e));
   },
 };

@@ -155,6 +155,7 @@ export async function passkeyRoute(request, env, h) {
     if (me) { const s = await sessionRow(request, env, h); if (s) await env.DB.prepare('UPDATE sessions SET pk_at=? WHERE id_hash=?').bind(Date.now(), s.id_hash).run(); }
     // Not signed in as anyone yet: remember on this phone which passkey it holds, for "This is me".
     const cookies = me ? [] : [await ticketCookie(env, h, c.id)];
+    await h.logEvent(env, { type: 'auth.passkey_saved', severity: 'info', summary: me ? 'Someone saved a passkey for themselves.' : 'A phone saved a passkey (not linked to anyone yet).', ...(me ? { subject: { person: me } } : {}) });
     return reply({ ok: true, synced: !!v.registrationInfo.credentialBackedUp, personal: !!me }, 200, cookies);
   }
 
@@ -180,6 +181,7 @@ export async function passkeyRoute(request, env, h) {
       await env.DB.prepare('INSERT INTO sessions (id_hash,person,created_at,last_seen,revoked,pk_at) VALUES (?,?,?,?,0,?)').bind(await h.sha256(sid), p.id, now, now, now).run();
       cookies.push(cookie('who', sid));
       person = p.id; name = h.fullName(p);
+      await h.logEvent(env, { type: 'auth.new_device', severity: 'notice', subject: { person: p.id }, summary: 'Someone signed in with their passkey on a phone.' });
     } else cookies.push(await ticketCookie(env, h, row.cred_id));   // a passkey not tied to anyone yet: ready for "This is me"
     return reply({ ok: true, person, name }, 200, cookies);
   }

@@ -56,6 +56,25 @@
       let cred; try { cred = await navigator.credentials.get({ publicKey: requestOptions(options) }); } catch (e) { throw friendly(e); }
       return post('/api/passkey/login', { id, response: toJSON(cred) });
     },
+    // Organizer passkeys: their own list, apart from relatives'. platform=true on oneclade.com.
+    //   org.save(token, platform, label)  -> saves a passkey for organizer sign-in (signed in already)
+    //   org.signIn(platform)              -> returns { token } for the organizer page
+    org: {
+      async save(token, platform, label) {
+        const base = platform ? '/api/platform/passkey' : '/api/admin/org-passkey';
+        const auth = async (path, body) => { const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify(body || {}), credentials: 'same-origin' });
+          const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'That didn’t work. Try again.'); return j; };
+        const { id, options } = await auth(base + '/register-options');
+        let cred; try { cred = await navigator.credentials.create({ publicKey: creationOptions(options) }); } catch (e) { throw friendly(e); }
+        return auth(base + '/register', { id, response: toJSON(cred), label });
+      },
+      async signIn(platform) {
+        const base = platform ? '/api/platform/passkey' : '/api/org-passkey';
+        const { id, options } = await post(base + '/login-options');
+        let cred; try { cred = await navigator.credentials.get({ publicKey: requestOptions(options) }); } catch (e) { throw friendly(e); }
+        return post(base + '/login', { id, response: toJSON(cred) });
+      },
+    },
     async confirm() {
       const { id, options } = await post('/api/passkey/check-options');
       let cred; try { cred = await navigator.credentials.get({ publicKey: requestOptions(options) }); } catch (e) { throw friendly(e); }
