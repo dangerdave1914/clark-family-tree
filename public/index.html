@@ -165,6 +165,31 @@ html[data-theme=dark] .scene{background:linear-gradient(#232b5e 0%,#5a4a8a 38%,#
 #msg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:5;color:var(--ink);text-align:center;padding:30px}
 #msg div{max-width:420px;pointer-events:auto}
 #msg h2{font:700 22px Fraunces,serif;color:var(--ink);margin:0 0 8px}
+/* Scan: a magnifier that glides over a crowded tree; hold still on someone to lock on, then open them. */
+.vidSpeed{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0 2px;flex-wrap:wrap}.vidSpeed span{flex-basis:100%;text-align:center;font:600 14px Inter,system-ui,sans-serif;color:var(--muted)}.vidSpeed button{flex:1;max-width:90px;font:600 15px Inter,system-ui,sans-serif;min-width:0;padding:9px 10px;border-radius:12px;border:1px solid var(--border);background:var(--soft,#eee);color:var(--ink);cursor:pointer}.vidSpeed button[aria-pressed=true]{background:var(--accent2,#3f6f4f);color:#fff;border-color:transparent}
+#scanBtn{position:fixed;right:16px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:64px;height:64px;border-radius:50%;border:1px solid var(--border);background:var(--paper);color:var(--ink);box-shadow:var(--shadow);font:600 11px Inter,system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#scanBtn[aria-pressed=true]{background:var(--accent2);color:#fff;border-color:transparent}
+body.intro #scanBtn,body.mode3d #scanBtn{display:none}
+#scanLayer{position:fixed;inset:0;z-index:30;touch-action:none;cursor:crosshair}
+#scanLayer[hidden]{display:none}
+#lens{position:absolute;left:0;top:0;width:180px;height:180px;margin:-90px 0 0 -90px;border-radius:50%;overflow:hidden;background:color-mix(in srgb,var(--paper) 88%,transparent);border:3px solid var(--paper);box-shadow:0 10px 34px rgba(30,40,25,.35),inset 0 0 0 1px rgba(0,0,0,.08);will-change:transform;pointer-events:none}
+#lensSvg{position:absolute;inset:0;width:100%;height:100%}
+#lensSvg .nin{animation:none!important;opacity:1!important;transform:none!important}
+#lensRing{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);transform:rotate(-90deg)}
+#lensRing circle{fill:none;stroke:var(--accent2);stroke-width:5;stroke-dasharray:296;stroke-dashoffset:296;stroke-linecap:round}
+#lens.holding #lensRing circle{transition:stroke-dashoffset .7s linear;stroke-dashoffset:0}
+#lens.locked{border-color:var(--accent2)}#lens.locked #lensRing circle{stroke-dashoffset:0}
+#lensDot{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--accent2);opacity:.55}
+#scanBubble{position:absolute;left:0;top:0;transform:translate(-50%,0);width:max-content;max-width:min(340px,92vw);background:var(--paper);color:var(--ink);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);padding:10px 14px;display:none;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#scanBubble.on{display:block}#scanBubble .sbIn{zoom:var(--tz,1.2)}
+#scanBubble .sbRow{display:flex;align-items:center;gap:10px}
+#scanBubble .sbFace{width:44px;height:44px;border-radius:50%;flex:none;object-fit:cover;background:var(--soft);display:flex;align-items:center;justify-content:center;font:600 16px var(--display,Georgia)}
+#scanBubble b{display:block;font:600 18px var(--display,Georgia);line-height:1.15}
+#scanBubble small{display:block;font:italic 13.5px var(--display,Georgia);color:var(--muted)}
+#scanBubble .sbHint{font:12.5px Inter,system-ui,sans-serif;color:var(--muted);margin-top:6px}
+#scanBubble .sbBtns{display:flex;gap:8px;margin-top:10px}
+#scanBubble .sbBtns button{flex:1;font:600 15px Inter,system-ui,sans-serif;padding:11px 10px;border-radius:12px;border:1px solid var(--border);background:var(--soft);color:var(--ink);cursor:pointer}
+#scanBubble .sbBtns .sbOpen{background:var(--accent2);color:#fff;border-color:transparent}
 .hint{position:fixed;left:14px;bottom:12px;color:var(--ink);opacity:.7;font-size:12px;z-index:10}
 .hidden{display:none!important}
 #grain{position:fixed;inset:0;z-index:45;pointer-events:none;opacity:.13;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .22 0 0 0 1.8 -.35'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E")}
@@ -540,7 +565,17 @@ html[data-theme=dark] #intro .dots{background:rgba(8,10,20,.3)}
 @media(max-width:460px){.setRow{flex-direction:column;align-items:flex-start;gap:8px}.setBtns{align-items:flex-start}}
 html.calm #ambient,html.calm #intro .fx{display:none}
 /* Text size: large by default for older relatives; Settings → Text size multiplies it (--tz). The tree itself zooms with a pinch. */
-#drawer>*,#mbox>*{zoom:calc(1.18 * var(--tz,1.2))}#intro .introtext{zoom:var(--tz,1.2)}
+#drawer>*,#mbox>*{zoom:calc(1.18 * var(--tz,1.2))}
+/* Big text keeps the menus whole: the box takes the phone's full width, rows measure themselves after the zoom,
+   and when a row gets narrow its choices stack as full-width buttons instead of squeezing letters into columns. */
+@media (max-width:600px){.mbox{width:min(520px,96vw)!important;padding:18px 14px!important}}
+.setRow{container-type:inline-size;width:100%;box-sizing:border-box}.setRow>div:first-child{min-width:0}
+.tzWrap{min-width:0!important;width:100%}.setFields{min-width:0!important}
+@container (max-width:250px){
+  .setRow .seg{display:flex;flex-direction:column;width:100%}.setRow .seg button{width:100%;white-space:normal;word-break:normal}
+  .setRow .setBtns{width:100%}.setRow .setBtns .btn{width:100%;text-align:center}
+  .tzA.big{font-size:20px}
+}#intro .introtext{zoom:var(--tz,1.2)}
 .howtoVid{display:block;width:auto;max-width:100%;max-height:min(68vh,640px);aspect-ratio:9/16;margin:6px auto 4px;border-radius:10px;border:1px solid var(--border);background:#f1ede2}
 #mbox.vidBox{text-align:center}#mbox.vidBox .lede{margin:0 0 8px}html.calm #intro .dots i{animation:none}
 </style>
@@ -582,6 +617,9 @@ html.calm #ambient,html.calm #intro .fx{display:none}
 <div id="stage"><svg id="svg"><g id="world"></g></svg></div>
 <div id="three"></div><div id="threeLegend">Every branch holds a story · Select a portrait to explore</div><div id="portraitHover" role="tooltip"></div>
 <div id="msg"><div><h2>Opening the family tree…</h2><p>Gathering everyone.</p></div></div>
+<button id="scanBtn" type="button" aria-pressed="false" aria-label="Scan: a magnifier to find someone on a crowded tree" title="Scan"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 21 21"/><path d="M8 10.5h5M10.5 8v5" stroke-width="1.6"/></svg><span>Scan</span></button>
+<div id="scanLayer" hidden><div id="lens" aria-hidden="true"><svg id="lensSvg"><use id="lensUse" href="#world"/></svg><svg id="lensRing" viewBox="0 0 100 100"><circle cx="50" cy="50" r="47"/></svg><i id="lensDot"></i></div>
+  <div id="scanBubble" role="status" aria-live="polite"></div></div>
 <div class="hint" id="hint">Drag to move · scroll or pinch to zoom · tap a person</div>
 <aside id="drawer" aria-label="Profile"></aside>
 <div id="modal"><div class="mbox" id="mbox"></div></div>
@@ -838,6 +876,63 @@ const up=e=>{if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);if(ptrs.s
     if(n)openProfile(n.dataset.id);else closeDrawer();}};
 svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
 svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect();zoomAt(e.clientX-r.left,e.clientY-r.top,Math.exp(-e.deltaY*.0016));},{passive:false});
+
+/* ---------- Scan: a magnifier over the tree ----------
+   Tap Scan, then drag across the tree. The lens shows a blown-up view of whoever is under it and a bubble says who.
+   Hold still on someone for a moment to lock on, then open their card. On a phone the lens floats above the finger
+   so the finger never covers who you're looking at; near the edges the tree slides along. */
+const Scan=(()=>{
+  const layer=$('#scanLayer'),lens=$('#lens'),use=$('#lensUse'),bub=$('#scanBubble'),btn=$('#scanBtn');
+  const R=90,HOLD=700,LIFT=120;
+  let on=false,pt=null,cur=null,locked=null,down=false,touchy=false,hold=null,holdAt=null,raf=0;
+  const svgRect=()=>svg.getBoundingClientRect();
+  function who(x,y){if(!L)return null;const r=svgRect(),k=view.k,sx=x-r.left,sy=y-r.top;let best=null,bd=1e9;
+    for(const id in L.pos){const q=L.pos[id],x0=view.x+q.x*k,y0=view.y+q.y*k,w=W*k,h=H*k;
+      const dx=Math.max(x0-sx,0,sx-(x0+w)),dy=Math.max(y0-sy,0,sy-(y0+h)),d=Math.hypot(dx,dy);if(d<bd){bd=d;best=id;}}
+    return bd<=Math.max(14,22*Math.min(1,k*2))?best:null;}
+  function zoomFor(){const cw=W*view.k;return Math.min(9,Math.max(1.7,150/Math.max(cw,1)));}
+  function place(x,y){const r=svgRect(),Z=zoomFor();
+    lens.style.transform=`translate(${x}px,${y}px)`;
+    use.setAttribute('transform',`translate(${R},${R}) scale(${Z}) translate(${-(x-r.left)},${-(y-r.top)})`);
+    const room=(y-R-12)>150,below=touchy?!room:y+R+12+150<innerHeight;/* on a phone the finger is under the lens, so the bubble goes above */bub.style.left=Math.min(innerWidth-120,Math.max(120,x))+'px';
+    bub.style.top=(below?y+R+12:y-R-12)+'px';bub.style.transform=below?'translate(-50%,0)':'translate(-50%,-100%)';}
+  function face(id){const p=P[id];return p.photo?`<img class="sbFace" src="${esc(blobUrl(p.photo))}" alt="">`:`<span class="sbFace">${esc(initials(id))}</span>`;}
+  function show(id){if(!id){bub.classList.remove('on');return;}const p=P[id];const meta=[p.nick?`“${p.nick}”`:'',years(p)].filter(Boolean).join(' · ');
+    bub.innerHTML=`<div class="sbIn"><div class="sbRow">${face(id)}<div><b>${esc(fullName(id))}</b>${meta?`<small>${esc(meta)}</small>`:''}</div></div>`+
+      (locked===id?`<div class="sbBtns"><button type="button" class="sbOpen" data-scan="open">Open ${esc(p.first||'card')}</button><button type="button" data-scan="again">Keep scanning</button></div>`
+        :`<div class="sbHint">Hold still to lock on</div>`)+'</div>';
+    bub.classList.add('on');}
+  function target(e){touchy=e.pointerType==='touch'||e.pointerType==='pen';
+    let x=e.clientX,y=e.clientY-(touchy?LIFT:0);if(touchy&&y<R+8)y=e.clientY+LIFT*.9;   // near the top, the lens drops below the finger
+    return {x:Math.max(8,Math.min(innerWidth-8,x)),y:Math.max(8,Math.min(innerHeight-8,y))};}
+  function stopHold(){clearTimeout(hold);hold=null;lens.classList.remove('holding');}
+  function startHold(){stopHold();if(!cur||locked)return;holdAt={...pt};void lens.offsetWidth;lens.classList.add('holding');
+    hold=setTimeout(()=>{locked=cur;lens.classList.remove('holding');lens.classList.add('locked');try{navigator.vibrate&&navigator.vibrate(18);}catch(e){}show(cur);},HOLD);}
+  function update(){if(!pt)return;place(pt.x,pt.y);if(locked)return;const id=who(pt.x,pt.y);
+    if(id!==cur){cur=id;show(id);if(down)startHold();}
+    else if(down&&holdAt&&Math.hypot(pt.x-holdAt.x,pt.y-holdAt.y)>10)startHold();}
+  // Near an edge the tree slides along, so a long family can be scanned in one sweep.
+  function edge(){raf=0;if(!on||!down||!pt||locked)return;const m=54,sp=9;let dx=0,dy=0;
+    if(pt.x<m)dx=sp;else if(pt.x>innerWidth-m)dx=-sp;if(pt.y<m+40)dy=sp;else if(pt.y>innerHeight-m)dy=-sp;
+    if(dx||dy){view.x+=dx;view.y+=dy;apply();update();}raf=requestAnimationFrame(edge);}
+  layer.addEventListener('pointerdown',e=>{if(e.target.closest('#scanBubble'))return;e.preventDefault();
+    if(locked){locked=null;lens.classList.remove('locked');}
+    down=true;$('#toast').style.display='none';try{layer.setPointerCapture(e.pointerId);}catch(_){}pt=target(e);cur=undefined;update();startHold();if(!raf)raf=requestAnimationFrame(edge);});
+  layer.addEventListener('pointermove',e=>{if(!down&&e.pointerType!=='mouse')return;if(locked&&!down)return;pt=target(e);update();});
+  const lift=()=>{down=false;stopHold();};
+  layer.addEventListener('pointerup',lift);layer.addEventListener('pointercancel',lift);
+  layer.addEventListener('wheel',e=>{e.preventDefault();const r=svgRect();zoomAt(e.clientX-r.left,e.clientY-r.top,Math.exp(-e.deltaY*.0016));update();},{passive:false});
+  bub.addEventListener('click',e=>{const b=e.target.closest('[data-scan]');if(!b)return;
+    if(b.dataset.scan==='open'){const id=locked;stop();openProfile(id);}else{locked=null;lens.classList.remove('locked');cur=undefined;update();}});
+  function start(){if(on||!L)return;on=true;layer.hidden=false;btn.setAttribute('aria-pressed','true');closeDrawer&&closeDrawer();
+    pt={x:innerWidth/2,y:innerHeight*.45};cur=undefined;locked=null;lens.className='';update();
+    toast(matchMedia('(pointer:coarse)').matches?'Slide your finger over the tree. Hold still on someone to lock on.':'Move over the tree. Press and hold on someone to lock on.');}
+  function stop(){on=false;down=false;stopHold();layer.hidden=true;btn.setAttribute('aria-pressed','false');bub.classList.remove('on');locked=null;}
+  btn.addEventListener('click',()=>on?stop():start());
+  addEventListener('keydown',e=>{if(on&&e.key==='Escape')stop();});
+  addEventListener('resize',()=>{if(on)update();});
+  return {start,stop,get on(){return on;}};
+})();
 addEventListener('resize',()=>{if(Graph){Graph.width(innerWidth);Graph.height(innerHeight);}});
 
 /* ---------- relations ---------- */
@@ -1529,7 +1624,7 @@ function startOrchard(){
  cv.addEventListener('contextrestored',()=>resize());
  orchard={resize,data,draw,recenter};resize();data();
 }
-function setMode(m){mode=m;hidePortrait();document.body.classList.toggle('mode3d',m==='3d');
+function setMode(m){mode=m;hidePortrait();if(typeof Scan!=='undefined'&&Scan.on)Scan.stop();document.body.classList.toggle('mode3d',m==='3d');
  $('#v2').classList.toggle('on',m==='2d');$('#v3').classList.toggle('on',m==='3d');
  $('#stage').style.display=m==='2d'?'':'none';$('#backdrop').style.display=m==='2d'?'':'none';
  $('#three').style.display=m==='3d'?'block':'none';$('#fit').textContent=m==='3d'?'Recenter':'Fit';
@@ -2400,12 +2495,19 @@ document.querySelectorAll('[data-go-launch]').forEach(b=>b.addEventListener('cli
 const HOWTO_SEEN='branchHowtoSeen';
 try{if(localStorage.getItem(HOWTO_SEEN)==='1'){const hp=document.querySelector('#launch .howtoPlate');if(hp)hp.remove();}}catch(e){}
 // "Watched" means it played to the end or past three quarters; closing it early keeps it in the carousel.
+function speedRow(v,key){const opts=[.5,1,1.5,2];let cur=1;try{cur=parseFloat(localStorage.getItem(key))||1;}catch(e){}if(!opts.includes(cur))cur=1;
+  const row=document.createElement('div');row.className='vidSpeed';row.setAttribute('role','group');row.setAttribute('aria-label','Playback speed');
+  row.innerHTML='<span>Speed</span>'+opts.map(o=>`<button type="button" data-sp="${o}" aria-pressed="${o===cur}">${o}×</button>`).join('');
+  const set=o=>{v.playbackRate=o;v.defaultPlaybackRate=o;try{v.preservesPitch=true;}catch(e){}row.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.sp===o)));try{localStorage.setItem(key,String(o));}catch(e){}};
+  row.addEventListener('click',e=>{const b=e.target.closest('[data-sp]');if(b)set(+b.dataset.sp);});
+  v.addEventListener('loadedmetadata',()=>{v.playbackRate=cur;});set(cur);v.after(row);return row;}
 function playHowto(){
   modal(`<h2>How to use OneClade</h2><p class="lede">A three-minute tour of every part of the app.</p>
     <video class="howtoVid" controls playsinline autoplay preload="metadata" poster="/media/oneclade-how-to.jpg" src="/media/oneclade-how-to-voiced.mp4"></video>
     <div class="actions"><a class="btn" href="/how-to">Read the guide instead</a><button class="btn primary" type="button" data-cancel>Done</button></div>`);
   $('#mbox').classList.add('vidBox');
   const v=$('#mbox video'),seen=()=>{try{localStorage.setItem(HOWTO_SEEN,'1');}catch(e){}};
+  speedRow(v,'howtoSpeed');
   v.addEventListener('ended',seen);
   v.addEventListener('timeupdate',()=>{if(v.duration&&v.currentTime/v.duration>=.75)seen();});
   v.play&&v.play().catch(()=>{});}
@@ -2474,7 +2576,7 @@ function openSettings(){const night=document.documentElement.dataset.theme==='da
     try{await ClarkTree.api('/api/admin/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,short:$('#setTreeShort').value.trim(),family:$('#setTreeFamily').value.trim()})});location.reload();}
     catch(e){toast(e.message||'Could not save the name.');sv.disabled=false;sv.textContent='Save the name';}};}
 document.addEventListener('click',e=>{if(e.target.closest('.settingsBtn'))openSettings();});
-$('#homeBtn').onclick=openLaunch;
+$('#homeBtn').onclick=()=>{if(Scan.on)Scan.stop();openLaunch();};
 function walk(){const it=$('#intro');if(it.classList.contains('go')||it.hidden)return;it.classList.add('go');
  const sc=$('#introScene');const rm=matchMedia('(prefers-reduced-motion:reduce)').matches;
  if(!rm){sc.style.transformOrigin=Paint.heroFocus();sc.style.transform='scale(2.5)';setTimeout(finishIntro,1800);}else finishIntro();}
