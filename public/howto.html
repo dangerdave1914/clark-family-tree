@@ -114,9 +114,9 @@ ol,ul{margin:6px 0 0;padding-left:22px}li{margin:4px 0}
 <p class="note">Organizers never see anyone’s private plans in Olive.</p></section>
 </main>
 <script>
-// The walk-through video plays here once it exists at /media/branch-how-to.mp4.
-fetch('/media/branch-how-to.mp4',{method:'HEAD'}).then(r=>{if(!r.ok||!/video/.test(r.headers.get('content-type')||''))return;
-  document.getElementById('video').innerHTML='<video controls playsinline preload="metadata" poster="/media/branch-how-to.jpg" src="/media/branch-how-to.mp4"></video>';}).catch(()=>{});
+// The walk-through video plays here once it exists at /media/oneclade-how-to.mp4.
+fetch('/media/oneclade-how-to.mp4',{method:'HEAD'}).then(r=>{if(!r.ok||!/video/.test(r.headers.get('content-type')||''))return;
+  document.getElementById('video').innerHTML='<video controls playsinline preload="metadata" poster="/media/oneclade-how-to.jpg" src="/media/oneclade-how-to.mp4"></video>';}).catch(()=>{});
 </script>
 </body>
 </html>
