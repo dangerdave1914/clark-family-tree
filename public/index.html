@@ -2578,7 +2578,7 @@ function speedRow(v,key){const opts=[.5,1,1.5,2];let cur=1;try{cur=parseFloat(lo
   v.addEventListener('loadedmetadata',()=>{v.playbackRate=cur;});set(cur);v.after(row);return row;}
 function playHowto(){
   modal(`<h2>How to use OneClade</h2><p class="lede">A three-minute tour of every part of the app.</p>
-    <video class="howtoVid" controls playsinline autoplay preload="metadata" poster="/media/oneclade-how-to-v3.jpg" src="/media/oneclade-how-to-v3.mp4"></video>
+    <video class="howtoVid" controls playsinline autoplay preload="metadata" poster="/media/oneclade-how-to-v3.jpg" src="${window.OneLang?OneLang.video('oneclade-how-to-v3'):'/media/oneclade-how-to-v3.mp4'}" onerror="if(!/-v3\\.mp4$/.test(this.src))this.src='/media/oneclade-how-to-v3.mp4'"></video>
     <div class="actions"><a class="btn" href="/how-to">Read the guide instead</a><button class="btn primary" type="button" data-cancel>Done</button></div>`);
   $('#mbox').classList.add('vidBox');
   const v=$('#mbox video'),seen=()=>{try{localStorage.setItem(HOWTO_SEEN,'1');}catch(e){}};

@@ -120,6 +120,8 @@
     return {
       get lang() { return lang; }, list: LANGS, rtl: !!RTL[lang], chosen: store.get(), device: fromDevice(),
       T: (s) => (lang === 'en' ? s : T(s)),
+      // The how-to videos have a dubbed voice in each language: /media/<base>-<lang>.mp4 (English: /media/<base>.mp4).
+      video(base, ext) { return '/media/' + base + (lang !== 'en' && LANGS[lang] ? '-' + lang : '') + '.' + (ext || 'mp4'); },
       // Pick a language: '' means "same as this phone".
       set(l) { store.set(l && LANGS[l] ? l : ''); location.reload(); },
     };
