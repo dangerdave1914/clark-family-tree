@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="/i18n.js"></script>
 <link rel="manifest" href="/manifest.webmanifest?v=2">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=2">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=2">
@@ -117,8 +118,11 @@ ol,ul{margin:6px 0 0;padding-left:22px}li{margin:4px 0}
 </main>
 <script>
 // The walk-through video plays here once it exists at /media/oneclade-how-to-v3.mp4.
-fetch('/media/oneclade-how-to-v3.mp4',{method:'HEAD'}).then(r=>{if(!r.ok||!/video/.test(r.headers.get('content-type')||''))return;
-  document.getElementById('video').innerHTML='<video controls playsinline preload="metadata" poster="/media/oneclade-how-to-v3.jpg" src="/media/oneclade-how-to-v3.mp4"></video>';}).catch(()=>{});
+// In the language this phone uses (a dubbed voice), else English.
+(async()=>{const en='/media/oneclade-how-to-v3.mp4',own=window.OneLang?OneLang.video('oneclade-how-to-v3'):en;
+  for(const src of own===en?[en]:[own,en]){try{const r=await fetch(src,{method:'HEAD'});if(!r.ok||!/video/.test(r.headers.get('content-type')||''))continue;
+    document.getElementById('video').innerHTML='<video controls playsinline preload="metadata" poster="/media/oneclade-how-to-v3.jpg" src="'+src+'"></video>';
+    if(location.hash==='#video')document.getElementById('video').scrollIntoView();return;}catch(e){}}})();
 </script>
 </body>
 </html>
