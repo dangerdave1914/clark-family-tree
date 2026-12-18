@@ -5,3 +5,6 @@
 /media/*
   Cache-Control: public, max-age=86400
   X-Content-Type-Options: nosniff
+
+/i18n/*
+  Cache-Control: public, max-age=300

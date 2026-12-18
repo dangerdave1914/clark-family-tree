@@ -22,6 +22,7 @@ import adminHtml from '../public/admin.html';
 import familyCss from '../public/family.css';
 import shimJs from '../public/shim.js';
 import passkeyJs from '../public/passkey.js';
+import i18nJs from '../public/i18n.js';
 import gedcomJs from '../public/gedcom.js';
 import swJs from '../public/sw.js';
 import manifestJson from '../public/manifest.webmanifest';
@@ -43,6 +44,7 @@ export const PAGES = {
   '/family.css': [familyCss, 'text/css; charset=utf-8'],
   '/shim.js': [shimJs, 'text/javascript; charset=utf-8'],
   '/passkey.js': [passkeyJs, 'text/javascript; charset=utf-8'],
+  '/i18n.js': [i18nJs, 'text/javascript; charset=utf-8'],
   '/gedcom.js': [gedcomJs, 'text/javascript; charset=utf-8'],
   // Home-screen app: manifest, service worker, icons
   '/manifest.webmanifest': [manifestJson, 'application/manifest+json'],
@@ -1004,6 +1006,16 @@ export async function handleFamily(request, env) {
         return json({ ok: true, token: await newOrgSession(env.DB) });
       }
       // Sign out on all my phones: ends every sign-in for the person this phone is signed in as.
+      // Languages (beta): a relative says a translated phrase sounds wrong. It lands in the organizer's Activity.
+      if (path === '/api/i18n-report' && method === 'POST') {
+        if (!(await isMember(request, env))) return fail('Join the family first.', 401);
+        if (await tooManyTries(env.DB, 'i18n:' + clientKey(request), 10)) return fail('Thanks, that’s plenty for now.', 429);
+        const b = await request.json().catch(() => ({}));
+        const lang = String(b.lang || '').replace(/[^a-z]/g, '').slice(0, 5), text = String(b.text || '').replace(/\s+/g, ' ').trim().slice(0, 150);
+        if (!text) return fail('Say what sounds wrong.', 400);
+        await logEvent(env, { type: 'i18n.report', severity: 'notice', needs: 'review', summary: `Translation report (${lang}): ${text}` });
+        return json({ ok: true });
+      }
       if (path === '/api/signout-everywhere' && method === 'POST') {
         const me = await whoAmI(request, env);
         if (!me) return fail('This phone isn’t signed in as anyone.', 401);

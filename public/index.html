@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="/i18n.js"></script>
 <link rel="manifest" href="/manifest.webmanifest?v=2">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=2">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=2">
@@ -167,6 +168,13 @@ html[data-theme=dark] .scene{background:linear-gradient(#232b5e 0%,#5a4a8a 38%,#
 #msg h2{font:700 22px Fraunces,serif;color:var(--ink);margin:0 0 8px}
 /* Scan: a magnifier that glides over a crowded tree; hold still on someone to lock on, then open them. */
 .vidSpeed{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0 2px;flex-wrap:wrap}.vidSpeed span{flex-basis:100%;text-align:center;font:600 14px Inter,system-ui,sans-serif;color:var(--muted)}.vidSpeed button{flex:1;max-width:90px;font:600 15px Inter,system-ui,sans-serif;min-width:0;padding:9px 10px;border-radius:12px;border:1px solid var(--border);background:var(--soft,#eee);color:var(--ink);cursor:pointer}.vidSpeed button[aria-pressed=true]{background:var(--accent2,#3f6f4f);color:#fff;border-color:transparent}
+.betaTag{font:600 11px Inter,system-ui,sans-serif;font-style:normal;letter-spacing:.04em;text-transform:uppercase;background:var(--soft);color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:2px 7px;margin-inline-start:6px;vertical-align:middle}
+#setLang{font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--paper);color:var(--ink);min-width:0;width:100%;max-width:280px}
+.linkBtn{background:none;border:0;padding:6px 0;color:var(--accent2);font:600 14px Inter,system-ui,sans-serif;text-decoration:underline;cursor:pointer;text-align:start}
+/* Right-to-left (Arabic): the page mirrors, but the family tree, the map and the lens keep their own direction. */
+html[dir=rtl] #svg,html[dir=rtl] #stage,html[dir=rtl] #lens,html[dir=rtl] #three,html[dir=rtl] .tzWrap{direction:ltr}
+html[dir=rtl] #drawer h2,html[dir=rtl] #drawer .sub,html[dir=rtl] #drawer .notes,html[dir=rtl] #drawer .verify,html[dir=rtl] #drawer .chip,html[dir=rtl] .story,html[dir=rtl] #introTitle{unicode-bidi:plaintext}
+html[dir=rtl] #drawer .dh h2,html[dir=rtl] #drawer .dh .sub{text-align:right}
 #scanBtn{position:fixed;right:16px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:64px;height:64px;border-radius:50%;border:1px solid var(--border);background:var(--paper);color:var(--ink);box-shadow:var(--shadow);font:600 11px Inter,system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 #scanBtn[aria-pressed=true]{background:var(--accent2);color:#fff;border-color:transparent}
 body.intro #scanBtn,body.mode3d #scanBtn{display:none}
@@ -1321,6 +1329,11 @@ async function signinForm(id){const first=esc(P[id].first||fullName(id));
     toast(`${P[id].first||'They'} is signed out everywhere.`);closeModal();}catch(e){toast(e.message);}};}
 // Signed in with only the family code (or a passkey not tied to anyone yet): sign out all the way, back to the front door.
 // Lost a phone? Ends every sign-in for you, on every phone. Your passkey signs you back in.
+// Language (beta): "same as this phone" by default, or a choice that sticks to this phone.
+function langOptions(){const L=window.OneLang;if(!L)return '<option>English</option>';const dev=L.list[L.device]||'English';
+  return `<option value="" ${!L.chosen?'selected':''}>${esc(L.T('Same as this phone'))} (${esc(dev)})</option>`+Object.entries(L.list).map(([k,v])=>`<option value="${k}" ${L.chosen===k?'selected':''}>${esc(v)}</option>`).join('');}
+async function langReport(){const L=window.OneLang;const t=prompt('What sounds wrong? Copy the words if you can, and say what it should say.');if(!t||!t.trim())return;
+  try{await fetch('/api/i18n-report',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify({lang:L?L.lang:'en',page:location.pathname,text:t.slice(0,600)})});toast('Thank you. We’ll fix it.');}catch(e){toast('That didn’t send. Try again later.');}}
 async function signOutEverywhere(){if(!confirm('Sign out on every phone where you’re signed in, including this one? Your passkey or a new personal link signs you back in.'))return;
   try{await fetch('/api/signout-everywhere',{method:'POST',credentials:'same-origin'});}catch(e){}location.href='/';}
 async function signOutAll(){try{await fetch('/api/signout-me?all=1',{method:'POST',credentials:'same-origin'});}catch(e){}location.href='/join';}
@@ -2552,6 +2565,9 @@ function openSettings(){const night=document.documentElement.dataset.theme==='da
   const seg=(key,opts,cur)=>`<div class="setSeg" role="group">${opts.map(([v,t])=>`<button type="button" data-set="${key}" data-v="${v}" aria-pressed="${v===cur}">${t}</button>`).join('')}</div>`;
   const tz=(()=>{try{const z=parseFloat(localStorage.getItem('oneTextSize'));return z>=.8&&z<=1.6?z:1.2;}catch(e){return 1.2;}})();
   modal(`<h2>Settings</h2>
+    <div class="setRow setLang"><div><b>Language <i class="betaTag">Beta</i></b><span>Translations are new. If something sounds wrong, tell us.</span></div>
+      <div class="setFields"><select id="setLang" aria-label="Language" data-noi18n>${langOptions()}</select>
+      <button type="button" class="linkBtn" data-set-act="langReport">Something sounds wrong?</button></div></div>
     <div class="setRow setText"><div><b>Text size</b><span>Slide to make the words bigger or smaller</span></div>
       <div class="tzWrap"><span class="tzA" aria-hidden="true">A</span><input type="range" id="setTz" min="0.8" max="1.6" step="0.05" value="${tz}" aria-label="Text size"><span class="tzA big" aria-hidden="true">A</span></div></div>
     <div class="setRow"><div><b>Open the app to</b><span>What you see first each time</span></div>${seg('home',[['launch','Welcome page'],['map','Heritage Map']],Home.get())}</div>
@@ -2568,6 +2584,7 @@ function openSettings(){const night=document.documentElement.dataset.theme==='da
     ${canInstall||ME||MEMBER?`<div class="setRow setPhone"><div><b>This phone</b></div><div class="setBtns">${canInstall?'<button type="button" class="btn" data-set-act="install">Put the app on your home screen</button>':''}${ME?'<button type="button" class="btn" data-set-act="signout">Sign out of this phone</button><button type="button" class="btn" data-set-act="signoutEverywhere">Sign out on all my phones</button>':MEMBER?'<button type="button" class="btn" data-set-act="signoutAll">Sign out of this phone</button>':''}</div></div>`:''}
     <div class="actions"><button class="btn primary" type="button" data-cancel>Done</button></div>`);
   $('#mbox').classList.add('settings');
+  const lgIn=$('#setLang');if(lgIn)lgIn.addEventListener('change',()=>{if(window.OneLang)OneLang.set(lgIn.value);});
   const tzIn=$('#setTz');if(tzIn)tzIn.addEventListener('input',()=>{const z=Math.min(1.6,Math.max(.8,parseFloat(tzIn.value)||1.2));
     document.documentElement.style.setProperty('--tz',z);try{localStorage.setItem('oneTextSize',String(z));}catch(e){}});
   $('#mbox').querySelectorAll('[data-set]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.set,v=b.dataset.v;
@@ -2575,7 +2592,7 @@ function openSettings(){const night=document.documentElement.dataset.theme==='da
     if(k==='home'){try{localStorage.setItem('clarkHome',v);}catch(e){}}
     else if(k==='theme')setTheme(v,true);
     else if(k==='calm'){document.documentElement.classList.toggle('calm',v==='1');try{localStorage.setItem('clarkCalm',v);}catch(e){}}}));
-  $('#mbox').querySelectorAll('[data-set-act]').forEach(b=>b.addEventListener('click',()=>{closeModal();const a=b.dataset.setAct;if(a==='install')$('#getAppBtn').click();else if(a==='howto')location.href='/how-to';else if(a==='video')setTimeout(playHowto,60);else if(a==='passkey')setTimeout(()=>passkeyStep('save'),60);else if(a==='signoutAll')signOutAll();else if(a==='signoutEverywhere')signOutEverywhere();else signOutMe();}));
+  $('#mbox').querySelectorAll('[data-set-act]').forEach(b=>b.addEventListener('click',()=>{closeModal();const a=b.dataset.setAct;if(a==='install')$('#getAppBtn').click();else if(a==='howto')location.href='/how-to';else if(a==='video')setTimeout(playHowto,60);else if(a==='passkey')setTimeout(()=>passkeyStep('save'),60);else if(a==='signoutAll')signOutAll();else if(a==='signoutEverywhere')signOutEverywhere();else if(a==='langReport')langReport();else signOutMe();}));
   const sv=$('#setTreeSave');if(sv)sv.onclick=async()=>{const name=$('#setTreeName').value.trim();if(!name){toast('Give the tree a name first.');return;}sv.disabled=true;sv.textContent='Saving…';
     try{await ClarkTree.api('/api/admin/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,short:$('#setTreeShort').value.trim(),family:$('#setTreeFamily').value.trim()})});location.reload();}
     catch(e){toast(e.message||'Could not save the name.');sv.disabled=false;sv.textContent='Save the name';}};}
