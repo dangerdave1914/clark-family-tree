@@ -17,7 +17,7 @@
 <script>(function(){var t=null;try{t=localStorage.getItem('clarkTheme');}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;})();try{var z=parseFloat(localStorage.getItem('oneTextSize'));if(z>=.8&&z<=1.6)document.documentElement.style.setProperty('--tz',z);}catch(e){}</script>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#dcecf1;--paper:#fffdf6;--ink:#2b2a22;--muted:#6f6a58;--line:#b3a186;--accent:#9a5a35;--accent2:#3f6f4f;--warn:#c4842a;--border:#e6dcc6;--soft:#f1ead9;--shadow:0 2px 4px rgba(40,50,30,.08),0 10px 30px rgba(40,60,40,.14);
  --sky1:#7fbde6;--sky2:#c6e4f1;--sky3:#fbefd6;--sun:#fff6dc;--far:#9fbcc8;--hill1:#93c38a;--hill2:#76b06a;--meadow1:#b5da86;--meadow2:#6fa95b;--creek:#d6f0f6;--creek2:#8bc4d8;--creek3:#5d9bb3;
@@ -587,11 +587,45 @@ html.calm #ambient,html.calm #intro .fx{display:none}
 }#intro .introtext{zoom:var(--tz,1.2)}
 .howtoVid{display:block;width:auto;max-width:100%;max-height:min(68vh,640px);aspect-ratio:9/16;margin:6px auto 4px;border-radius:10px;border:1px solid var(--border);background:#f1ede2}
 #mbox.vidBox{text-align:center}#mbox.vidBox .lede{margin:0 0 8px}html.calm #intro .dots i{animation:none}
+/* ===== v3 polish (Dec 2026): glowing welcome title, 3D-photo layers, shiny modules, clean branches and grass ===== */
+:root{--card-top:#ffffff;--card-mid:#fbf7ee;--card-bot:#efe6d3;--gloss:.75;--blade0:#8e9c7e;--blade1:#a3ad8c;--blade2:#b9b38c;--blade-tip:#f1ecdb;--blade-haze:#eef1ec}
+html[data-theme=dark]{--card-top:#2e3757;--card-mid:#1f2643;--card-bot:#171c33;--gloss:.16;--blade0:#2c3a5c;--blade1:#34446a;--blade2:#3e4e78;--blade-tip:#7d8ab3;--blade-haze:#1a2142}
+#intro .scene.depth{background:none!important;pointer-events:none}
+#intro:not(.layered) .scene.depth{display:none}
+#intro .scene{scale:1.06}
+#intro .introtext{isolation:isolate}
+#intro .introtext::before{content:'';position:absolute;z-index:-1;left:50%;top:-34px;width:min(620px,118%);height:calc(100% + 80px);transform:translateX(-50%);pointer-events:none;
+  background:radial-gradient(closest-side,rgba(251,246,234,.82),rgba(251,246,234,.5) 55%,rgba(251,246,234,0));filter:blur(6px)}
+#intro .introtext h1{font-weight:700;letter-spacing:-.005em;color:#1d1812;
+  text-shadow:0 0 1px rgba(255,255,255,1),0 0 10px rgba(255,250,238,.95),0 0 28px rgba(255,255,255,.75)}
+#intro .introtext p{font-weight:600;color:#2e261c;text-shadow:0 0 1px #fff,0 0 10px rgba(255,250,238,.95)}
+#intro .introtext .crestMark{filter:drop-shadow(0 0 6px rgba(255,255,255,.9))}
+html[data-theme=dark] #intro .introtext::before{background:radial-gradient(closest-side,rgba(10,14,34,.66),rgba(10,14,34,.36) 58%,rgba(10,14,34,0))}
+html[data-theme=dark] #intro .introtext h1{color:#fbf1dc;text-shadow:0 1px 2px rgba(0,6,20,.6),0 0 14px rgba(242,200,121,.55),0 0 36px rgba(242,200,121,.28)}
+html[data-theme=dark] #intro .introtext p{color:#f3e5c6;text-shadow:0 1px 2px rgba(0,6,20,.6),0 0 12px rgba(242,200,121,.38)}
+html[data-theme=dark] #intro .introtext .crestMark{filter:drop-shadow(0 0 8px rgba(233,199,123,.6))}
+#intro .plate{background-image:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 48%)}
+#intro .plate.lead.on{box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 0 0 1px rgba(243,213,142,.55),0 0 30px rgba(226,184,101,.42),0 14px 32px rgba(41,35,25,.3)}
+/* Heritage Map modules: glass pill with a sheen; the selected person gets a gold rim and a soft gold halo */
+html[data-theme] .card,.card{fill:url(#cardShine);stroke:color-mix(in srgb,var(--brass) 55%,#fff);stroke-width:1;filter:drop-shadow(0 4px 7px rgba(43,36,29,.16))}
+html[data-theme=dark] .card{stroke:#5a6590;filter:drop-shadow(0 4px 9px rgba(0,0,0,.45))}
+.gloss{fill:url(#cardGloss);pointer-events:none}
+.halo{fill:none;stroke:none;opacity:0;transition:opacity .25s}
+html[data-theme] .node.sel .card,.node.sel .card{stroke:url(#goldRim);stroke-width:1.8;filter:drop-shadow(0 0 7px rgba(246,212,136,.75)) drop-shadow(0 4px 9px rgba(43,36,29,.18))}
+.node.sel .halo{opacity:1;fill:rgba(233,185,90,.22);filter:blur(7px)}
+html[data-theme=dark] .node.sel .halo{fill:rgba(233,185,90,.3)}
+/* branches and trunk: one clean warm line each, no sketch strokes */
+html[data-theme] .edge,.edge{stroke:#8a6a3e;opacity:1}
+html[data-theme=dark] .edge{stroke:#d9b26f;opacity:.95}
+.bark,.bark-dark{display:none}
+.trunk{stroke:none}
+.ground{opacity:1}.ground>path:first-child{opacity:.12}
+.meadow{pointer-events:none}
 </style>
 </head>
 <body class="intro">
 <canvas id="backdrop" class="scene" aria-hidden="true"></canvas>
-<div id="intro"><canvas class="scene" id="introScene" aria-hidden="true"></canvas>
+<div id="intro"><canvas class="scene" id="introScene" aria-hidden="true"></canvas><canvas class="scene depth" id="introOak" aria-hidden="true"></canvas><canvas class="scene depth" id="introNear" aria-hidden="true"></canvas>
   <div class="introtext"><svg class="crestMark" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="29"/><path d="M17 50q15-5 30 0M32 49V20m0 18-11-10-7-2m18 6 10-11 8-3M32 25l-5-9-6-4m11 8 5-8m-16 16-2-10m23 3 1-8M32 42l13-9 6-2M32 38 21 35l-7-5M32 49l-8 2m8-2 8 2"/><path d="M13 24q-5-5 2-8 0-7 7-6 3-6 10-2 7-5 12 1 8-1 9 6 7 2 4 9 6 5 0 10-1 8-10 6-5 6-13 1-7 6-13 0-9 2-11-5-7-3-3-10Z" opacity=".7"/></svg><h1>{{TREE_NAME}}</h1><p id="introSub">Every branch carries a story</p></div>
   <nav class="launch" id="launch" aria-label="The family collection">
     <button class="plate lead" id="walk" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-8m0 3-3.5-3M12 14l3.5-3M5.5 12.5a3.5 3.5 0 0 1 .8-6.9 4.5 4.5 0 0 1 8.7-1 4 4 0 0 1 3.5 7.4 3.4 3.4 0 0 1-4.1 1.6H9.1a3.4 3.4 0 0 1-3.6-1.1Z"/></svg><b>Heritage Map</b><span>Walk to the tree</span></button>
@@ -801,15 +835,26 @@ function render(){
   s+='<g class="ground">';
   s+=`<path d="${hill}V${G+20000}H${mid-half}Z" fill="var(--meadow1)" opacity=".18"/>`;
   // canopy shadow pool on the grass
-  s+=brush(dabs(Math.min(150,half*.15),'gsh'+Math.round(half),r=>[mid+(r()-.5)*half*1.1,G+28+Math.pow(r(),.8)*90],['var(--leaf0)','var(--hill2)','var(--meadow2)'],[8,13],[16,38],r=>(r()-.5)*.45),.42);
+
   // sunlit meadow strokes
-  s+=brush(dabs(Math.min(350,half*.33),'gnd'+Math.round(half),r=>[mid-half+r()*half*2,G+20+Math.pow(r(),.7)*260],['var(--meadow1)','var(--meadow2)','var(--leaf3)','var(--sunlit)','var(--leaf2)','var(--leaf1)'],[4,7,10],[10,28],r=>-Math.PI/2+(r()-.5)*1.15),.72);
+  // meadow: clean tapered grass blades in three depth rows (replaces the loose brush strokes)
+  s+=`<defs><linearGradient id="bladeA" x1="0" y1="1" x2="0" y2="0"><stop offset="0" style="stop-color:var(--blade0)"/><stop offset="1" style="stop-color:var(--blade-tip)"/></linearGradient><linearGradient id="bladeB" x1="0" y1="1" x2="0" y2="0"><stop offset="0" style="stop-color:var(--blade1)"/><stop offset="1" style="stop-color:var(--blade-tip)"/></linearGradient><linearGradient id="bladeC" x1="0" y1="1" x2="0" y2="0"><stop offset="0" style="stop-color:var(--blade2)"/><stop offset="1" style="stop-color:var(--blade-tip)"/></linearGradient><linearGradient id="haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--blade-haze);stop-opacity:0"/><stop offset=".5" style="stop-color:var(--blade-haze);stop-opacity:.55"/><stop offset="1" style="stop-color:var(--blade-haze);stop-opacity:.9"/></linearGradient></defs>`;
+  // dense meadow from repeating grass tiles: three rows, each a little bigger and nearer (cheap to draw, no gaps)
+  let meadowFront='';{const span=(bounds.maxX-bounds.minX)/2+420,TW=170,TH=110,SC=[.7,.8,.92,1.05,1.2],grads=['bladeA','bladeB','bladeC'];let pats='',rows='';
+   for(let r=0;r<SC.length;r++){const parts=['','',''];
+    for(let i=0;i<90;i++){const q=`${r}_${i}`,x=rnd('gx'+q)*TW,y=TH-rnd('gy'+q)*38,h=(16+rnd('gh'+q)*28)*(rnd('gt'+q)<.1?1.4:1),lean=(rnd('gl'+q)-.5)*.8,w=1.2+rnd('gw'+q)*1.6;
+      const blade=xx=>{const tx=xx+lean*h,ty=y-h,cx=xx+lean*h*.25,cy=y-h*.6;return `M${(xx-w).toFixed(1)},${y.toFixed(1)}C${(cx-w*.6).toFixed(1)},${cy.toFixed(1)} ${(tx-.4).toFixed(1)},${(ty+h*.15).toFixed(1)} ${tx.toFixed(1)},${ty.toFixed(1)}C${(tx+.4).toFixed(1)},${(ty+h*.15).toFixed(1)} ${(cx+w*.6).toFixed(1)},${cy.toFixed(1)} ${(xx+w).toFixed(1)},${y.toFixed(1)}Z`;};
+      parts[Math.floor(rnd('gc'+q)*3)]+=blade(x)+(x<34?blade(x+TW):x>TW-34?blade(x-TW):'');}
+    const y0=G-44+r*24;
+    pats+=`<pattern id="grass${r}" patternUnits="userSpaceOnUse" width="${TW}" height="${TH}" patternTransform="translate(${r*61},${y0}) scale(${SC[r]})">${parts.map((pp,k)=>`<path d="${pp}" fill="url(#${grads[k]})"/>`).join('')}</pattern>`;
+    const rr=`<rect x="${mid-span}" y="${y0}" width="${span*2}" height="${Math.round(TH*SC[r])}" fill="url(#grass${r})" style="opacity:${(.72+r*.07).toFixed(2)}"/>`;if(r>=3)meadowFront+=rr;else rows+=rr;}
+   s+=`<defs>${pats}</defs><g class="meadow">${rows}</g>`;meadowFront=`<g class="meadow">${meadowFront}</g><rect class="mhaze" x="${mid-span}" y="${G+70}" width="${span*2}" height="280" fill="url(#haze)"/>`;}
   let tufts='';for(let i=0;i<Math.min(1100,(half*2)/8);i++){const r=rnd('t'+i),x=mid-half+rnd('tx'+i)*half*2,yy=G+36+rnd('ty'+i)*200,h=11+(yy-G)/9+r*16,c=(rnd('tc'+i)-.5)*13;
     tufts+=`M${x.toFixed(0)},${yy.toFixed(0)}q${(c*.3).toFixed(1)},${(-h*.5).toFixed(1)} ${c.toFixed(1)},${(-h).toFixed(1)}`;}
   s+='</g>';
-  s+=`<path class="tuft" d="${tufts}"/>`;
+
   let fl2='';for(let i=0;i<Math.min(320,half/12);i++){fl2+=`<circle cx="${(mid-half+rnd('fx'+i)*half*2).toFixed(0)}" cy="${(G+46+rnd('fy'+i)*195).toFixed(0)}" r="${(2.4+rnd('fr'+i)*2.4).toFixed(1)}" fill="${['#fff','var(--blossom)','#f3d36b','var(--leafhi)'][i%4]}"/>`;}
-  s+=`<g class="gflowers">${fl2}</g>`;
+
 
   // granular, Monet-style layered leaf brushwork around every person
   let fol='';
@@ -819,6 +864,7 @@ function render(){
   }
   s+=`<g class="foliage">${fol}</g>`;
 
+  s+=`<defs><linearGradient id="cardShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--card-top)"/><stop offset=".55" style="stop-color:var(--card-mid)"/><stop offset="1" style="stop-color:var(--card-bot)"/></linearGradient><linearGradient id="cardGloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" style="stop-opacity:var(--gloss,.7)"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="goldRim" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffe7a8"/><stop offset=".5" stop-color="#c99a45"/><stop offset="1" stop-color="#ffe7a8"/></linearGradient></defs>`;
   // trunks with root shadows & deeper bark grain
   s+=`<defs><linearGradient id="heirBark" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--bark0)"/><stop offset=".42" style="stop-color:var(--bark)"/><stop offset=".58" style="stop-color:var(--bark-hi,var(--bark))"/><stop offset="1" style="stop-color:var(--bark0)"/></linearGradient></defs>`;
   for(const a of anchors){const x=a.x,y=a.y;
@@ -827,6 +873,7 @@ function render(){
       <path class="bark-dark" d="M${x-11},${y+10}C${x-14},${y+70} ${x-18},${G-35} ${x-42},${G+24}M${x+2},${y+18}C${x},${y+85} ${x-4},${G-25} ${x-8},${G+26}"/>
       <path class="bark" d="M${x-4},${y+20}C${x-6},${y+80} ${x-2},${G-40} ${x-14},${G+10}M${x+8},${y+35}C${x+11},${y+90} ${x+8},${G-30} ${x+24},${G+18}"/>`;}
 
+  s+=meadowFront;   // nearest grass in front of the trunk base
   // branches
   for(const e of edges)s+=`<path class="edge" pathLength="1" d="${e.d}" style="stroke-width:${Math.max(1.6,7-e.g*1.5)};${D(e.g+.5)}"/>`;
   for(const m of marries)s+=`<line class="marry" x1="${m.x1}" x2="${m.x2}" y1="${m.y}" y2="${m.y}" style="${D(m.g+.3)}"/>`;
@@ -843,7 +890,7 @@ function render(){
     if(p.photo)av=`<clipPath id="c${i}"><circle cx="30" cy="${H/2}" r="21"/></clipPath><image href="${esc(blobUrl(p.photo))}" x="9" y="${H/2-21}" width="42" height="42" clip-path="url(#c${i})" preserveAspectRatio="xMidYMid slice"/>`;
     else av=`<circle class="ini" cx="30" cy="${H/2}" r="21"/><text class="initxt" x="30" y="${H/2+4.5}">${esc(initials(id))}</text>`;
     s+=`<g class="node${sel===id?' sel':''}" data-id="${esc(id)}" transform="translate(${q.x},${q.y})"><g class="nin" style="--d:${gg*420+260+(i%20)*22}ms">
-      <rect class="card" width="${W}" height="${H}" rx="${H/2}"/><path d="M${W-26},8c8,0 12,6 12,12c-8,0 -12,-5 -12,-12z" fill="${color}" opacity=".85"/>${av}
+      <rect class="halo" x="-6" y="-6" width="${W+12}" height="${H+12}" rx="${H/2+6}"/><rect class="card" width="${W}" height="${H}" rx="${H/2}"/><rect class="gloss" x="8" y="3" width="${W-16}" height="${Math.round(H*.42)}" rx="${Math.round(H*.21)}"/><path d="M${W-26},8c8,0 12,6 12,12c-8,0 -12,-5 -12,-12z" fill="${color}" opacity=".85"/>${av}
       <text class="n1" x="60" y="27">${esc(trunc(p.first||'Unnamed',14))}</text>
       <text class="n2" x="60" y="42">${esc(trunc([p.last,p.suffix].filter(Boolean).join(' '),15))}</text>
       <text class="meta" x="60" y="57">${esc(trunc(meta,19))}${hl?` · ◆${hl}`:''}</text>
@@ -1559,9 +1606,11 @@ function startOrchard(){
   const glow=ctx.createRadialGradient(w*t.glowAt[0],h*t.glowAt[1],5,w*t.glowAt[0],h*t.glowAt[1],w*.71);glow.addColorStop(0,t.glow);glow.addColorStop(1,'rgba(255,243,215,0)');ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
   // Distant watercolor hills with a translucent meadow at the base.
   for(let k=0;k<3;k++){ctx.beginPath();ctx.moveTo(0,h);for(let x=0;x<=w+25;x+=25){const yy=h*(.76+k*.06)+Math.sin(x/160+k)*20+Math.sin(x/59+k*4)*7;ctx.lineTo(x,yy);}ctx.lineTo(w,h);ctx.closePath();ctx.fillStyle=t.hills[k];ctx.fill();}
-  for(let i=0;i<260;i++){const x=rand(i+50)*w,y=(.72+rand(i+300)*.27)*h;
-   ctx.strokeStyle=t.grass[i%3?0:1];ctx.lineWidth=1+rand(i+900)*2;
-   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(rand(i+1100)-.5)*13,y-3-rand(i+560)*10);ctx.stroke();}
+  // meadow: clean tapered blades (was loose strokes)
+  for(let i=0;i<420;i++){const x=rand(i+50)*w,d=rand(i+300),y=(.74+d*.26)*h,bh=(8+rand(i+560)*16)*(.6+d*.6),lean=(rand(i+1100)-.5)*.8,bw=(1+rand(i+900)*1.4)*(.6+d*.5);
+   const tx=x+lean*bh,ty=y-bh;ctx.fillStyle=t.grass[i%3?0:1];ctx.globalAlpha=Math.min(1,1.6+d);
+   ctx.beginPath();ctx.moveTo(x-bw,y);ctx.quadraticCurveTo(x+lean*bh*.3-bw*.4,y-bh*.6,tx,ty);ctx.quadraticCurveTo(x+lean*bh*.3+bw*.4,y-bh*.6,x+bw,y);ctx.closePath();ctx.fill();}
+  ctx.globalAlpha=1;
  }
  function branch(a,b,opacity=1){const A=project(a),B=project(b);const dx=B.x-A.x,dy=B.y-A.y;
   const cx=A.x+dx*.46+Math.sin((A.x+B.x)*.017)*17*state.zoom;
@@ -2337,7 +2386,9 @@ const Paint=(()=>{
  function steps(ctx,r,kind){
    const portrait=W<H,P=PAL[SEASON.name],isDark=document.documentElement.dataset.theme==='dark';
    const whole=pick(kind==='intro'?'scene':'backdrop',portrait,isDark);
-   if(whole)return [()=>paintPainting(ctx,r,whole,isDark,kind)];
+   // with the depth cut-outs, the welcome's back layer is the oak-less backdrop (the oak and meadow sit on their own layers)
+   const back=kind==='intro'&&depthReady(portrait,isDark)?pick('backdrop',portrait,isDark):null;
+   if(whole)return [()=>{paintPainting(ctx,r,whole,isDark,kind);if(back)paintPainting(ctx,r,back,isDark,'backdrop');}];
    if(kind==='intro'){heroCss=null;document.documentElement.style.removeProperty('--hero-x');}
    const L=(layer,paint)=>()=>{const p=pick(layer,portrait,isDark);if(p){cover(ctx,p.img);if(p.themed)nightDone=true;}else paint();};
    const oakPick=()=>pick(`oak-${SEASON.name}`,portrait,isDark)||pick('oak',portrait,isDark);
@@ -2353,6 +2404,12 @@ const Paint=(()=>{
      ()=>{if(SEASON.name==='winter'&&!pick('sky',portrait,isDark))snowfall(ctx,r,SEASON.holiday==='christmas');canvasTexture(ctx,r);if(isDark&&!nightDone)twilight(ctx,r);}
    ];
  }
+ function depthReady(portrait,isDark){return !!(pick('oak',portrait,isDark)&&pick('near',portrait,isDark)&&pick('backdrop',portrait,isDark)&&pick('scene',portrait,isDark));}
+ // a cut-out layer (oak or meadow) drawn with the welcome painting's exact placement, on a clear canvas
+ function drawLayer(canvas,layer){if(!canvas)return false;fit(canvas);const portrait=W<H,isDark=document.documentElement.dataset.theme==='dark';
+   const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);if(!depthReady(portrait,isDark))return false;
+   const p=pick(layer,portrait,isDark),sc=pick('scene',portrait,isDark).img;const s=Math.max(W/sc.width,H/sc.height),w=sc.width*s,h=sc.height*s;
+   ctx.drawImage(p.img,(W-w)/2,H-h,w,h);return true;}
  function draw(canvas,kind){if(!canvas)return;fit(canvas);const ctx=sceneCtx(canvas);for(const st of steps(ctx,rand(kind==='intro'?391722:982712),kind))st();}
  async function drawAsync(canvas,kind){if(!canvas)return;const off=document.createElement('canvas');fit(off);const w=W,h=H;
    const ctx=off.getContext('2d',{alpha:false,willReadFrequently:true});const pause=()=>new Promise(res=>setTimeout(res,0));
@@ -2382,11 +2439,11 @@ const Paint=(()=>{
    ctx.restore();
  }
  const imageSig=()=>{let h=0;for(const c of IMGSIG)h=(h*31+c.charCodeAt(0))|0;return IMGSIG?'img'+(h>>>0).toString(36):'';};
- return {draw,drawAsync,heroFocus,dims,useImages,imageSig,spriteCount:()=>SPR.size,season:()=>SEASON};
+ return {draw,drawAsync,drawLayer,heroFocus,dims,useImages,imageSig,spriteCount:()=>SPR.size,season:()=>SEASON};
 })();
 /* Paintings are saved on the device after the first time, so later opens show them instantly.
    A new copy is painted only when the screen shape, the theme or the painting itself changes. */
-const PAINT_VER='p15';   // bump to make every device throw away its saved paintings
+const PAINT_VER='p16';   // bump to make every device throw away its saved paintings
 // A painting that came out black or empty (a phone can drop the drawing surface while the app is in the background)
 // must never be saved or shown. Sample a handful of points; real paintings are never near-black at most of them.
 function looksBlank(canvas){try{const x=sceneCtx(canvas),w=canvas.width,h=canvas.height;if(!w||!h)return true;let bad=0;
@@ -2420,11 +2477,12 @@ const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,30)));
    The paintings (scripts/build-art.py) replace the drawn scene; anything without a painting is still drawn.
    Each season has its own version of the master painting; phone = a crop; night = a moonlight grade. */
 const ART_BASE=`/art/v2/${SEASON.name}/`;   // one painting per season (scripts/build-art.py)
-const ART={scene:['desk-day','desk-night','phone-day','phone-night'],backdrop:['desk-day','desk-night','phone-day','phone-night']};
+const ART={scene:['desk-day','desk-night','phone-day','phone-night'],backdrop:['desk-day','desk-night','phone-day','phone-night'],oak:['desk-day','desk-night','phone-day','phone-night'],near:['desk-day','desk-night','phone-day','phone-night']};   // oak/near: depth cut-outs (scripts/build-depth.py)
 const ART_META={'scene-desk':{hero:[.598,.553]},'scene-phone':{hero:[.499,.553]}};
 const ART_MAP=Object.fromEntries(Object.entries(ART).flatMap(([layer,vs])=>vs.map(v=>[`${layer}-${v}`,window.ART_URLS?window.ART_URLS[`${SEASON.name}/${layer}-${v}`]:ART_BASE+layer+'-'+v+'.webp'])));
 const artReady=window.NO_ART?Promise.resolve():Paint.useImages(ART_MAP,ART_META).catch(()=>{});
-async function repaintScenes(withIntro){await artReady;if(withIntro&&$('#introScene')&&!introDone){await paintScene($('#introScene'),'intro');await nextFrame();}await paintScene($('#backdrop'),'backdrop');}
+function paintDepth(){const on=Paint.drawLayer($('#introOak'),'oak')&&Paint.drawLayer($('#introNear'),'near');$('#intro').classList.toggle('layered',!!on);}
+async function repaintScenes(withIntro){await artReady;if(withIntro&&$('#introScene')&&!introDone){await paintScene($('#introScene'),'intro');paintDepth();await nextFrame();}await paintScene($('#backdrop'),'backdrop');}
 repaintScenes(true);
 // tidy away paintings from older versions
 setTimeout(()=>{try{caches.open('clark-paint').then(c=>c.keys().then(ks=>ks.forEach(k=>{if(!k.url.includes('/'+PAINT_VER+'/'))c.delete(k);})));}catch(_){}},8000);
@@ -2492,8 +2550,8 @@ const Home={get(){try{return localStorage.getItem('clarkHome')||'launch';}catch(
   set(v){try{localStorage.setItem('clarkHome',v);}catch(e){}Home.mark();toast(v==='map'?'The app will open straight to the Heritage Map.':'The app will open to this welcome page.');},
   mark(){document.querySelectorAll('[data-home]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.home===Home.get())));}};
 function openLaunch(){const it=$('#intro'),sc=$('#introScene');clearTimeout(it._t);closeDrawer();
-  sc.style.transition='none';sc.style.transform='';it.classList.remove('go','fade');it.hidden=false;document.body.classList.add('intro');
-  paintScene(sc,'intro');requestAnimationFrame(()=>{sc.style.transition='';});setTimeout(()=>Carousel.burst(),500);}
+  const ls=it.querySelectorAll('.scene');ls.forEach(c=>{c.style.transition='none';c.style.transform='';});it.classList.remove('go','fade');it.hidden=false;document.body.classList.add('intro');
+  paintScene(sc,'intro').then(paintDepth);requestAnimationFrame(()=>{ls.forEach(c=>c.style.transition='');});Tilt.start();setTimeout(()=>Carousel.burst(),500);}
 const SOON={vault:['Document Vault','A private place for the papers that matter: deeds, titles, wills, insurance policies and where the originals are kept. Only you, and the people you choose, will see it.'],
   assets:['Assets','A record of what you own, where it is kept and roughly what it is worth, tied to who should receive it, so no one has to search for it later. Like everything private here, it is visible only to you and the people you choose.']};
 function launchGo(k){
@@ -2600,10 +2658,28 @@ document.addEventListener('click',e=>{if(e.target.closest('.settingsBtn'))openSe
 $('#homeBtn').onclick=()=>{if(Scan.on)Scan.stop();openLaunch();};
 function walk(){const it=$('#intro');if(it.classList.contains('go')||it.hidden)return;it.classList.add('go');
  const sc=$('#introScene');const rm=matchMedia('(prefers-reduced-motion:reduce)').matches;
- if(!rm){sc.style.transformOrigin=Paint.heroFocus();sc.style.transform='scale(2.5)';setTimeout(finishIntro,1800);}else finishIntro();}
+ if(!rm){const o=Paint.heroFocus();it.querySelectorAll('.scene').forEach(c=>{c.style.transformOrigin=o;c.style.transform='scale(2.5)';});setTimeout(finishIntro,1800);}else finishIntro();}
 $('#walk').onclick=walk;$('#skip').onclick=finishIntro;
 if(Home.get()==='map'&&!/[?&]h=/.test(location.search)){$('#intro').hidden=true;document.body.classList.remove('intro');setTimeout(finishIntro,0);}   // after the data code below has set up
 $('#introScene').addEventListener('click',walk);
+/* ---------- tilt: the welcome painting as a 3D photo ----------
+   Back (sky, hills), middle (the oak) and front (meadow) slide different distances as the phone tilts, or as the
+   mouse moves on a computer. With no tilt it drifts very slowly. Off for "reduce motion". */
+const Tilt=(()=>{const rm=matchMedia('(prefers-reduced-motion:reduce)');let tx=0,ty=0,x=0,y=0,raf=0,last=0,asked=false,live=false;
+  const L=[['#introScene',4],['#introOak',11],['#introNear',20]];
+  function onOrient(e){if(e.gamma==null)return;live=true;last=performance.now();tx=Math.max(-1,Math.min(1,e.gamma/22));ty=Math.max(-1,Math.min(1,((e.beta||45)-45)/22));}
+  function onMove(e){if(e.pointerType==='touch')return;last=performance.now();tx=(e.clientX/innerWidth-.5)*2;ty=(e.clientY/innerHeight-.5)*2;}
+  function frame(t){const it=$('#intro');if(!it||it.hidden||introDone&&it.classList.contains('fade')){raf=0;return;}
+    if(performance.now()-last>3000){tx=Math.sin(t/5200)*.35;ty=Math.cos(t/7100)*.2;}   // idle drift
+    x+=(tx-x)*.06;y+=(ty-y)*.06;
+    if(!it.classList.contains('go'))for(const [id,d] of L){const c=$(id);if(c)c.style.translate=`${(-x*d).toFixed(2)}px ${(-y*d*.6).toFixed(2)}px`;}
+    raf=requestAnimationFrame(frame);}
+  function ask(){if(asked)return;asked=true;const D=window.DeviceOrientationEvent;
+    if(D&&typeof D.requestPermission==='function')D.requestPermission().then(r=>{if(r==='granted')addEventListener('deviceorientation',onOrient);}).catch(()=>{});}
+  function start(){if(rm.matches||raf)return;raf=requestAnimationFrame(frame);}
+  const D=window.DeviceOrientationEvent;if(D&&typeof D.requestPermission!=='function')addEventListener('deviceorientation',onOrient);
+  addEventListener('pointermove',onMove,{passive:true});$('#intro').addEventListener('click',ask,true);
+  start();return {start};})();
 
 /* ---------- data ---------- */
 let rt=null;function schedule(){clearTimeout(rt);rt=setTimeout(()=>{if(!introDone||!loaded.people||!loaded.unions)return;
