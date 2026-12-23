@@ -76,6 +76,11 @@ body{font-size:17px}
       <a class="go secondary" href="/">Open the tree to edit it directly</a>
     </div>
     <div id="list"></div>
+    <div class="card noprint hidden" id="moves">
+      <div class="top"><h2 style="margin:0">Changes to look at <span class="badge" id="movesN">0</span></h2></div>
+      <p class="hint">When a relative moves someone to fix a mix-up, it shows on the tree right away. Check each one: keep it, or put it back the way it was.</p>
+      <div id="movesList"></div>
+    </div>
 
 
     <div class="card noprint" id="import">
@@ -243,7 +248,27 @@ async function start(){
   const j=await api('/api/admin/joinlink');
   $('#joinUrl').textContent=location.host+'/join';$('#joinCode').textContent=j.code||'(not set)';
   if(window.QRCode&&j.code){$('#qr').innerHTML='';new QRCode($('#qr'),{text:j.url,width:240,height:240,correctLevel:QRCode.CorrectLevel.M});}
-  load();history();security();if(window.TREE&&!TREE.named)nameCard('');}
+  load();moves();history();security();if(window.TREE&&!TREE.named)nameCard('');}
+
+// ---- Changes to look at: moves relatives made on the tree ----
+const MWORD={parent:'parent',child:'child',sibling:'brother or sister',spouse:'husband or wife'};
+function moveLines(m){const say={parents:['now the child of','no longer the child of'],children:['now the parent of','no longer the parent of'],spouses:['now married to','no longer married to'],siblings:['now the brother or sister of','no longer the brother or sister of']};
+  const names=a=>a.map(x=>esc(x.name)).join(', ');let h='';const st=m.story||{};
+  for(const k in say){const d=st[k];if(!d)continue;if(d.gained.length)h+=`<li>${esc(m.person)} is ${say[k][0]} <b>${names(d.gained)}</b></li>`;if(d.lost.length)h+=`<li>${esc(m.person)} is ${say[k][1]} ${names(d.lost)}</li>`;}
+  return h;}
+async function moves(){let r;try{r=await api('/api/admin/moves');}catch(e){return;}
+  const open=r.moves.filter(m=>m.status==='applied'),recent=r.moves.filter(m=>m.status!=='applied').slice(0,8);
+  $('#moves').classList.toggle('hidden',!r.moves.length);$('#movesN').textContent=open.length;$('#movesN').style.display=open.length?'':'none';
+  const when=t=>new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  $('#movesList').innerHTML=(open.length?open.map(m=>`<div class="card" data-mv="${esc(m.id)}" style="margin:12px 0 0">
+      <p style="margin:0 0 6px;font-size:18px"><b>${esc(m.by||'A relative')}</b> moved <b>${esc(m.person)}</b>: now ${esc(m.target)}’s ${MWORD[m.rel]||m.rel}.</p>
+      <ul style="margin:0 0 8px;padding-left:20px;line-height:1.5">${moveLines(m)}</ul><p class="hint" style="margin:0 0 8px">${when(m.at)}</p>
+      <p class="error hidden"></p><div class="btns"><button class="go" data-keep>Looks right</button><button class="go danger" data-back>Put it back</button></div></div>`).join('')
+    :'<p class="hint" style="margin:8px 0 0">Nothing to look at right now.</p>')
+    +(recent.length?`<details style="margin-top:12px"><summary class="hint">Already looked at (${recent.length})</summary>${recent.map(m=>`<p class="hint" style="margin:6px 0">${esc(m.by||'A relative')} moved ${esc(m.person)} · ${m.status==='kept'?'kept':m.doneBy==='organizer'?'you put it back':'they undid it'} · ${when(m.at)}</p>`).join('')}</details>`:'');
+  document.querySelectorAll('[data-mv]').forEach(c=>{const id=c.dataset.mv,err=c.querySelector('.error');
+    c.querySelector('[data-keep]').onclick=async()=>{try{await api(`/api/admin/moves/${id}/keep`,{method:'POST'});moves();}catch(e){err.textContent=e.message;err.classList.remove('hidden');}};
+    c.querySelector('[data-back]').onclick=async()=>{if(!confirm('Put this back the way it was before the move?'))return;try{await api(`/api/admin/moves/${id}/undo`,{method:'POST'});moves();}catch(e){err.textContent=e.message;err.classList.remove('hidden');}};});}
 const PLATFORM=!!(window.TREE&&TREE.platform);
 // ---- Security: activity, family code, organizer passkeys ----
 async function joinCard(){const j=await api('/api/admin/joinlink');$('#joinUrl').textContent=j.url?new URL(j.url).origin.replace(/^https?:\/\//,''):'';$('#joinCode').textContent=j.code||'';

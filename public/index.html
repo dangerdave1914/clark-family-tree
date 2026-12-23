@@ -621,6 +621,61 @@ html[data-theme=dark] .edge{stroke:#d9b26f;opacity:.95}
 .trunk{stroke:none}
 .ground{opacity:1}.ground>path:first-child{opacity:.12}
 .meadow{pointer-events:none}
+/* Move someone: lift a card, drop it above / beside / below a relative, confirm in plain words */
+#moveBar{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:58;width:min(560px,calc(100vw - 24px));
+  background:var(--paper);color:var(--ink);border:2px solid var(--accent2);border-radius:18px;box-shadow:var(--shadow);padding:14px 16px;display:none;gap:12px;align-items:center;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+body.moving #moveBar{display:flex}
+#moveBar p{margin:0;flex:1;font-size:17px;line-height:1.35}
+#moveBar .btn{font-size:17px;padding:11px 16px;min-height:48px}
+body.moving .node{opacity:.92}
+body.moving .node.moving{opacity:.35}
+body.moving .node.moving .card{stroke:var(--accent2);stroke-width:3;stroke-dasharray:6 5}
+body.moving #dock,body.moving #scanBtn,body.moving #hint{visibility:hidden}
+body.moving{-webkit-user-select:none;user-select:none}#modal.open~#moveBar{display:none!important}
+#moveGhost{position:fixed;z-index:61;pointer-events:none;display:none;transform:translate(-50%,calc(-100% - 64px));background:var(--paper);color:var(--ink);border:2.5px solid var(--accent2);
+  border-radius:999px;padding:12px 20px;font:700 18px Fraunces,serif;box-shadow:0 14px 34px rgba(0,0,0,.28);white-space:nowrap}
+#moveZones{position:fixed;z-index:59;pointer-events:none;display:none}
+#moveZones i{position:absolute;display:flex;align-items:center;justify-content:center;font:700 15px system-ui,sans-serif;font-style:normal;color:var(--ink);
+  background:color-mix(in srgb,var(--paper) 88%,transparent);border:2px dashed var(--accent2);border-radius:14px;text-align:center;line-height:1.15;padding:2px 6px}
+#moveZones i.on{background:var(--accent2);color:#fff;border-style:solid}
+.mvList{margin:6px 0 16px;padding:0;list-style:none}.mvList li{padding:9px 0;border-top:1px solid var(--border);font-size:17px;line-height:1.4}
+.mvBig{display:grid;gap:10px;margin:12px 0 4px}.mvBig .btn{white-space:normal;line-height:1.25;font-size:18px;min-height:56px;text-align:left;padding:12px 16px;width:100%}
+.mvBig .btn small{display:block;font-size:14px;color:var(--muted);font-weight:500}
+.mvBig .btn.primary small{color:inherit;opacity:.85}
+#doneBar{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;width:min(560px,calc(100vw - 24px));background:var(--ink);color:var(--bg);
+  border-radius:18px;padding:14px 16px;display:none;gap:12px;align-items:center;box-shadow:var(--shadow)}
+#doneBar.on{display:flex}#doneBar p{margin:0;flex:1;font-size:16px;line-height:1.35}#doneBar p b{font-size:17px}
+#doneBar .btn{min-height:48px;font-size:17px;background:var(--bg);color:var(--ink);border:0}
+/* Simpler screens: Home · Me · Find on the bar; the rest lives in Settings or on the card */
+#dock .dockMore{display:none!important}
+#barsHide,#barsShow{display:none!important}
+@media (max-width:720px){
+ #meBtn::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27black%27%20stroke-width=%272%27%20stroke-linecap=%27round%27%3E%3Ccircle%20cx=%2712%27%20cy=%278%27%20r=%274%27/%3E%3Cpath%20d=%27M4%2021c1-4.5%204-7%208-7s7%202.5%208%207%27/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27black%27%20stroke-width=%272%27%20stroke-linecap=%27round%27%3E%3Ccircle%20cx=%2712%27%20cy=%278%27%20r=%274%27/%3E%3Cpath%20d=%27M4%2021c1-4.5%204-7%208-7s7%202.5%208%207%27/%3E%3C/svg%3E")}
+ #findBtn::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27black%27%20stroke-width=%272.2%27%20stroke-linecap=%27round%27%3E%3Ccircle%20cx=%2710.5%27%20cy=%2710.5%27%20r=%276.5%27/%3E%3Cpath%20d=%27m15.5%2015.5%205%205%27/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27black%27%20stroke-width=%272.2%27%20stroke-linecap=%27round%27%3E%3Ccircle%20cx=%2710.5%27%20cy=%2710.5%27%20r=%276.5%27/%3E%3Cpath%20d=%27m15.5%2015.5%205%205%27/%3E%3C/svg%3E")}
+ #needsBtn::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27black%27%20stroke-width=%272%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpath%20d=%27M6%209a6%206%200%200%201%2012%200c0%206%202.5%207.5%202.5%207.5h-17S6%2015%206%209Z%27/%3E%3Cpath%20d=%27M10%2020a2%202%200%200%200%204%200%27/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27black%27%20stroke-width=%272%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpath%20d=%27M6%209a6%206%200%200%201%2012%200c0%206%202.5%207.5%202.5%207.5h-17S6%2015%206%209Z%27/%3E%3Cpath%20d=%27M10%2020a2%202%200%200%200%204%200%27/%3E%3C/svg%3E")}
+ #dock{padding-top:8px}
+ #dock .btn{font-size:13.5px!important;font-weight:600!important}
+ #dock .btn::before{width:28px!important;height:28px!important}
+ #searchToggle{display:none!important}
+ #scanBtn:not([aria-pressed=true]){display:none}
+}
+#needsBtn{position:relative}
+.hint.gone{opacity:0!important;transition:opacity .8s;pointer-events:none}
+.findBox input{width:100%;font-size:19px;padding:14px 16px;border-radius:14px;border:2px solid var(--border);background:var(--paper);color:var(--ink);box-sizing:border-box}
+.findList{margin:10px 0 6px;max-height:46vh;overflow:auto}
+.findList button{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 6px;border:0;border-top:1px solid var(--border);background:none;color:var(--ink);font:inherit;cursor:pointer}
+.findList button b{font-size:18px;display:block}.findList button small{color:var(--muted);font-size:14px}
+.findList .lf{width:44px;height:44px;flex:none;border-radius:50%;background:var(--soft);display:flex;align-items:center;justify-content:center;font-weight:700;overflow:hidden}.findList .lf img{width:100%;height:100%;object-fit:cover}
+.cardMain{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0 6px}
+.cardMain .btn{min-height:54px;font-size:17px;white-space:normal;min-width:0;line-height:1.2}
+.cardMain .btn.wide{grid-column:1/-1}
+details.more{margin:8px 0 4px;border-top:1px solid var(--border)}
+details.more>summary{cursor:pointer;list-style:none;padding:14px 2px;font-size:17px;font-weight:600;color:var(--accent2)}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::after{content:' ▾'}details.more[open]>summary::after{content:' ▴'}
+details.more .actions{margin-top:0}
+.manage{margin-top:12px;padding-top:10px;border-top:1px dashed var(--border)}.manage h4{margin:0 0 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.galEmpty.small{padding:10px 12px;font-size:15px}
 </style>
 </head>
 <body class="intro">
@@ -629,10 +684,8 @@ html[data-theme=dark] .edge{stroke:#d9b26f;opacity:.95}
   <div class="introtext"><svg class="crestMark" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="29"/><path d="M17 50q15-5 30 0M32 49V20m0 18-11-10-7-2m18 6 10-11 8-3M32 25l-5-9-6-4m11 8 5-8m-16 16-2-10m23 3 1-8M32 42l13-9 6-2M32 38 21 35l-7-5M32 49l-8 2m8-2 8 2"/><path d="M13 24q-5-5 2-8 0-7 7-6 3-6 10-2 7-5 12 1 8-1 9 6 7 2 4 9 6 5 0 10-1 8-10 6-5 6-13 1-7 6-13 0-9 2-11-5-7-3-3-10Z" opacity=".7"/></svg><h1>{{TREE_NAME}}</h1><p id="introSub">Every branch carries a story</p></div>
   <nav class="launch" id="launch" aria-label="The family collection">
     <button class="plate lead" id="walk" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-8m0 3-3.5-3M12 14l3.5-3M5.5 12.5a3.5 3.5 0 0 1 .8-6.9 4.5 4.5 0 0 1 8.7-1 4 4 0 0 1 3.5 7.4 3.4 3.4 0 0 1-4.1 1.6H9.1a3.4 3.4 0 0 1-3.6-1.1Z"/></svg><b>Heritage Map</b><span>Walk to the tree</span></button>
-    <button class="plate" data-go-launch="artifacts" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.6 13a4.6 4.6 0 0 1 6.5-6.6l.9.9.9-.9a4.6 4.6 0 0 1 6.5 6.6Z"/></svg><b>Heartifacts</b><span>Heirlooms and the stories they hold</span></button>
-    <button class="plate soon" data-go-launch="vault" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5 12 4l8 3.5V19H4Z M8 19v-6h8v6 M8 10h8"/></svg><b>Document Vault</b><span>Deeds, wills, papers</span></button>
-    <button class="plate soon" data-go-launch="assets" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5M10 20v-5h4v5"/></svg><b>Assets</b><span>What you own and where</span></button>
-    <a class="plate" href="/olive?to=plan-file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20c2-6 6-12 14-16-1 6-5 11-11 12l-3 4Zm3-4 4-4"/></svg><b>Wishes &amp; Will</b><span>Private, in Olive</span></a>
+    <button class="plate" data-go-launch="artifacts" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.6 13a4.6 4.6 0 0 1 6.5-6.6l.9.9.9-.9a4.6 4.6 0 0 1 6.5 6.6Z"/></svg><b>Heirlooms</b><span>Family treasures and their stories</span></button>
+    <a class="plate" href="/olive?to=plan-file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20c2-6 6-12 14-16-1 6-5 11-11 12l-3 4Zm3-4 4-4"/></svg><b>My wishes</b><span>Private plans, kept in Olive</span></a>
     <button class="plate howtoPlate" data-go-launch="howto" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5Z"/></svg><b>How to use OneClade</b><span>A three-minute video tour</span></button>
     <div class="fx" id="launchFx" aria-hidden="true"></div>
   </nav>
@@ -644,13 +697,18 @@ html[data-theme=dark] .edge{stroke:#d9b26f;opacity:.95}
   <button class="btn iconBtn" id="searchToggle" type="button" aria-label="Find a relative"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
   <nav id="dock" aria-label="Tree controls">
     <button class="btn" id="homeBtn" type="button" aria-label="Back to the welcome page">Home</button>
+    <button class="btn hidden" id="meBtn" type="button" aria-label="Show me on the tree">Me</button>
+    <a class="btn primary hidden" id="addSelfBtn" href="/add" style="text-decoration:none">Add yourself</a>
+    <button class="btn" id="findBtn" type="button" aria-label="Find a relative">Find</button>
+    <button class="btn hidden" id="needsBtn" type="button">Needs you <span class="badge" id="needsN">0</span></button>
+    <div class="dockMore" aria-hidden="true">
     <div class="seg"><button id="v2" class="on">Tree</button><button id="v3">3D</button></div>
     <button class="btn" id="fit" aria-label="Fit the tree to the screen">Fit</button>
     <button class="btn hidden" id="unplacedBtn">Unplaced <span class="badge" id="unplacedN">0</span></button>
     <button class="btn hidden" id="reviewBtn">Review <span class="badge" id="reviewN">0</span></button>
     <button class="btn primary hidden" id="addBtn">Add person</button>
     <button class="btn hidden" id="getAppBtn" type="button" style="display:none">Get the app</button>
-    <a class="btn primary hidden" id="addSelfBtn" href="/add" style="text-decoration:none">Add yourself</a>
+    </div>
   </nav>
   <button class="btn iconBtn settingsBtn" type="button" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.7 7.7 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.7 7.7 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.7 7.7 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.7 7.7 0 0 0 2.6-1.5l2.4 1 2-3.4Z"/></svg></button>
   <button class="btn iconBtn" id="barsHide" type="button" aria-label="Hide the toolbars" title="Hide toolbars"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
@@ -666,6 +724,9 @@ html[data-theme=dark] .edge{stroke:#d9b26f;opacity:.95}
 <div class="hint" id="hint">Drag to move · scroll or pinch to zoom · tap a person</div>
 <aside id="drawer" aria-label="Profile"></aside>
 <div id="modal"><div class="mbox" id="mbox"></div></div>
+<div id="moveBar" role="status" aria-live="polite"><p id="moveTxt"></p><button class="btn" id="moveCancel" type="button">Cancel</button></div>
+<div id="moveGhost" aria-hidden="true"></div><div id="moveZones" aria-hidden="true"></div>
+<div id="doneBar" role="status" aria-live="polite"><p id="doneTxt"></p><button class="btn" id="doneUndo" type="button">Undo</button></div>
 <div id="toast"></div>
 <canvas id="ambient" aria-hidden="true"></canvas>
 <div id="grain" aria-hidden="true"></div>
@@ -686,7 +747,7 @@ let PV={me:null,mine:[],toMe:[],family:[]}; /* private plans this phone may see 
 async function loadPrivate(){try{const r=await fetch('/api/private',{credentials:'same-origin'});if(r.ok)PV=await r.json();}catch(e){}
   if(sel&&$('#drawer').classList.contains('open'))openProfile(sel,true);}
 let OLIVE=false,LINK=null,MEMBER=false;
-if(window.ClarkTree&&ClarkTree.me)ClarkTree.me().then(m=>{ME=(m&&m.person)||null;OLIVE=!!(m&&m.olive);LINK=(m&&m.link)||null;MEMBER=!!(m&&m.member);PKS=(m&&m.passkey)||PKS;loadPrivate();});
+if(window.ClarkTree&&ClarkTree.me)ClarkTree.me().then(m=>{ME=(m&&m.person)||null;$('#meBtn').classList.toggle('hidden',!ME);if(ME)$('#addSelfBtn').classList.add('hidden');if(ME)setTimeout(()=>Move.notices(),1500);OLIVE=!!(m&&m.olive);LINK=(m&&m.link)||null;MEMBER=!!(m&&m.member);PKS=(m&&m.passkey)||PKS;loadPrivate();});
 let P={},U={},HL={},GL={},SUB={},DS={};
 // Stages of life for gallery photos (keep in step with STAGES in the worker)
 const STAGES=[['baby','Baby'],['child','Childhood'],['teen','Teen years'],['school','School & sports'],['young','Young adult'],['wedding','Wedding'],['family','Raising a family'],['work','Work & service'],['later','Later years'],['other','Other']];
@@ -898,9 +959,10 @@ function render(){
   const world=$('#world');world.innerHTML=s;
   $('#svg').classList.toggle('reveal',firstRender);
   const n=IDX.ids.length;$('#count').textContent=`${n} ${n===1?'person':'people'} · ${L.gens.length} generations`;
-  $('#unplacedN').textContent=L.unplaced.length;$('#unplacedBtn').classList.toggle('hidden',!L.unplaced.length);
+  $('#unplacedN').textContent=L.unplaced.length;$('#unplacedBtn').classList.toggle('hidden',!L.unplaced.length);Needs.sync();
+  if(firstRender&&n)setTimeout(()=>$('#hint').classList.add('gone'),9000);
   if(firstRender&&n){fit(false,innerWidth<720?.4:.55);firstRender=false;setTimeout(()=>$('#svg').classList.remove('reveal'),L.gens.length*420+2400);}
-  apply();
+  apply();if(Move.on)Move.mark();
   if(sel&&$('#drawer').classList.contains('open'))openProfile(sel,true);
   if(mode==='3d'&&orchard)orchard.data();
 }
@@ -920,15 +982,16 @@ function tween(t,anim){if(!anim||matchMedia('(prefers-reduced-motion:reduce)').m
   const step=now=>{const e=Math.min(1,(now-t0)/dur),q=1-Math.pow(1-e,3);view.k=s.k+(t.k-s.k)*q;view.x=s.x+(t.x-s.x)*q;view.y=s.y+(t.y-s.y)*q;apply();if(e<1)tween.raf=requestAnimationFrame(step);};
   tween.raf=requestAnimationFrame(step);}
 const ptrs=new Map();let moved=0,pinch=null;
-svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;
+svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);if(Move.on&&ptrs.size===0&&Move.down(e,e.target.closest&&e.target.closest('.node')))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;
   if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)};}});
-svg.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const prev=ptrs.get(e.pointerId);const dx=e.clientX-prev.x,dy=e.clientY-prev.y;
+svg.addEventListener('pointermove',e=>{if(Move.move(e))return;if(!ptrs.has(e.pointerId))return;const prev=ptrs.get(e.pointerId);const dx=e.clientX-prev.x,dy=e.clientY-prev.y;
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size===1){view.x+=dx;view.y+=dy;moved+=Math.abs(dx)+Math.abs(dy);apply();}
   else if(ptrs.size===2&&pinch){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const r=svg.getBoundingClientRect();
     zoomAt((a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top,d/pinch.d);pinch.d=d;moved+=10;}});
-const up=e=>{if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;
+const up=e=>{if(Move.up(e))return;if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;
   if(e.type==='pointerup'&&moved<6&&ptrs.size===0){const el=document.elementFromPoint(e.clientX,e.clientY);const n=el&&el.closest&&el.closest('.node');
+    if(Move.on){if(n)Move.tap(n.dataset.id);return;}
     if(n)openProfile(n.dataset.id);else closeDrawer();}};
 svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
 svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect();zoomAt(e.clientX-r.left,e.clientY-r.top,Math.exp(-e.deltaY*.0016));},{passive:false});
@@ -1019,37 +1082,131 @@ async function openProfile(id,silent){if(!P[id])return;sel=id;const p=P[id],r=re
      <button class="close" data-act="close" aria-label="Close">×</button></div>
    ${p.verify?`<div class="verify"><b>Needs checking:</b> ${esc(p.verify)}</div>`:''}
    ${p.notes?`<div class="notes">${esc(p.notes)}</div>`:''}
+   ${r.parents.length||r.pu?`<div class="sec"><h3>Parents</h3>${r.pu&&!r.parents.length?`<div class="none">${esc(U[r.pu].notes||'Parents unknown')}</div>`:chips(r.parents)}</div>`:''}
+   ${spouses.length?`<div class="sec"><h3>Spouse${spouses.length>1?'s':''}</h3>${chips(spouses)}</div>`:''}
+   ${r.children.length?`<div class="sec"><h3>Children</h3>${chips(r.children)}${unknownKids.length?'<div class="none" style="margin-top:4px">Some with other parent not recorded</div>':''}</div>`:''}
+   ${r.siblings.length?`<div class="sec"><h3>Brothers and sisters</h3>${chips(r.siblings)}</div>`:''}
+   ${!r.parents.length&&!r.pu&&!spouses.length&&!r.children.length&&!r.siblings.length?'<div class="sec"><div class="none">No family linked yet.</div></div>':''}
    ${gallerySection(id,canWrite!==false)}
-   <div class="sec"><h3>Parents</h3>${r.pu&&!r.parents.length?`<div class="none">${esc(U[r.pu].notes||'Parents unknown')}</div>`:chips(r.parents)}</div>
-   <div class="sec"><h3>Spouse${spouses.length>1?'s':''}</h3>${chips(spouses)}</div>
-   <div class="sec"><h3>Children</h3>${chips(r.children)}${unknownKids.length?'<div class="none" style="margin-top:4px">Some with other parent not recorded</div>':''}</div>
-   <div class="sec"><h3>Siblings</h3>${chips(r.siblings)}</div>
    ${receivingSection(id)}
    ${privateSections(id)}
-   <div class="sec"><h3>Heirlooms &amp; stories</h3>
-     ${hs.length?hs.map(([hid,h])=>`<div class="heir">${h.photo?`<img src="${esc(blobUrl(h.photo))}" alt="">`:''}<div><b>${esc(h.title||'Untitled')}</b><p>${esc(h.story||'')}</p>
-       <small>Attested by ${esc((names[h.by]&&names[h.by].name)||'a family member')}${h.at?' · '+new Date(h.at).toLocaleDateString():''}</small>${passLine(hid,id)}</div></div>`).join(''):'<div class="none">No heirlooms recorded yet.</div>'}</div>
-   <div class="actions">
-     ${canSuggest?`<button class="btn primary" data-act="relative">Add relative</button>${window.ClarkTree?`<button class="btn primary" data-act="link">Link to someone on the tree</button>`:''}<button class="btn" data-act="heirloom">Add heirloom</button><button class="btn" data-act="edit">${canAdmin?'Edit':'Suggest edit'}</button>`:''}
-     ${ME===id?`<a class="btn" href="/olive" style="text-decoration:none">Open Olive</a>`:''}
-     ${canAdmin&&window.ClarkTree?`<button class="btn" data-act="signin">Sign-in link</button>`:''}
+   ${hs.length?`<div class="sec"><h3>Heirlooms &amp; stories</h3>
+     ${hs.map(([hid,h])=>`<div class="heir">${h.photo?`<img src="${esc(blobUrl(h.photo))}" alt="">`:''}<div><b>${esc(h.title||'Untitled')}</b><p>${esc(h.story||'')}</p>
+       <small>Attested by ${esc((names[h.by]&&names[h.by].name)||'a family member')}${h.at?' · '+new Date(h.at).toLocaleDateString():''}</small>${passLine(hid,id)}</div></div>`).join('')}</div>`:''}
+   ${canSuggest?`<div class="cardMain"><button class="btn primary" data-act="relative">Add a relative</button>${window.ClarkTree?`<button class="btn" data-act="move">Move ${esc(p.first||'them')}</button>`:`<button class="btn" data-act="edit">${canAdmin?'Edit':'Suggest edit'}</button>`}
+     ${ME===id?`<a class="btn wide" href="/olive" style="text-decoration:none;display:flex;align-items:center;justify-content:center">Open Olive</a>`:''}</div>`:(ME===id?`<div class="cardMain"><a class="btn wide" href="/olive" style="text-decoration:none">Open Olive</a></div>`:'')}
+   <details class="more"><summary>More options</summary><div class="actions">
+     ${canSuggest?`${window.ClarkTree?`<button class="btn" data-act="link">Link to someone on the tree</button><button class="btn" data-act="edit">${canAdmin?'Edit':'Suggest edit'}</button>`:''}<button class="btn" data-act="heirloom">Add heirloom</button>`:''}
      ${ME===id?`<button class="btn" data-act="signoutme">Sign out of this phone</button>`:''}
-     ${canAdmin&&(r.parents.length||r.unions.some(u=>u.spouse)||r.children.length)?`<button class="btn" data-act="unlink">Fix links</button>`:''}
-     ${canAdmin?`<button class="btn danger" data-act="remove">Remove</button>`:''}
-   </div>`;
+   </div>
+   ${canAdmin?`<div class="manage"><h4>Manage (organizer)</h4><div class="actions">${window.ClarkTree?`<button class="btn" data-act="signin">Sign-in link</button>`:''}
+     ${r.parents.length||r.unions.some(u=>u.spouse)||r.children.length?`<button class="btn" data-act="unlink">Fix links</button>`:''}
+     <button class="btn danger" data-act="remove">Remove</button></div></div>`:''}
+   </details>`;
   $('#drawer').classList.add('open');
   if(!silent&&mode==='2d')centerOn(id);}
 function gallerySection(id,canAdd){const gs=galleryOf(id);const first=esc(P[id].first||'them');
   return `<div class="sec"><div class="galh"><h3>Through the years${gs.length?` · ${gs.length}`:''}</h3>${canAdd?`<button class="btn small" data-act="photos">+ Add photos</button>`:''}</div>
    ${gs.length?`<div class="strip">${gs.map(([gid,g],i)=>`<button class="thumb" data-lb="${i}" aria-label="Open photo ${i+1}"><img loading="lazy" src="${esc(blobUrl(g.photo))}" alt="${esc(g.caption||STAGE_LABEL[g.stage]||'Photo')}">
      <span><b>${esc(STAGE_LABEL[g.stage]||'Photo')}</b>${esc([g.year,g.caption].filter(Boolean).join(' · '))}</span></button>`).join('')}</div>`
-   :`<div class="galEmpty">No photos of ${first} yet. Add baby pictures, school days, the wedding, the grandkids — every stage of life.</div>`}</div>`;}
+   :`<div class="galEmpty small">No photos of ${first} yet.</div>`}</div>`;}
+/* ---------- Move someone ----------
+   For a mix-up like a father entered as a son. Tap "Move Walter", then drag his card onto the relative he belongs with
+   (or just tap that relative). Above = their parent, below = their child, beside = brother or sister / spouse.
+   The app says in plain words what will change, the person says yes or no, and it's done right away with an Undo.
+   The family organizer is told about every move and can keep it or put it back. */
+const Move=(()=>{let id=null,drag=null,zone=null,raf=0,last=null;
+  const first=x=>(P[x]&&P[x].first)||fullName(x);
+  const WORD={parent:'parent',child:'child',sibling:'brother or sister',spouse:'husband or wife'};
+  const nodeAt=(x,y)=>{const el=document.elementFromPoint(x,y);const n=el&&el.closest&&el.closest('.node');return n&&n.dataset.id!==id?n:null;};
+  function bar(t){$('#moveTxt').innerHTML=t;}
+  function start(pid){if(!P[pid])return;if(mode!=='2d')setMode('2d');closeDrawer();id=pid;document.body.classList.add('moving');mark();
+    bar(`<b>Moving ${esc(first(pid))}.</b> Drag the card onto the person ${esc(first(pid))} belongs with, or tap that person.`);}
+  function mark(){document.querySelectorAll('.node').forEach(n=>n.classList.toggle('moving',n.dataset.id===id));}
+  function stop(){id=null;drag=null;hideZones();$('#moveGhost').style.display='none';document.body.classList.remove('moving');document.querySelectorAll('.node.moving').forEach(n=>n.classList.remove('moving'));cancelAnimationFrame(raf);}
+  // Where on the target card the finger is: top part = parent, bottom = child, left/right middle = sibling/spouse.
+  function zoneOf(n,x,y){const r=n.getBoundingClientRect(),pad=Math.max(46,r.height*.9),fy=(y-(r.top-pad))/(r.height+pad*2);
+    return fy<.36?'parent':fy>.64?'child':(x<r.left+r.width/2?'sibling':'spouse');}
+  function showZones(n,z){const r=n.getBoundingClientRect(),pad=Math.max(46,r.height*.9),w=Math.max(r.width,190),cx=r.left+r.width/2,box=$('#moveZones');
+    const T=first(n.dataset.id);const L=(k,txt,x,y,ww,hh)=>{x=Math.max(4,Math.min(innerWidth-ww-4,x));return `<i class="${z===k?'on':''}" style="left:${x}px;top:${y}px;width:${ww}px;height:${hh}px">${txt}</i>`;};
+    box.style.cssText=`display:block;left:0;top:0;width:0;height:0`;
+    box.innerHTML=L('parent',`${esc(T)}’s parent`,cx-w/2,r.top-pad-4,w,pad)+L('child',`${esc(T)}’s child`,cx-w/2,r.bottom+4,w,pad)
+      +L('sibling',`Brother or sister`,cx-w/2-8-Math.max(90,w*.45),r.top,Math.max(90,w*.45),r.height)+L('spouse',`Husband or wife`,cx+w/2+8,r.top,Math.max(90,w*.45),r.height);}
+  function hideZones(){const b=$('#moveZones');b.style.display='none';b.innerHTML='';}
+  function down(e,n){if(!id||!n||n.dataset.id!==id)return false;drag={x:e.clientX,y:e.clientY,go:false};return true;}
+  function moveP(e){if(!drag)return false;const d=Math.hypot(e.clientX-drag.x,e.clientY-drag.y);if(!drag.go&&d<8)return true;
+    if(!drag.go){drag.go=true;const g=$('#moveGhost');g.textContent=fullName(id);g.style.display='block';}
+    last={x:e.clientX,y:e.clientY};const g=$('#moveGhost');g.style.left=e.clientX+'px';g.style.top=e.clientY+'px';
+    // nudge the tree along near the edges so a far-away relative can be reached
+    if(!raf)raf=requestAnimationFrame(edge);
+    const n=nodeAt(e.clientX,e.clientY-1)||near(e.clientX,e.clientY);
+    if(n){zone=[n.dataset.id,zoneOf(n,e.clientX,e.clientY)];showZones(n,zone[1]);}else{zone=null;hideZones();}return true;}
+  // Also find a card when the finger is over a zone label just above / below / beside it.
+  function near(x,y){let best=null,bd=1e9;document.querySelectorAll('.node').forEach(n=>{if(n.dataset.id===id)return;const r=n.getBoundingClientRect(),pad=Math.max(46,r.height*.9),sw=Math.max(90,Math.max(r.width,190)*.45)+12;
+      if(x>r.left-sw&&x<r.right+sw&&y>r.top-pad-6&&y<r.bottom+pad+6){const d=Math.hypot(x-(r.left+r.width/2),y-(r.top+r.height/2));if(d<bd){bd=d;best=n;}}});return best;}
+  function edge(){raf=0;if(!drag||!drag.go||!last)return;const m=56,sp=9;let dx=0,dy=0;
+    if(last.x<m)dx=sp;else if(last.x>innerWidth-m)dx=-sp;if(last.y<m+40)dy=sp;else if(last.y>innerHeight-m-80)dy=-sp;
+    if(dx||dy){view.x+=dx;view.y+=dy;apply();raf=requestAnimationFrame(edge);}}
+  function up(e){if(!drag)return false;const was=drag.go;drag=null;$('#moveGhost').style.display='none';hideZones();cancelAnimationFrame(raf);raf=0;
+    if(was&&zone){const [t,rel]=zone;zone=null;confirmMove(t,rel);}else toast(was?`Drop ${first(id)} on the person they belong with.`:`Drag ${first(id)}’s card onto a relative, or tap that relative.`);return true;}
+  // A tap on a relative while moving: ask where, with four big buttons.
+  function tap(t){if(!id||!P[t])return;if(t===id){toast(`Drag ${first(id)} onto someone else, or tap that person.`);return;}
+    const T=esc(first(t)),N=esc(first(id));
+    $('#mbox').innerHTML=`<h2>Where does ${N} go?</h2><p class="lead">Next to ${esc(fullName(t))}.</p><div class="mvBig">
+      <button class="btn" data-rel="parent">${N} is ${T}’s parent<small>Above ${T}</small></button>
+      <button class="btn" data-rel="child">${N} is ${T}’s child<small>Below ${T}</small></button>
+      <button class="btn" data-rel="sibling">${N} is ${T}’s brother or sister<small>Beside ${T}</small></button>
+      <button class="btn" data-rel="spouse">${N} is ${T}’s husband or wife<small>Beside ${T}</small></button>
+      <button class="btn" data-rel="">Cancel</button></div>`;
+    $('#modal').classList.add('open');
+    $('#mbox').querySelectorAll('[data-rel]').forEach(b=>b.onclick=()=>{closeModal();if(b.dataset.rel)confirmMove(t,b.dataset.rel);});}
+  const lines=(st)=>{const N=first(id),out=[];const names=a=>a.map(x=>esc(x.name)).join(', ').replace(/, ([^,]*)$/,' and $1');
+    const say={parents:['will be the child of','will no longer be the child of'],children:['will be the parent of','will no longer be the parent of'],
+      spouses:['will be married to','will no longer be married to'],siblings:['will be the brother or sister of','will no longer be the brother or sister of']};
+    for(const k of ['parents','children','spouses','siblings']){const d=st[k];if(!d)continue;
+      if(d.gained.length)out.push(`<li>✓ ${esc(N)} ${say[k][0]} <b>${names(d.gained)}</b></li>`);
+      if(d.lost.length)out.push(`<li>✕ ${esc(N)} ${say[k][1]} ${names(d.lost)}</li>`);}
+    return out.join('');};
+  async function confirmMove(t,rel,union){const body={person:id,target:t,rel,union:union||null};
+    let pv;try{pv=await ClarkTree.api('/api/move/preview',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});}
+    catch(e){toast(e.message);return;}
+    if(pv.choices)return pickUnion(t,rel,pv.choices);
+    if(pv.unchanged){toast(`That’s already where ${first(id)} is.`);return;}
+    const N=esc(first(id)),T=esc(first(t));
+    $('#mbox').innerHTML=`<h2>Make ${N} ${T}’s ${WORD[rel]}?</h2><p class="lead">Here’s what will change on the tree:</p><ul class="mvList">${lines(pv.story||{})}</ul>
+      <div class="mvBig"><button class="btn primary" id="mvYes">Yes, move ${N}</button><button class="btn" id="mvNo">No, put ${N} back</button></div>`;
+    $('#modal').classList.add('open');
+    $('#mvNo').onclick=()=>{closeModal();stop();};
+    $('#mvYes').onclick=async()=>{$('#mvYes').disabled=true;let r;
+      try{r=await ClarkTree.api('/api/move',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});}
+      catch(e){closeModal();toast(e.message);return;}
+      if(r.choices){closeModal();return pickUnion(t,rel,r.choices);}
+      const who=id;closeModal();stop();await ClarkTree.refresh();done(r.id,who,t,rel);};}
+  function pickUnion(t,rel,choices){const T=esc(first(t)),N=esc(first(id));
+    $('#mbox').innerHTML=`<h2>Which family?</h2><p class="lead">${T} has children with more than one partner. Whose child is ${N}?</p><div class="mvBig">
+      ${choices.map(c=>`<button class="btn" data-u="${esc(c.union)}">${T}${c.with?` and ${esc(c.with)}`:' (other parent not recorded)'}</button>`).join('')}<button class="btn" data-u="">Cancel</button></div>`;
+    $('#modal').classList.add('open');
+    $('#mbox').querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{closeModal();if(b.dataset.u)confirmMove(t,rel,b.dataset.u);});}
+  function done(mv,who,t,rel){const d=$('#doneBar');clearTimeout(done.t);
+    $('#doneTxt').innerHTML=`<b>Done. ${esc(first(who))} is now ${esc(first(t))}’s ${WORD[rel]}.</b><br>Your family organizer is told about the change.`;
+    d.classList.add('on');$('#doneUndo').hidden=false;
+    $('#doneUndo').onclick=async()=>{$('#doneUndo').hidden=true;try{await ClarkTree.api(`/api/move/${mv}/undo`,{method:'POST'});await ClarkTree.refresh();$('#doneTxt').innerHTML='<b>Put back the way it was.</b>';}
+      catch(e){$('#doneTxt').textContent=e.message;}clearTimeout(done.t);done.t=setTimeout(()=>d.classList.remove('on'),5000);};
+    done.t=setTimeout(()=>d.classList.remove('on'),15000);centerOn(who);}
+  // Tell this phone when the organizer put one of its moves back.
+  async function notices(){if(!window.ClarkTree)return;let r;try{r=await ClarkTree.api('/api/move/mine');}catch(e){return;}
+    let seen=0;try{seen=+localStorage.getItem('oneMoveSeen')||0;}catch(e){}
+    const back=(r.moves||[]).filter(m=>m.status==='undone'&&m.doneBy==='organizer'&&(m.doneAt||0)>seen);
+    if(back.length){toast(`Your family organizer put back your change to ${back[0].person}. They may get in touch about it.`);
+      try{localStorage.setItem('oneMoveSeen',String(Math.max(...back.map(m=>m.doneAt||0))));}catch(e){}}}
+  $('#moveCancel').onclick=stop;addEventListener('keydown',e=>{if(e.key==='Escape'&&id)stop();});
+  return {start,stop,down,move:moveP,up,tap,mark,notices,get on(){return !!id;},get dragging(){return !!(drag&&drag.go);}};})();
 function closeDrawer(){$('#drawer').classList.remove('open');sel=null;document.querySelectorAll('.node.sel').forEach(n=>n.classList.remove('sel'));}
 $('#drawer').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){openProfile(g.dataset.go);return;}
   const lb=e.target.closest('[data-lb]');if(lb){Lightbox.open(sel,+lb.dataset.lb);return;}
   const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act;
   if(act==='close')closeDrawer();else if(act==='relative')personForm('relative',sel);else if(act==='edit')personForm('edit',sel);
-  else if(act==='heirloom')heirloomForm(sel);else if(act==='photos')galleryForm(sel);else if(act==='link')linkForm(sel);else if(act==='unlink')unlinkForm(sel);else if(act==='signin')signinForm(sel);else if(act==='signoutme')signOutMe();else if(act==='pass')passForm(a.dataset.h);else if(act==='pvAdd')privateForm(null);else if(act==='pvEdit')privateForm(a.dataset.pv);else if(act==='pkSave')passkeyStep('save');else if(act==='pkConfirm')passkeyStep('confirm');else if(act==='remove')removeForm(sel);});
+  else if(act==='heirloom')heirloomForm(sel);else if(act==='photos')galleryForm(sel);else if(act==='link')linkForm(sel);else if(act==='unlink')unlinkForm(sel);else if(act==='signin')signinForm(sel);else if(act==='signoutme')signOutMe();else if(act==='pass')passForm(a.dataset.h);else if(act==='pvAdd')privateForm(null);else if(act==='pvEdit')privateForm(a.dataset.pv);else if(act==='pkSave')passkeyStep('save');else if(act==='pkConfirm')passkeyStep('confirm');else if(act==='remove')removeForm(sel);else if(act==='move')Move.start(sel);});
 
 /* ---------- modal & forms ---------- */
 function modal(html,onSubmit){$('#mbox').innerHTML=html;$('#modal').classList.add('open');const f=$('#mbox form');
@@ -1435,7 +1592,7 @@ res.addEventListener('click',()=>setTimeout(()=>$('header').classList.remove('se
 const Bars=(()=>{const KEY='clarkBars';const pref=()=>{try{return localStorage.getItem(KEY);}catch(_){return null;}};
   const set=(hidden,save)=>{document.body.classList.toggle('bars-hidden',hidden);if(save)try{localStorage.setItem(KEY,hidden?'hidden':'shown');}catch(_){}
     $('#barsShow').setAttribute('aria-hidden',hidden?'false':'true');};
-  const auto=()=>{const p=pref();set(p?p==='hidden':innerHeight<500,false);};
+  const auto=()=>set(false,false); /* the bars always show now: there are only a few buttons */
   $('#barsHide').onclick=()=>{set(true,true);$('#barsShow').focus();};
   $('#barsShow').onclick=()=>{set(false,true);};
   addEventListener('resize',()=>{if(!pref())auto();});
@@ -1699,6 +1856,39 @@ function setMode(m){mode=m;hidePortrait();if(typeof Scan!=='undefined'&&Scan.on)
  if(m==='3d'){startOrchard();requestAnimationFrame(()=>orchard?.resize());}
 }
 $('#v2').onclick=()=>setMode('2d');$('#v3').onclick=()=>setMode('3d');
+/* ---------- Me, Find, Needs you ---------- */
+$('#meBtn').onclick=()=>{if(!ME||!P[ME])return;if(Scan.on)Scan.stop();if(mode!=='2d')setMode('2d');openProfile(ME);};
+const Needs=(()=>{let mv=0;
+  const counts=()=>({review:canAdmin?(+$('#reviewN').textContent||0):0,unplaced:canAdmin&&L?L.unplaced.length:0,moves:canAdmin?mv:0});
+  function sync(){const c=counts(),n=c.review+c.unplaced+c.moves;$('#needsN').textContent=n;$('#needsBtn').classList.toggle('hidden',!canAdmin||!n);}
+  async function moves(){if(!window.ClarkTree||!ClarkTree.isAdmin())return;try{const r=await ClarkTree.api('/api/admin/moves');mv=(r.moves||[]).filter(m=>m.status==='applied').length;}catch(e){}sync();}
+  function open(){const c=counts();const row=(k,t,sub,n)=>n?`<button class="btn" data-need="${k}">${t} · ${n}<small>${sub}</small></button>`:'';
+    $('#mbox').innerHTML=`<h2>Needs you</h2><p class="lead">Things waiting on the family organizer.</p><div class="mvBig">
+      ${row('moves','Changes to look at','Relatives moved someone to fix a mix-up',c.moves)}
+      ${row('review','Waiting for review','People and edits relatives sent in',c.review)}
+      ${row('unplaced','Not yet connected','On file, but not linked to anyone on the tree',c.unplaced)}
+      <button class="btn" data-need="">Close</button></div>`;
+    $('#modal').classList.add('open');
+    $('#mbox').querySelectorAll('[data-need]').forEach(b=>b.onclick=()=>{const k=b.dataset.need;closeModal();
+      if(k==='moves'||k==='review')location.href='/admin'+(k==='moves'?'#moves':'');else if(k==='unplaced')setTimeout(()=>L&&openUnplaced(),60);});}
+  $('#needsBtn').onclick=open;return {sync,moves,open};})();
+const Find=(()=>{
+  const face=id=>`<span class="lf">${P[id].photo?`<img src="${esc(blobUrl(P[id].photo))}" alt="">`:esc(initials(id))}</span>`;
+  const norm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  function list(q){if(!IDX)return '';q=norm(q).trim();const ids=IDX.ids.filter(id=>!q||norm([P[id].first,P[id].middle,P[id].last,P[id].nick,P[id].suffix].join(' ')).includes(q))
+      .sort((a,b)=>fullName(a).localeCompare(fullName(b))).slice(0,40);
+    return ids.length?ids.map(id=>`<button type="button" data-find="${esc(id)}">${face(id)}<span><b>${esc(fullName(id))}${ME===id?' · you':''}</b><small>${esc([years(P[id]),context(id)].filter(Boolean).join(' · '))}</small></span></button>`).join('')
+      :`<p class="lead" style="margin:12px 4px">No one by that name yet.</p>`;}
+  function open(){if(Scan.on)Scan.stop();
+    $('#mbox').innerHTML=`<h2>Find a relative</h2><div class="findBox"><input id="findQ" type="search" placeholder="Type a name" autocomplete="off" enterkeyhint="search" aria-label="Type a name"></div>
+      <div class="findList" id="findList">${list('')}</div>
+      <div class="mvBig"><button class="btn" id="findScan">Scan the tree with a magnifier<small>Drag across the tree to see who’s who</small></button><button class="btn" data-cancel>Close</button></div>`;
+    $('#modal').classList.add('open');const q=$('#findQ');
+    q.oninput=()=>{$('#findList').innerHTML=list(q.value);};setTimeout(()=>q.focus(),60);
+    $('#findList').onclick=e=>{const b=e.target.closest('[data-find]');if(!b)return;closeModal();if(mode!=='2d')setMode('2d');openProfile(b.dataset.find);};
+    $('#findScan').onclick=()=>{closeModal();if(mode!=='2d')setMode('2d');setTimeout(()=>$('#scanBtn').click(),80);};
+    const c=$('#mbox [data-cancel]');if(c)c.onclick=closeModal;}
+  $('#findBtn').onclick=open;return {open};})();
 $('#fit').onclick=()=>{if(mode==='3d')orchard?.recenter();else fit(true);};$('#reviewBtn').onclick=openReview;$('#unplacedBtn').onclick=()=>L&&openUnplaced();$('#addBtn').onclick=()=>personForm('new',null);
 addEventListener('resize',()=>{if(mode==='3d')orchard?.resize();});
 
@@ -2628,6 +2818,8 @@ function openSettings(){const night=document.documentElement.dataset.theme==='da
       <button type="button" class="linkBtn" data-set-act="langReport">Something sounds wrong?</button></div></div>
     <div class="setRow setText"><div><b>Text size</b><span>Slide to make the words bigger or smaller</span></div>
       <div class="tzWrap"><span class="tzA" aria-hidden="true">A</span><input type="range" id="setTz" min="0.8" max="1.6" step="0.05" value="${tz}" aria-label="Text size"><span class="tzA big" aria-hidden="true">A</span></div></div>
+    <div class="setRow"><div><b>Tree view</b><span>The family tree flat, or as a 3D orchard</span></div><div class="setFields">${seg('view',[['2d','Tree'],['3d','3D']],mode)}<button type="button" class="btn" data-set-act="fit">Fit the whole tree on screen</button></div></div>
+    ${canAdmin?'<div class="setRow"><div><b>Add a person</b><span>Organizer only: put someone new on the tree</span></div><button type="button" class="btn" data-set-act="addPerson">Add a person</button></div>':''}
     <div class="setRow"><div><b>Open the app to</b><span>What you see first each time</span></div>${seg('home',[['launch','Welcome page'],['map','Heritage Map']],Home.get())}</div>
     <div class="setRow"><div><b>Look</b><span>Day or night painting</span></div>${seg('theme',[['light','Day'],['dark','Night']],night?'dark':'light')}</div>
     <div class="setRow"><div><b>Moving effects</b><span>Snow, leaves and glints</span></div>${seg('calm',[['0','On'],['1','Off']],calm?'1':'0')}</div>
@@ -2649,8 +2841,9 @@ function openSettings(){const night=document.documentElement.dataset.theme==='da
     b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
     if(k==='home'){try{localStorage.setItem('clarkHome',v);}catch(e){}}
     else if(k==='theme')setTheme(v,true);
+    else if(k==='view'){$(v==='3d'?'#v3':'#v2').click();}
     else if(k==='calm'){document.documentElement.classList.toggle('calm',v==='1');try{localStorage.setItem('clarkCalm',v);}catch(e){}}}));
-  $('#mbox').querySelectorAll('[data-set-act]').forEach(b=>b.addEventListener('click',()=>{closeModal();const a=b.dataset.setAct;if(a==='install')$('#getAppBtn').click();else if(a==='howto')location.href='/how-to';else if(a==='video')setTimeout(playHowto,60);else if(a==='passkey')setTimeout(()=>passkeyStep('save'),60);else if(a==='signoutAll')signOutAll();else if(a==='signoutEverywhere')signOutEverywhere();else if(a==='langReport')langReport();else signOutMe();}));
+  $('#mbox').querySelectorAll('[data-set-act]').forEach(b=>b.addEventListener('click',()=>{closeModal();const a=b.dataset.setAct;if(a==='fit')$('#fit').click();else if(a==='addPerson')setTimeout(()=>personForm('new',null),60);else if(a==='install')$('#getAppBtn').click();else if(a==='howto')location.href='/how-to';else if(a==='video')setTimeout(playHowto,60);else if(a==='passkey')setTimeout(()=>passkeyStep('save'),60);else if(a==='signoutAll')signOutAll();else if(a==='signoutEverywhere')signOutEverywhere();else if(a==='langReport')langReport();else signOutMe();}));
   const sv=$('#setTreeSave');if(sv)sv.onclick=async()=>{const name=$('#setTreeName').value.trim();if(!name){toast('Give the tree a name first.');return;}sv.disabled=true;sv.textContent='Saving…';
     try{await ClarkTree.api('/api/admin/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,short:$('#setTreeShort').value.trim(),family:$('#setTreeFamily').value.trim()})});location.reload();}
     catch(e){toast(e.message||'Could not save the name.');sv.disabled=false;sv.textContent='Save the name';}};}
@@ -2686,7 +2879,7 @@ let rt=null;function schedule(){clearTimeout(rt);rt=setTimeout(()=>{if(!introDon
   if(!Object.keys(P).length){showMsg('No one on the tree yet',canAdmin?'Use “+ Person” to add the first relative, or bring in a tree from Ancestry or MyHeritage on the organizer page.':'The organizer hasn’t added anyone yet.');}else showMsg('');render();},60);}
 function subscribe(col,target,key){let timer=setTimeout(()=>{if(key&&!loaded[key])showMsg('Can’t reach the family records yet','Check your connection — this will fill in once it answers.');},10000);
   db.collection(col).onSnapshot(snap=>{if(!snap.metadata.fromCache)clearTimeout(timer);for(const k in target)delete target[k];snap.docs.forEach(d=>{target[d.id]=d.data();});
-    if(key)loaded[key]=true;if(col==='submissions'){const n=snap.size;$('#reviewN').textContent=n;$('#reviewN').style.display=n?'':'none';}schedule();},
+    if(key)loaded[key]=true;if(col==='submissions'){const n=snap.size;$('#reviewN').textContent=n;$('#reviewN').style.display=n?'':'none';Needs.sync();}schedule();},
   err=>{clearTimeout(timer);if(key&&!loaded[key]){loaded[key]=true;showMsg('The family records couldn’t load','Reopen this page to try again.');}});}
 (async()=>{
   if(!window.claude||!claude.use){if(window.DEMO_DATA){Object.assign(P,DEMO_DATA.people||{});Object.assign(U,DEMO_DATA.unions||{});Object.assign(HL,DEMO_DATA.heirlooms||{});canWrite=false;loaded.people=loaded.unions=true;schedule();}else showMsg('Open this tree on claude.ai','It reads the family records from there.');return;}
@@ -2695,7 +2888,7 @@ function subscribe(col,target,key){let timer=setTimeout(()=>{if(key&&!loaded[key
   if(!db){showMsg('Sign in to see the family tree','The records are shared only with family members who have access.');return;}
   if(user){try{canAdmin=!!(await user.canEdit());}catch(e){}try{const c=await user.can('data.write');canWrite=c===null||c===undefined?null:!!c;}catch(e){}try{myId=await user.id();}catch(e){}}
   if(canAdmin)canWrite=true;
-  $('#addBtn').classList.toggle('hidden',!canAdmin);$('#reviewBtn').classList.toggle('hidden',!canAdmin);
+  $('#addBtn').classList.toggle('hidden',!canAdmin);$('#reviewBtn').classList.toggle('hidden',!canAdmin);if(canAdmin)Needs.moves();
   subscribe('people',P,'people');subscribe('unions',U,'unions');subscribe('heirlooms',HL,null);subscribe('gallery',GL,null);subscribe('designations',DS,null);
   if(canAdmin)subscribe('submissions',SUB,null);
 })();

@@ -458,6 +458,94 @@ async function applyLink(env, s) {
   return r;
 }
 
+// ── Move someone ─────────────────────────────────────────────────────────────────────────────────────────────
+// A relative drags `person` onto `target` as their parent, child, brother/sister or spouse. Whatever directly linked
+// the two before is taken away first, then the new link is made with the organizer's own link tools. Only the rows
+// that changed are kept (before and after), so an undo puts back exactly those and nothing else.
+const MOVE_RELS = ['parent', 'child', 'sibling', 'spouse'];
+async function treeRows(env) {
+  const people = {}, unions = {};
+  for (const r of (await env.DB.prepare('SELECT id,parent_union FROM people').all()).results) people[r.id] = r.parent_union || null;
+  for (const r of (await env.DB.prepare('SELECT id,a,b,notes FROM unions').all()).results) unions[r.id] = { a: r.a || null, b: r.b || null, notes: r.notes || null };
+  return { people, unions };
+}
+function rowDiff(before, after) {
+  const people = {}, unions = {};
+  for (const id of new Set([...Object.keys(before.people), ...Object.keys(after.people)]))
+    if ((before.people[id] ?? null) !== (after.people[id] ?? null) && id in before.people && id in after.people) people[id] = [before.people[id], after.people[id]];
+  for (const id of new Set([...Object.keys(before.unions), ...Object.keys(after.unions)])) {
+    const b = before.unions[id] || null, a = after.unions[id] || null;
+    if (JSON.stringify(b) !== JSON.stringify(a)) unions[id] = [b, a];
+  }
+  return { people, unions };
+}
+// Put the "before" side of a change back; `check` first makes sure nobody has changed those rows since.
+async function revertChange(env, change, check) {
+  if (check) {
+    const now = await treeRows(env);
+    for (const [id, [, after]] of Object.entries(change.people)) if (!(id in now.people) || (now.people[id] ?? null) !== (after ?? null)) return false;
+    for (const [id, [, after]] of Object.entries(change.unions)) if (JSON.stringify(now.unions[id] || null) !== JSON.stringify(after)) return false;
+  }
+  const st = [];
+  for (const [id, [before]] of Object.entries(change.unions)) if (before) st.push(env.DB.prepare('INSERT INTO unions (id,a,b,notes) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET a=excluded.a, b=excluded.b, notes=excluded.notes').bind(id, before.a, before.b, before.notes));
+  for (const [id, [before]] of Object.entries(change.people)) st.push(env.DB.prepare('UPDATE people SET parent_union=? WHERE id=?').bind(before, id));
+  for (const [id, [before]] of Object.entries(change.unions)) if (!before) st.push(env.DB.prepare('DELETE FROM unions WHERE id=?').bind(id));
+  if (st.length) await env.DB.batch(st);
+  return true;
+}
+const parentsIn = (rows, pid) => { const u = rows.people[pid] && rows.unions[rows.people[pid]]; return u ? [u.a, u.b].filter(Boolean) : []; };
+const childrenIn = (rows, pid) => Object.keys(rows.people).filter((k) => { const u = rows.unions[rows.people[k]]; return u && (u.a === pid || u.b === pid); });
+const spousesIn = (rows, pid) => Object.values(rows.unions).filter((u) => (u.a === pid && u.b) || (u.b === pid && u.a)).map((u) => (u.a === pid ? u.b : u.a));
+const siblingsIn = (rows, pid) => Object.keys(rows.people).filter((k) => k !== pid && rows.people[pid] && rows.people[k] === rows.people[pid]);
+// Who `pid` is to whom, as plain lists, for the before/after the relative sees.
+function relationsOf(rows, pid) {
+  return { parents: parentsIn(rows, pid).sort(), children: childrenIn(rows, pid).sort(), spouses: [...new Set(spousesIn(rows, pid))].sort(), siblings: siblingsIn(rows, pid).sort() };
+}
+async function doMove(env, m) {
+  const P = m.person, T = m.target;
+  const before = await treeRows(env);
+  if (!(P in before.people) || !(T in before.people)) throw new Error('That person is no longer on the tree.');
+  if (P === T) throw new Error('Drop them on someone else.');
+  // 1. Take away whatever directly linked the two.
+  if (parentsIn(before, P).includes(T)) await applyUnlink(env, { kind: 'parent', child: P, parent: T });
+  if (parentsIn(before, T).includes(P)) await applyUnlink(env, { kind: 'parent', child: T, parent: P });
+  if (m.rel !== 'spouse' && spousesIn(before, P).includes(T)) await applyUnlink(env, { kind: 'spouse', person: P, spouse: T, kids: 'spouse' });
+  if (m.rel !== 'sibling' && before.people[P] && before.people[P] === before.people[T]) await env.DB.prepare('UPDATE people SET parent_union=NULL WHERE id=?').bind(P).run();
+  // 2. Make the new link. applyLink reads "target is anchor's <rel>".
+  try {
+    await applyLink(env, { anchor: T, target: P, rel: m.rel, union: m.union || undefined, shareChildren: false });
+  } catch (e) {
+    await revertChange(env, rowDiff(before, await treeRows(env)), false);
+    throw e;
+  }
+  await tidyUnions(env);
+  const after = await treeRows(env);
+  return { before, after, change: rowDiff(before, after) };
+}
+// The before/after, in names, for the confirm sheet and the organizer.
+async function moveStory(env, P, before, after) {
+  const ids = new Set();
+  const b = relationsOf(before, P), a = relationsOf(after, P);
+  for (const r of [b, a]) for (const k in r) r[k].forEach((x) => ids.add(x));
+  const names = {};
+  for (const id of ids) { const q = await getPerson(env, id); if (q) names[id] = fullName(q); }
+  const diff = {};
+  for (const k of ['parents', 'children', 'spouses', 'siblings']) {
+    const gained = a[k].filter((x) => !b[k].includes(x)), lost = b[k].filter((x) => !a[k].includes(x));
+    if (gained.length || lost.length) diff[k] = { gained: gained.map((x) => ({ id: x, name: names[x] || '' })), lost: lost.map((x) => ({ id: x, name: names[x] || '' })) };
+  }
+  return diff;
+}
+// Which family group a new child would go under, when the target has more than one partner.
+async function moveChoices(env, m) {
+  if (m.rel !== 'child') return [];
+  const us = (await env.DB.prepare('SELECT * FROM unions WHERE a=?1 OR b=?1').bind(m.target).all()).results;
+  if (us.length < 2) return [];
+  const out = [];
+  for (const u of us) { const other = u.a === m.target ? u.b : u.a; const o = other ? await getPerson(env, other) : null; out.push({ union: u.id, with: o ? fullName(o) : null }); }
+  return out;
+}
+
 // "Miriam Cox Jr." -> first / last / suffix. Anything fancier is left for the organizer to tidy.
 function splitName(text) {
   const t = clean(text, 120).replace(/\s+/g, ' ').split(' ').filter(Boolean);
@@ -968,6 +1056,52 @@ export async function handleFamily(request, env) {
         return json({ id });
       }
 
+      // Move someone (relatives): preview, make the move, undo it. The organizer is told and can put it back.
+      if ((path === '/api/move/preview' || path === '/api/move') && method === 'POST') {
+        if (!member && !admin) return fail('Open the family link first.', 401);
+        const b = await request.json().catch(() => ({}));
+        const m = { person: String(b.person || ''), target: String(b.target || ''), rel: String(b.rel || ''), union: b.union ? String(b.union) : null };
+        if (!MOVE_RELS.includes(m.rel) || !m.person || !m.target) return fail('Drop them on someone.');
+        const choices = await moveChoices(env, m);
+        if (choices.length && !(m.union && choices.some((c) => c.union === m.union))) return json({ choices });
+        if (await tooManyTries(env.DB, (path === '/api/move' ? 'move:' : 'mvp:') + clientKey(request), path === '/api/move' ? 30 : 120)) return fail('That’s a lot of moves. Wait a few minutes and try again.', 429);
+        let r;
+        try { r = await doMove(env, m); } catch (e) { return fail(e.message || 'That move doesn’t work.'); }
+        const story = await moveStory(env, m.person, r.before, r.after);
+        if (path === '/api/move/preview' || !Object.keys(r.change.people).length && !Object.keys(r.change.unions).length) {
+          if (path === '/api/move/preview') await revertChange(env, r.change, false);
+          return json({ ok: true, preview: path === '/api/move/preview', unchanged: !Object.keys(r.change.people).length && !Object.keys(r.change.unions).length, story });
+        }
+        const by = await whoAmI(request, env);
+        const id = newId('mv'), P = await getPerson(env, m.person), T = await getPerson(env, m.target), B = by ? await getPerson(env, by) : null;
+        const summary = { person: fullName(P), target: fullName(T), by: B ? fullName(B) : null, rel: m.rel, story };
+        await env.DB.prepare("INSERT INTO moves (id,at,by_person,person,target,rel,summary,change,status) VALUES (?,?,?,?,?,?,?,?,'applied')")
+          .bind(id, Date.now(), by, m.person, m.target, m.rel, JSON.stringify(summary), JSON.stringify(r.change)).run();
+        const word = { parent: 'parent', child: 'child', sibling: 'brother or sister', spouse: 'spouse' }[m.rel];
+        await logEvent(env, { type: 'tree.move', severity: 'notice', needs: 'review', subject: { person: m.person, move: id },
+          summary: `${B ? fullName(B) : 'A relative'} moved ${fullName(P)}: now ${fullName(T)}’s ${word}.` });
+        return json({ ok: true, id, story });
+      }
+      const mvu = path.match(/^\/api\/move\/(mv-[\w]{1,24})\/undo$/);
+      if (mvu && method === 'POST') {
+        if (!member && !admin) return fail('Open the family link first.', 401);
+        const mv = await env.DB.prepare('SELECT * FROM moves WHERE id=?').bind(mvu[1]).first();
+        if (!mv) return fail('That change is gone.', 404);
+        if (mv.status === 'undone') return json({ ok: true, already: true });
+        const by = await whoAmI(request, env);
+        if (!admin && !(mv.by_person ? mv.by_person === by : Date.now() - mv.at < 30 * 60e3)) return fail('Only the person who made that change can undo it here. The family organizer can put it back.', 403);
+        if (!(await revertChange(env, JSON.parse(mv.change), true))) return fail('The tree has changed there since, so it can’t be undone in one step. The family organizer can fix it.', 409);
+        await env.DB.prepare("UPDATE moves SET status='undone', done_by='relative', done_at=? WHERE id=?").bind(Date.now(), mv.id).run();
+        return json({ ok: true });
+      }
+      // Your own recent moves, so this phone can say when the organizer put one back.
+      if (path === '/api/move/mine' && method === 'GET') {
+        const by = await whoAmI(request, env);
+        if (!by) return json({ moves: [] });
+        const rows = (await env.DB.prepare('SELECT id,at,status,done_by,done_at,summary FROM moves WHERE by_person=? AND at>? ORDER BY at DESC LIMIT 20').bind(by, Date.now() - 14 * 864e5).all()).results;
+        return json({ moves: rows.map((r) => ({ id: r.id, at: r.at, status: r.status, doneBy: r.done_by, doneAt: r.done_at, ...JSON.parse(r.summary) })) });
+      }
+
       if (path === '/api/submissions' && method === 'POST') {
         if (!member && !admin) return fail('Open the family link first.', 401);
         const text = await request.text();
@@ -1112,6 +1246,21 @@ export async function handleFamily(request, env) {
           if (act[2] === 'approve') person = await approveSubmission(env, sub);
           await env.DB.prepare('UPDATE submissions SET status=? WHERE id=?').bind(act[2] === 'approve' ? 'approved' : 'declined', sub.id).run();
           return json({ ok: true, person });
+        }
+        if (path === '/api/admin/moves' && method === 'GET') {
+          const rows = (await env.DB.prepare('SELECT id,at,status,done_by,done_at,summary FROM moves ORDER BY at DESC LIMIT 60').all()).results;
+          return json({ moves: rows.map((r) => ({ id: r.id, at: r.at, status: r.status, doneBy: r.done_by, doneAt: r.done_at, ...JSON.parse(r.summary) })) });
+        }
+        const amv = path.match(/^\/api\/admin\/moves\/(mv-[\w]{1,24})\/(keep|undo)$/);
+        if (amv && method === 'POST') {
+          const mv = await env.DB.prepare('SELECT * FROM moves WHERE id=?').bind(amv[1]).first();
+          if (!mv) return fail('That change is gone.', 404);
+          if (amv[2] === 'keep') { await env.DB.prepare("UPDATE moves SET status='kept', done_by='organizer', done_at=? WHERE id=? AND status='applied'").bind(Date.now(), mv.id).run(); return json({ ok: true }); }
+          if (mv.status === 'undone') return json({ ok: true, already: true });
+          if (!(await revertChange(env, JSON.parse(mv.change), true))) return fail('The tree has changed there since, so this can’t be put back in one step. Fix it on the person’s card.', 409);
+          await env.DB.prepare("UPDATE moves SET status='undone', done_by='organizer', done_at=? WHERE id=?").bind(Date.now(), mv.id).run();
+          await logEvent(env, { type: 'tree.move_undone', severity: 'info', subject: { move: mv.id }, summary: 'The organizer put back a relative’s move.' });
+          return json({ ok: true });
         }
         if (path === '/api/admin/link' && method === 'POST') {
           const body = await request.json();
