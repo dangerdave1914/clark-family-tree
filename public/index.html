@@ -744,6 +744,17 @@ html[data-theme=dark] .qhTabs{background:#1c2032;border-color:#3d4460}
 .qhTabs button[aria-current=page]{opacity:1;color:#3f6f4f}html[data-theme=dark] .qhTabs button[aria-current=page]{color:#9fd3b8}
 .qhTabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .qhEmpty{font-size:14.5px;opacity:.75;padding:4px 2px 12px}
+/* New-user tip: the gear glows gold and a note points to the how-to video */
+.helpGlow{animation:helpPulse 1.7s ease-in-out infinite;box-shadow:0 0 0 3px #d9b86a,0 0 16px 4px rgba(217,184,106,.55)!important;border-radius:14px}
+#qhSet.helpGlow{border-radius:50%}
+@keyframes helpPulse{0%,100%{box-shadow:0 0 0 3px #d9b86a,0 0 0 0 rgba(217,184,106,.5)}50%{box-shadow:0 0 0 3px #d9b86a,0 0 22px 9px rgba(217,184,106,.6)}}
+.helpTip{position:fixed;z-index:72;box-sizing:border-box;background:#fffdf6;color:#2b2a22;border:2px solid #d9b86a;border-radius:18px;padding:14px 16px 14px;box-shadow:0 14px 38px rgba(30,30,20,.28);font:calc(13.5px * var(--tz,1.2))/1.45 Inter,system-ui,sans-serif}
+.helpTip::before{content:"";position:absolute;top:-9px;left:calc(var(--ax,40px) - 8px);width:14px;height:14px;background:#fffdf6;border-left:2px solid #d9b86a;border-top:2px solid #d9b86a;transform:rotate(45deg)}
+.helpTip b{font:600 calc(16px * var(--tz,1.2))/1.2 Fraunces,Georgia,serif}.helpTip p{margin:6px 0 12px;color:#4f4b3e}
+.helpTip .row{display:flex;gap:8px;flex-wrap:wrap}.helpTip .btn{min-height:44px;font-size:calc(13px * var(--tz,1.2))}
+html[data-theme=dark] .helpTip,html[data-theme=dark] .helpTip::before{background:#1c2032;color:#fbf4e6}html[data-theme=dark] .helpTip p{color:#d6ccb9}
+.setRow.helpGlowRow{box-shadow:0 0 0 3px #d9b86a;border-radius:14px}
+@media (prefers-reduced-motion:reduce){.helpGlow{animation:none}}
 </style>
 </head>
 <body class="intro">
@@ -1470,7 +1481,7 @@ function linkForm(anchor){const A=P[anchor];const firstA=A.first||fullName(ancho
     $('#lkPrev').textContent=pv;$('#lkGo').textContent=rel==='same'?'Merge them':canAdmin?'Link them':'Send for review';}
   list.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;target=target===b.dataset.pick?null:b.dataset.pick;draw();sync();});
   $('#lkFind').addEventListener('input',draw);relSel.addEventListener('change',sync);uSel.addEventListener('change',sync);$('#lkShare').addEventListener('change',sync);
-  draw();sync();$('#lkFind').focus();}
+  draw();sync();if((window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches))$('#lkFind').focus();}
 
 /* ---------- passing heirlooms down (a recorded wish, not a will) ---------- */
 const desigFor=hid=>Object.entries(DS).find(([,d])=>d.heirloom===hid);
@@ -1957,7 +1968,7 @@ const Find=(()=>{
       <div class="findList" id="findList">${list('')}</div>
       <div class="mvBig"><button class="btn" id="findScan">Scan the tree with a magnifier<small>Drag across the tree to see who’s who</small></button><button class="btn" data-cancel>Close</button></div>`;
     $('#modal').classList.add('open');const q=$('#findQ');
-    q.oninput=()=>{$('#findList').innerHTML=list(q.value);};setTimeout(()=>q.focus(),60);
+    q.oninput=()=>{$('#findList').innerHTML=list(q.value);};if((window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches))setTimeout(()=>q.focus(),60);   // phones: let them see the whole screen and tap the box when they're ready
     $('#findList').onclick=e=>{const b=e.target.closest('[data-find]');if(!b)return;closeModal();if(mode!=='2d')setMode('2d');openProfile(b.dataset.find);};
     $('#findScan').onclick=()=>{closeModal();if(mode!=='2d')setMode('2d');setTimeout(()=>$('#scanBtn').click(),80);};
     const c=$('#mbox [data-cancel]');if(c)c.onclick=closeModal;}
@@ -2955,7 +2966,9 @@ const QuickHome=(()=>{const el=()=>$('#quickHome');let on=false;
   const icon={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',tree:'<path d="M12 21v-7M12 16l-3-2.5M12 14.5l3-2.5"/><path d="M12 3c-3.5 0-6 2.4-6 5.3 0 .7.1 1.3.4 1.9A3.6 3.6 0 0 0 7.5 17h9a3.6 3.6 0 0 0 1.1-6.8c.3-.6.4-1.2.4-1.9C18 5.4 15.5 3 12 3z"/>',
     news:'<path d="M4 6h16M4 12h16M4 18h10"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-7 8-7s7 2.5 8 7"/>'};
   const chip=id=>`<button type="button" class="qhChip${id===ME?' me':''}" data-p="${esc(id)}"><b>${esc(P[id].first||fullName(id))}</b>${id===ME?'<span>This is you</span>':P[id].born?` ’${esc(String(P[id].born).match(/\d{4}/)?String(P[id].born).match(/\d{4}/)[0].slice(2):'')}`:''}</button>`;
-  async function render(){if(!on)return;const h=el();const fam=TREE.family?TREE.family+' family':(TREE.name||TREE.short||'Family');
+  async function render(){if(!on)return;const h=el();
+    if(!IDX||!P){h.innerHTML='<p class="qhEmpty" style="padding-top:40px;text-align:center">Opening your family…</p>';return;}   // filled in again when the tree arrives
+    const fam=TREE.family?TREE.family+' family':(TREE.name||TREE.short||'Family');
     const n=IDX?IDX.ids.length:0,me=ME&&P[ME]?ME:null,list=await News.load();
     let branch='';if(me){const r=rel(me);const par=r.parents.filter(x=>P[x]),sib=r.siblings.filter(x=>P[x]).slice(0,4),kids=r.children.filter(x=>P[x]).slice(0,6);
       branch=`${par.length?`<div class="qhRow">${par.map(chip).join('')}</div>`:''}<div class="qhRow">${[...sib.slice(0,2),me,...sib.slice(2)].map(chip).join('')}</div>${kids.length?`<div class="qhRow">${kids.map(chip).join('')}</div>`:''}`;}
@@ -2963,7 +2976,7 @@ const QuickHome=(()=>{const el=()=>$('#quickHome');let on=false;
     h.innerHTML=`<div class="qhTop"><span class="qhAv" aria-hidden="true">${me&&P[me].photo?`<img src="${esc(blobUrl(P[me].photo))}" alt="">`:esc(me?initials(me):'★')}</span>
         <div class="qt"><b>${esc(fam)}</b><span>${n} ${n===1?'person':'people'}${list.length?` · ${list.length} new this month`:''}</span></div>
         <button type="button" class="qhIcon" id="qhFind" aria-label="Find someone"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
-        <button type="button" class="qhIcon" id="qhSet" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+        <button type="button" class="qhIcon settingsBtn" id="qhSet" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
       <div class="qhLbl">THIS MONTH</div>
       <div class="qhStrip">${list.slice(0,8).map((i,k)=>`<button type="button" class="qhStory ${i.kind}" data-n="${k}"><span class="ring">${i.kind==='photos'&&!i.photo?i.n:i.kind==='joined'?'New':News.face(i)}</span><small>${esc(i.kind==='photos'?`${i.first}: ${i.n} photo${i.n===1?'':'s'}`:i.kind==='heirloom'?(i.title||'Heirloom'):i.first+' joined')}</small></button>`).join('')}
         <button type="button" class="qhStory add" id="qhShare"><span class="ring">+</span><small>Share a photo</small></button></div>
@@ -2976,17 +2989,52 @@ const QuickHome=(()=>{const el=()=>$('#quickHome');let on=false;
     h.querySelectorAll('.qhStory[data-n]').forEach(b=>b.onclick=()=>{const i=list[+b.dataset.n];if(i&&i.person&&P[i.person])showPerson(i.person);else News.open();});
     $('#qhShare').onclick=()=>{if(me)showPerson(me);else toast('Tap “This is me” on your own card first.');};
     $('#qhTree').onclick=()=>tab('tree');$('#qhInvite').onclick=()=>Invite.explain();$('#qhAdd').onclick=addRelative;
-    $('#qhFind').onclick=()=>Find.open();$('#qhSet').onclick=()=>openSettings();
+    $('#qhFind').onclick=()=>Find.open();
     h.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));}
   function tab(k){if(k==='home')return;if(k==='news')return News.open();
     close();if(!$('#intro').hidden)finishIntro();if(k==='me'&&ME&&P[ME])setTimeout(()=>openProfile(ME),150);}
-  function open(){on=true;const h=el();h.hidden=false;closeDrawer();render();}
+  function open(){on=true;const h=el();h.hidden=false;closeDrawer();render();schedule();}
   function close(){on=false;el().hidden=true;}
   return {open,close,render,get on(){return on;}};})();
 $('#treeTabBtn').onclick=()=>{QuickHome.close();if(!$('#intro').hidden)finishIntro();};
 $('#newsBtn').onclick=()=>News.open();
 $('#addRelBtn').onclick=addRelative;
 $('#findBar').onclick=()=>Find.open();
+
+/* ---------- New here? The Settings gear glows gold and points to the how-to video ----------
+   Shows on someone's first few visits on a phone (up to 3), until they watch the video, tap the gear, or it has
+   been shown 3 times. "Later" just hides it for now. Nothing is recorded anywhere but this phone. */
+const HelpTip=(()=>{const KEY='oneHelpTip';let tip=null,target=null;
+  const st=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){return {};}};
+  const save=o=>{try{localStorage.setItem(KEY,JSON.stringify(o));}catch(e){}};
+  const watched=()=>{try{return localStorage.getItem(HOWTO_SEEN)==='1';}catch(e){return false;}};
+  const wanted=()=>{const s=st();return !s.done&&!watched()&&(s.n||0)<3;};
+  const visible=el=>{if(!el)return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0;};
+  function gear(){const q=$('#qhSet');if(QuickHome.on&&visible(q))return q;const i=$('#intro .settingsBtn');if(!$('#intro').hidden&&visible(i))return i;const h=$('header .settingsBtn');return visible(h)?h:null;}
+  const busy=()=>$('#modal').classList.contains('open')||Move.on||($('#drawer')&&$('#drawer').classList.contains('open'));
+  function show(count){if(!wanted())return;if(busy()){setTimeout(()=>show(count),2500);return;}
+    const g=gear();if(!g){setTimeout(()=>show(count),2500);return;}
+    hide();target=g;g.classList.add('helpGlow');
+    tip=document.createElement('div');tip.className='helpTip';tip.setAttribute('role','dialog');tip.setAttribute('aria-label','New here?');
+    tip.innerHTML=`<b>New here?</b><p>This gear opens Settings. There’s a 3-minute video there on how to use the family tree.</p>
+      <div class="row"><button type="button" class="btn primary" data-h="watch">Watch the video</button><button type="button" class="btn" data-h="later">Later</button></div>`;
+    document.body.appendChild(tip);place();
+    tip.querySelector('[data-h=watch]').onclick=()=>{done();playHowto();};
+    tip.querySelector('[data-h=later]').onclick=()=>{const s=st();s.later=Date.now();save(s);hide();};
+    if(count!==false){const s=st();s.n=(s.n||0)+1;save(s);}}
+  function place(){if(!tip||!target)return;const r=target.getBoundingClientRect(),w=Math.min(330,innerWidth-24);
+    let left=Math.max(12,Math.min(innerWidth-w-12,r.left+r.width/2-w+34));
+    tip.style.width=w+'px';tip.style.left=left+'px';tip.style.top=(r.bottom+14)+'px';tip.style.setProperty('--ax',Math.round(r.left+r.width/2-left)+'px');}
+  function hide(){if(tip){tip.remove();tip=null;}if(target){target.classList.remove('helpGlow');target=null;}}
+  function done(){const s=st();s.done=1;save(s);hide();}
+  addEventListener('resize',place);
+  // Keep pointing at the gear as people move between the welcome page, the tree and the Quick home; step aside for sheets.
+  setInterval(()=>{if(!tip)return;if(busy()){hide();setTimeout(()=>show(false),1500);return;}const g=gear();if(g!==target){hide();if(g)show(false);}else place();},900);
+  // Tapping the gear itself counts as found: Settings opens with "How to use" marked.
+  document.addEventListener('click',e=>{if(!target||!e.target.closest('.settingsBtn,#qhSet'))return;done();
+    setTimeout(()=>{const row=$('#mbox .setHowto');if(row){row.classList.add('helpGlowRow');row.scrollIntoView({block:'center',behavior:'smooth'});}},250);},true);
+  return {show,hide,done};})();
+setTimeout(()=>HelpTip.show(),3500);
 
 /* ---------- Settings: the choices that would otherwise crowd the screen ---------- */
 function openSettings(){const night=document.documentElement.dataset.theme==='dark',calm=document.documentElement.classList.contains('calm');
@@ -3010,7 +3058,7 @@ function openSettings(){const night=document.documentElement.dataset.theme==='da
       <input id="setTreeShort" maxlength="24" value="${esc(TREE.named?TREE.short:'')}" placeholder="Home-screen name, e.g. Rivera &amp; Kin">
       <input id="setTreeFamily" maxlength="40" value="${esc(TREE.family||'')}" placeholder="Family name for greetings, e.g. Rivera">
       <button type="button" class="btn" id="setTreeSave">Save the name</button></div></div>`:''}
-    <div class="setRow"><div><b>How to use</b><span>A three-minute video, or a short written guide to every part of the app</span></div><div class="setBtns"><button type="button" class="btn" data-set-act="video">Watch the video</button><button type="button" class="btn" data-set-act="howto">Read the guide</button></div></div>
+    <div class="setRow setHowto"><div><b>How to use</b><span>A three-minute video, or a short written guide to every part of the app</span></div><div class="setBtns"><button type="button" class="btn" data-set-act="video">Watch the video</button><button type="button" class="btn" data-set-act="howto">Read the guide</button></div></div>
     ${window.BranchPasskey&&BranchPasskey.supported()?`<div class="setRow"><div><b>Passkey</b><span>${pkSaved()?'Saved. Face ID or a fingerprint gets you in on any of your phones.':'Sign in with Face ID or a fingerprint instead of the family code, on any of your phones.'}</span></div>${pkSaved()?'<span class="setOk">✓ Saved</span>':'<button type="button" class="btn" data-set-act="passkey">Save a passkey</button>'}</div>`:''}
     ${!ME&&LINK?`<div class="setRow"><div><b>This is me</b><span>${LINK.pending?'You’ve put yourself on the tree. Once the organizer approves it, this phone opens as you and Olive opens with your passkey.':'Tell the tree which person you are, so Olive and your private plans open for you. If you’re already on the tree, you’ll pick yourself; if not, you’ll be added.'}</span></div>${LINK.pending?'<span class="setOk">Waiting for approval</span>':'<a class="btn" href="/add" style="text-decoration:none">Find or add myself</a>'}</div>`:''}
     ${canInstall||ME||MEMBER?`<div class="setRow setPhone"><div><b>This phone</b></div><div class="setBtns">${canInstall?'<button type="button" class="btn" data-set-act="install">Put the app on your home screen</button>':''}${ME?'<button type="button" class="btn" data-set-act="signout">Sign out of this phone</button><button type="button" class="btn" data-set-act="signoutEverywhere">Sign out on all my phones</button>':MEMBER?'<button type="button" class="btn" data-set-act="signoutAll">Sign out of this phone</button>':''}</div></div>`:''}
@@ -3059,7 +3107,9 @@ const Tilt=(()=>{const rm=matchMedia('(prefers-reduced-motion:reduce)');let tx=0
   start();return {start};})();
 
 /* ---------- data ---------- */
-let rt=null;function schedule(){clearTimeout(rt);rt=setTimeout(()=>{if(!introDone||!loaded.people||!loaded.unions)return;
+let rt=null;function schedule(){clearTimeout(rt);rt=setTimeout(()=>{
+  if(!introDone&&QuickHome.on&&loaded.people&&loaded.unions){buildIndex();QuickHome.render();return;}   // the Quick home needs the family before the tree is shown
+  if(!introDone||!loaded.people||!loaded.unions)return;
   if(!Object.keys(P).length){showMsg('No one on the tree yet',canAdmin?'Use “+ Person” to add the first relative, or bring in a tree from Ancestry or MyHeritage on the organizer page.':'The organizer hasn’t added anyone yet.');}else showMsg('');render();},60);}
 function subscribe(col,target,key){let timer=setTimeout(()=>{if(key&&!loaded[key])showMsg('Can’t reach the family records yet','Check your connection — this will fill in once it answers.');},10000);
   db.collection(col).onSnapshot(snap=>{if(!snap.metadata.fromCache)clearTimeout(timer);for(const k in target)delete target[k];snap.docs.forEach(d=>{target[d.id]=d.data();});
