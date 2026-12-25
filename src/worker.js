@@ -153,6 +153,14 @@ const separateAppJar = (ua) => /iPhone|iPad|iPod|Macintosh/.test(ua || '') && !/
 
 // ---------- personal sign-in ----------
 const INVITE_DAYS = 14;
+const COUSIN_DAYS = 14, COUSIN_USES = 3;   // a relative's invite link: two weeks, up to three people (a couple, a parent and child)
+const LOOKS = new Set(['roomy', 'balanced', 'quick']);
+async function guestInvite(request, env) {
+  const t = readCookie(request, 'ginv');
+  if (!t || t.length > 100) return null;
+  const r = await env.DB.prepare('SELECT * FROM cousin_invites WHERE token_hash=?').bind(await sha256(t)).first();
+  return r && r.expires_at > Date.now() && r.uses < COUSIN_USES ? r : null;
+}
 export const sha256 = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 export const randomToken = () => { const b = crypto.getRandomValues(new Uint8Array(24)); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 // Which person on the tree this phone is signed in as, or null.
@@ -937,8 +945,65 @@ export async function handleFamily(request, env) {
         return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
       }
 
+      // A relative's invite link: let the person who opens it add themselves, and nothing else.
+      if (path === '/invited' && method === 'GET') {
+        const t = url.searchParams.get('t') || '';
+        const row = t && t.length < 100 ? await env.DB.prepare('SELECT * FROM cousin_invites WHERE token_hash=?').bind(await sha256(t)).first() : null;
+        if (!row || row.expires_at < Date.now() || row.uses >= COUSIN_USES) return new Response(null, { status: 302, headers: { location: '/join?why=invite', 'cache-control': 'no-store' } });
+        const h = new Headers({ location: '/add?invited=1', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
+        h.append('set-cookie', `ginv=${t}; Path=/; Max-Age=${COUSIN_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`);
+        return new Response(null, { status: 302, headers: h });
+      }
+
       const member = await isMember(request, env);
       const admin = await isAdmin(request, env);
+
+      if (path === '/api/invite-info' && method === 'GET') {
+        const g = await guestInvite(request, env);
+        if (!g) return json({ guest: false });
+        const p = await getPerson(env, g.by_person);
+        return json({ guest: true, from: p ? fullName(p) : 'A relative' });
+      }
+      if (path === '/api/invite-cousin' && method === 'POST') {
+        if (!member && !admin) return fail('Open the family link first.', 401);
+        const me = await whoAmI(request, env);
+        if (!me) return fail('Tap “This is me” on your own card first, so the family knows who sent the invite.', 403);
+        if (await tooManyTries(env.DB, 'cousin:' + me, 10, 864e5)) return fail('That’s a lot of invites in one day. Try again tomorrow.', 429);
+        const t = randomToken(), now = Date.now();
+        await env.DB.prepare('INSERT INTO cousin_invites (id,token_hash,by_person,created_at,expires_at,uses) VALUES (?,?,?,?,?,0)').bind(newId('ci'), await sha256(t), me, now, now + COUSIN_DAYS * 864e5).run();
+        const p = await getPerson(env, me);
+        return json({ url: `${url.origin}/invited?t=${t}${env.FAMILY_ID ? '&f=' + env.FAMILY_ID : ''}`, days: COUSIN_DAYS, from: p ? fullName(p) : '' });
+      }
+      // Which look someone picked (Roomy / Balanced / Quick). Saved per person so it follows them to their other phones.
+      if (path === '/api/prefs') {
+        if (!member && !admin) return fail('Open the family link first.', 401);
+        const me = await whoAmI(request, env);
+        if (method === 'GET') {
+          if (!me) return json({ prefs: {} });
+          const rows = (await env.DB.prepare('SELECT key, value FROM prefs WHERE person=?').bind(me).all()).results;
+          return json({ prefs: Object.fromEntries(rows.map((r) => [r.key, r.value])) });
+        }
+        if (method === 'POST') {
+          if (!me) return fail('Tap “This is me” on your own card first.', 403);
+          const b = await request.json().catch(() => ({}));
+          if (b.look !== undefined && !LOOKS.has(b.look)) return fail('That look isn’t one of the three.');
+          if (b.look) await env.DB.prepare('INSERT INTO prefs (person,key,value,updated_at) VALUES (?,?,?,?) ON CONFLICT(person,key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at').bind(me, 'look', b.look, Date.now()).run();
+          return json({ ok: true });
+        }
+      }
+      // "This week": new photos, heirlooms and people from the last month, newest first.
+      if (path === '/api/news' && method === 'GET') {
+        if (!member && !admin) return fail('Open the family link first.', 401);
+        const since = Date.now() - 30 * 864e5, items = [];
+        const gal = (await env.DB.prepare('SELECT person, added_by, COUNT(*) AS n, MAX(created_at) AS at, MAX(photo) AS photo FROM gallery WHERE created_at>? GROUP BY person, added_by ORDER BY at DESC LIMIT 12').bind(since).all()).results;
+        for (const g of gal) { const p = await getPerson(env, g.person); if (p) items.push({ kind: 'photos', at: g.at, person: p.id, name: fullName(p), first: p.first || fullName(p), n: g.n, by: g.added_by || '', photo: g.photo }); }
+        const hs = (await env.DB.prepare('SELECT id, person, title, photo, created_at AS at FROM heirlooms WHERE created_at>? ORDER BY created_at DESC LIMIT 8').bind(since).all()).results;
+        for (const h of hs) { const p = await getPerson(env, h.person); if (p) items.push({ kind: 'heirloom', at: h.at, person: p.id, name: fullName(p), first: p.first || fullName(p), title: h.title || '', photo: h.photo || null }); }
+        const joined = (await env.DB.prepare("SELECT payload, created_at AS at FROM submissions WHERE kind='intake' AND status='approved' AND created_at>? ORDER BY created_at DESC LIMIT 8").bind(since).all()).results;
+        for (const j of joined) { let pl = {}; try { pl = JSON.parse(j.payload); } catch {} const nm = [pl.first, pl.last].filter(Boolean).join(' '); if (nm) items.push({ kind: 'joined', at: j.at, name: nm, first: pl.first || nm }); }
+        items.sort((a, b) => b.at - a.at);
+        return json({ items: items.slice(0, 20) });
+      }
 
       // Device diagnostics from the tree page: screen size, phone model and painting events only.
       if (path === '/api/diag' && method === 'POST') {
@@ -1045,7 +1110,7 @@ export async function handleFamily(request, env) {
       }
 
       if (path === '/api/photos' && method === 'POST') {
-        if (!member && !admin) return fail('Open the family link first.', 401);
+        if (!member && !admin && !(await guestInvite(request, env))) return fail('Open the family link first.', 401);
         const mime = (request.headers.get('content-type') || '').split(';')[0];
         if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) return fail('Please send a photo (JPEG, PNG or WebP).');
         const buf = await request.arrayBuffer();
@@ -1103,13 +1168,24 @@ export async function handleFamily(request, env) {
       }
 
       if (path === '/api/submissions' && method === 'POST') {
-        if (!member && !admin) return fail('Open the family link first.', 401);
+        const guest = !member && !admin ? await guestInvite(request, env) : null;
+        if (!member && !admin && !guest) return fail('Open the family link first.', 401);
         const text = await request.text();
         if (text.length > MAX_SUBMISSION_BYTES) return fail('That entry is too long.', 413);
         let body; try { body = JSON.parse(text); } catch { return fail('Bad entry.'); }
         if (!SUBMISSION_KINDS.has(body.kind)) return fail('Bad entry type.');
         const submitter = clean(body.submitter, 100);
         const { submitter: _s, by: _b, at: _a, ...payload } = body;
+        if (guest) {
+          // An invite link only lets someone add themselves; the organizer still approves them.
+          if (body.kind !== 'intake' || body.helper) return fail('An invite can only be used to add yourself.', 403);
+          const from = await getPerson(env, guest.by_person);
+          payload.invitedBy = from ? fullName(from) : 'a relative';
+          delete payload.claim;
+          await env.DB.prepare('UPDATE cousin_invites SET uses=uses+1 WHERE id=?').bind(guest.id).run();
+          await logEvent(env, { type: 'invite.used', severity: 'notice', needs: 'approve', subject: { person: guest.by_person },
+            summary: `${String(submitter || 'Someone').slice(0, 80)} added themselves from ${payload.invitedBy}’s invite. Check they’re family before you approve.` });
+        }
         const id = newId('s');
         // Someone adding themselves (not for a relative) from a phone with a passkey not tied to anyone yet: carry the passkey.
         let cred = null;
