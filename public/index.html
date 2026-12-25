@@ -14,10 +14,10 @@
 <meta name="theme-color" content="#f3efe0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141726" media="(prefers-color-scheme: dark)">
 <title>{{TREE_NAME}}</title>
-<script>(function(){var t=null;try{t=localStorage.getItem('clarkTheme');}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;})();try{var z=parseFloat(localStorage.getItem('oneTextSize'));if(z>=.8&&z<=1.6)document.documentElement.style.setProperty('--tz',z);}catch(e){}</script>
+<script>(function(){try{var lk=localStorage.getItem('oneLook');if(lk==='balanced'||lk==='quick'||lk==='roomy')document.documentElement.dataset.look=lk;}catch(e){}})();(function(){var t=null;try{t=localStorage.getItem('clarkTheme');}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;})();try{var z=parseFloat(localStorage.getItem('oneTextSize'));if(z>=.8&&z<=1.6)document.documentElement.style.setProperty('--tz',z);}catch(e){}</script>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,400&family=Cinzel+Decorative:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#dcecf1;--paper:#fffdf6;--ink:#2b2a22;--muted:#6f6a58;--line:#b3a186;--accent:#9a5a35;--accent2:#3f6f4f;--warn:#c4842a;--border:#e6dcc6;--soft:#f1ead9;--shadow:0 2px 4px rgba(40,50,30,.08),0 10px 30px rgba(40,60,40,.14);
  --sky1:#7fbde6;--sky2:#c6e4f1;--sky3:#fbefd6;--sun:#fff6dc;--far:#9fbcc8;--hill1:#93c38a;--hill2:#76b06a;--meadow1:#b5da86;--meadow2:#6fa95b;--creek:#d6f0f6;--creek2:#8bc4d8;--creek3:#5d9bb3;
@@ -151,7 +151,8 @@ html[data-theme=dark] .scene{background:linear-gradient(#232b5e 0%,#5a4a8a 38%,#
 .pvSec{background:rgba(120,110,80,.07);border-radius:14px;padding:12px;margin:12px 0}.pvItem{border:1px solid var(--line,rgba(0,0,0,.12));border-radius:12px;padding:10px 12px;margin:8px 0;background:var(--card,rgba(255,255,255,.6))}
 .pvTop{display:flex;flex-direction:column;gap:2px}.pvKind{font-size:13px;opacity:.75}.pvDet{font-size:14px;margin:4px 0;opacity:.85}.pvTo{margin:6px 0 2px;font-size:15px}.pvItem small{display:block;font-size:12.5px;opacity:.75;margin-bottom:6px}
 .siNote{font-size:14px;color:var(--muted,#6b6455);margin:8px 0;line-height:1.4}
-.meBadge{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--accent,#2f6b3a);color:#fff;margin:2px 0 6px}
+.meBadge{display:inline-flex;align-items:center;height:28px;padding:1px 14px 0;box-sizing:border-box;border-radius:999px;background:#3f6f4f;color:#fff9e8;margin:4px 0 8px;font:700 13px/1 'Cinzel Decorative',Georgia,serif;letter-spacing:.05em;white-space:nowrap;
+  box-shadow:inset 0 0 0 1.5px #d9b86a,inset 0 0 0 3.5px #3f6f4f,inset 0 0 0 4.5px rgba(217,184,106,.55)}
 .ulist{display:flex;flex-direction:column;gap:6px;margin:6px 0 12px}.urow{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--border,rgba(0,0,0,.15));border-radius:12px;cursor:pointer;line-height:1.35}.urow input{margin-top:3px;flex:none}.urow:has(input:checked){border-color:#b5543c;background:rgba(181,84,60,.08)}
 .lpick{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--border);background:none;padding:9px 11px;cursor:pointer;font:inherit;color:inherit}
 .lpick:last-child{border-bottom:0}
@@ -676,6 +677,73 @@ details.more>summary::after{content:' ▾'}details.more[open]>summary::after{con
 details.more .actions{margin-top:0}
 .manage{margin-top:12px;padding-top:10px;border-top:1px dashed var(--border)}.manage h4{margin:0 0 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .galEmpty.small{padding:10px 12px;font-size:15px}
+/* ---------- Three looks: Roomy (default), Balanced, Quick. Picked from birth year to start, changed any time in Settings ---------- */
+html[data-look=balanced]{--tz:1.06}html[data-look=quick]{--tz:.96}
+header .findBar{display:none}
+header .findBar svg{width:19px!important;height:19px!important;flex:none}
+html:not([data-look=balanced]):not([data-look=quick]) #dock #newsBtn,html:not([data-look=balanced]) #dock #addRelBtn,html:not([data-look=quick]) #dock #treeTabBtn{display:none!important}
+html[data-look=balanced] #dock #findBtn,html[data-look=quick] #dock #findBtn{display:none!important}
+html[data-look=quick] #meBtn{order:5}html[data-look=quick] #needsBtn{order:6}
+.findBar{align-items:center;gap:8px;flex:1;min-width:0;height:42px;padding:0 12px;white-space:nowrap;overflow:hidden;border-radius:14px;border:1px solid var(--border);background:var(--paper);color:var(--muted);font:500 15.5px system-ui,sans-serif;cursor:pointer}
+@media (max-width:720px){
+ html[data-look=balanced] header .findBar,html[data-look=quick] header .findBar{display:inline-flex}
+ html[data-look=balanced] header .brand,html[data-look=quick] header .brand{flex:0 1 auto;max-width:42%}
+ #newsBtn::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27black%27%20stroke-width=%272%27%20stroke-linecap=%27round%27%3E%3Cpath%20d=%27M4%206h16M4%2012h16M4%2018h10%27/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27black%27%20stroke-width=%272%27%20stroke-linecap=%27round%27%3E%3Cpath%20d=%27M4%206h16M4%2012h16M4%2018h10%27/%3E%3C/svg%3E")}
+ #addRelBtn::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27black%27%20stroke-width=%272.4%27%20stroke-linecap=%27round%27%3E%3Cpath%20d=%27M12%205v14M5%2012h14%27/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27black%27%20stroke-width=%272.4%27%20stroke-linecap=%27round%27%3E%3Cpath%20d=%27M12%205v14M5%2012h14%27/%3E%3C/svg%3E")}
+ #treeTabBtn::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27black%27%20stroke-width=%272%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpath%20d=%27M12%2021v-7M12%2016l-3-2.5M12%2014.5l3-2.5%27/%3E%3Cpath%20d=%27M12%203c-3.5%200-6%202.4-6%205.3%200%20.7.1%201.3.4%201.9A3.6%203.6%200%200%200%207.5%2017h9a3.6%203.6%200%200%200%201.1-6.8c.3-.6.4-1.2.4-1.9C18%205.4%2015.5%203%2012%203z%27/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27black%27%20stroke-width=%272%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpath%20d=%27M12%2021v-7M12%2016l-3-2.5M12%2014.5l3-2.5%27/%3E%3Cpath%20d=%27M12%203c-3.5%200-6%202.4-6%205.3%200%20.7.1%201.3.4%201.9A3.6%203.6%200%200%200%207.5%2017h9a3.6%203.6%200%200%200%201.1-6.8c.3-.6.4-1.2.4-1.9C18%205.4%2015.5%203%2012%203z%27/%3E%3C/svg%3E")}
+ html[data-look=quick] #dock .btn{font-size:12.5px!important}html[data-look=quick] #dock .btn::before{width:25px!important;height:25px!important}
+}
+.lookPick{display:grid;gap:10px;margin:14px 0}
+.lookCard{display:flex;gap:14px;align-items:center;text-align:left;padding:13px;border-radius:16px;border:1.5px solid var(--border);background:var(--paper);color:var(--ink);font:inherit;cursor:pointer}
+.lookCard[aria-pressed=true]{border:2.5px solid #3f6f4f;box-shadow:0 6px 20px rgba(43,52,39,.12)}
+.lookCard b{display:block;font-size:17px}.lookCard small{display:block;font-size:14.5px;line-height:1.35;color:var(--muted);margin-top:2px}
+.lookCard em{font-style:normal;font-size:12px;font-weight:600;color:#2d5239;background:#e3eee6;padding:2px 8px;border-radius:99px;margin-left:6px;white-space:nowrap}
+.lookIcon{width:56px;height:56px;flex:none;border-radius:12px;background:var(--soft);display:grid;gap:4px;padding:8px;box-sizing:border-box}
+.lookIcon i{border-radius:4px;background:#fff}.lookIcon i:first-child{background:#60755d}
+.lookIcon.roomy{grid-template-columns:1fr}.lookIcon.roomy i:nth-child(n+3){display:none}
+.lookIcon.balanced{grid-template-columns:1fr 1fr}.lookIcon.balanced i:nth-child(n+5){display:none}
+.lookIcon.quick{grid-template-columns:repeat(3,1fr);gap:3px}
+.lookWhy{background:var(--soft);border-radius:14px;padding:11px 13px;font-size:14px;line-height:1.5;color:var(--muted)}
+html[data-theme=dark] .lookIcon i{background:#3a4060}html[data-theme=dark] .lookCard em{background:#284034;color:#cfe7d8}
+/* News */
+.newsList{display:flex;flex-direction:column;margin:8px 0 4px}
+.newsRow{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:11px 2px;border:0;border-top:1px solid var(--border);background:none;color:var(--ink);font:inherit;cursor:pointer}
+.newsRow .nf{width:46px;height:46px;flex:none;border-radius:12px;background:var(--soft);display:flex;align-items:center;justify-content:center;overflow:hidden;font-weight:700;color:var(--accent2)}
+.newsRow .nf img{width:100%;height:100%;object-fit:cover}.newsRow b{font-weight:600}.newsRow small{display:block;color:var(--muted);font-size:13.5px;margin-top:2px}
+/* Quick home */
+#quickHome{position:fixed;inset:0;z-index:46;overflow-y:auto;background:#eef4f2;color:#22261f;font-family:Inter,system-ui,sans-serif;padding:calc(18px + env(safe-area-inset-top)) 16px calc(110px + env(safe-area-inset-bottom))}
+html[data-theme=dark] #quickHome{background:#141726;color:#fbf4e6}
+#quickHome>*{max-width:560px;margin-left:auto;margin-right:auto}
+.qhTop{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.qhAv{width:42px;height:42px;border-radius:50%;background:#3f6f4f;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;overflow:hidden;flex:none}.qhAv img{width:100%;height:100%;object-fit:cover}
+.qhTop .qt{flex:1;min-width:0}.qhTop .qt b{display:block;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qhTop .qt span{font-size:13px;opacity:.75}
+.qhIcon{width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:inherit;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+html[data-theme=dark] .qhIcon,html[data-theme=dark] .qhCard{background:#1f2438}
+.qhLbl{font-size:13px;font-weight:700;letter-spacing:.06em;opacity:.7;margin:4px 2px 8px}
+.qhStrip{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none}.qhStrip::-webkit-scrollbar{display:none}
+.qhStory{display:flex;flex-direction:column;align-items:center;gap:6px;width:70px;flex:none;border:0;background:none;color:inherit;font:inherit;padding:0;cursor:pointer}
+.qhStory .ring{width:62px;height:62px;border-radius:50%;box-shadow:0 0 0 2.5px #eef4f2,0 0 0 4.5px #3f6f4f;background:#c9d9cc;display:flex;align-items:center;justify-content:center;overflow:hidden;font-weight:700;color:#2d5239}
+.qhStory .ring img{width:100%;height:100%;object-fit:cover}.qhStory.heirloom .ring{box-shadow:0 0 0 2.5px #eef4f2,0 0 0 4.5px #9a5a35;background:#e6dcc6;color:#6b3d22}
+.qhStory.joined .ring{box-shadow:0 0 0 2.5px #eef4f2,0 0 0 4.5px #c4842a;background:#f3dcc8;color:#7a4b16}
+.qhStory.add .ring{box-shadow:none;border:2px dashed #9aa79a;background:#fff;color:#3f6f4f;font-size:26px;font-weight:400;box-sizing:border-box}
+.qhStory small{font-size:12px;line-height:1.2;text-align:center;max-width:70px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.qhCard{background:#fff;border-radius:20px;padding:14px;box-shadow:0 4px 16px rgba(30,45,35,.08);margin-bottom:12px}
+.qhCard .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.qhCard .hd b{font-size:16px}
+.qhLink{border:0;background:none;color:#3f6f4f;font:600 14px Inter,sans-serif;cursor:pointer;padding:8px 0}html[data-theme=dark] .qhLink{color:#9fd3b8}
+.qhRow{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.qhChip{border:0;font:13.5px Inter,sans-serif;background:#f1f4f0;color:inherit;border-radius:10px;padding:8px 10px;min-width:84px;cursor:pointer}html[data-theme=dark] .qhChip{background:#2a2f47}
+.qhChip.me{background:#3f6f4f;color:#fff;display:inline-flex;flex-direction:column;align-items:center;gap:3px;padding:6px 12px}
+.qhChip.me span{font:700 10.5px/1 'Cinzel Decorative',Georgia,serif;color:#f4dfa4;letter-spacing:.04em}
+.qhInvite{display:flex;align-items:center;gap:12px}.qhInvite .tx{flex:1;font-size:14px;line-height:1.35}.qhInvite .tx span{opacity:.75}
+.qhInvite .go{height:42px;padding:0 16px;border-radius:999px;border:0;background:#22261f;color:#fff;font:600 14px Inter,sans-serif;cursor:pointer}
+html[data-theme=dark] .qhInvite .go{background:#fbf4e6;color:#141726}
+.qhFab{position:fixed;right:18px;bottom:calc(98px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:#3f6f4f;color:#fff;box-shadow:0 10px 24px rgba(63,111,79,.4);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:47}
+.qhTabs{position:fixed;left:0;right:0;bottom:0;z-index:47;display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:1px solid #dfe6e0;padding:6px 8px calc(10px + env(safe-area-inset-bottom))}
+html[data-theme=dark] .qhTabs{background:#1c2032;border-color:#3d4460}
+.qhTabs button{border:0;background:none;color:inherit;opacity:.72;display:flex;flex-direction:column;align-items:center;gap:3px;font:600 12.5px Inter,sans-serif;padding:6px 0;min-height:52px;cursor:pointer}
+.qhTabs button[aria-current=page]{opacity:1;color:#3f6f4f}html[data-theme=dark] .qhTabs button[aria-current=page]{color:#9fd3b8}
+.qhTabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.qhEmpty{font-size:14.5px;opacity:.75;padding:4px 2px 12px}
 </style>
 </head>
 <body class="intro">
@@ -694,12 +762,16 @@ details.more .actions{margin-top:0}
 <header>
   <div class="brand"><svg class="crestMark" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="29"/><path d="M17 50q15-5 30 0M32 49V20m0 18-11-10-7-2m18 6 10-11 8-3M32 25l-5-9-6-4m11 8 5-8m-16 16-2-10m23 3 1-8M32 42l13-9 6-2M32 38 21 35l-7-5M32 49l-8 2m8-2 8 2"/><path d="M13 24q-5-5 2-8 0-7 7-6 3-6 10-2 7-5 12 1 8-1 9 6 7 2 4 9 6 5 0 10-1 8-10 6-5 6-13 1-7 6-13 0-9 2-11-5-7-3-3-10Z" opacity=".7"/></svg><h1>{{TREE_NAME}}</h1><span id="count">Loading…</span></div>
   <div class="search"><input id="q" type="search" placeholder="Find a relative…" autocomplete="off" enterkeyhint="search"><div class="results" id="results"></div></div>
+  <button class="findBar" id="findBar" type="button"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span>Find someone</span></button>
   <button class="btn iconBtn" id="searchToggle" type="button" aria-label="Find a relative"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
   <nav id="dock" aria-label="Tree controls">
     <button class="btn" id="homeBtn" type="button" aria-label="Back to the welcome page">Home</button>
+    <button class="btn lkQ" id="treeTabBtn" type="button" aria-label="The family tree">Tree</button>
     <button class="btn hidden" id="meBtn" type="button" aria-label="Show me on the tree">Me</button>
     <a class="btn primary hidden" id="addSelfBtn" href="/add" style="text-decoration:none">Add yourself</a>
     <button class="btn" id="findBtn" type="button" aria-label="Find a relative">Find</button>
+    <button class="btn lkBQ" id="newsBtn" type="button" aria-label="Family news">News</button>
+    <button class="btn lkB" id="addRelBtn" type="button" aria-label="Add a relative">Add</button>
     <button class="btn hidden" id="needsBtn" type="button">Needs you <span class="badge" id="needsN">0</span></button>
     <div class="dockMore" aria-hidden="true">
     <div class="seg"><button id="v2" class="on">Tree</button><button id="v3">3D</button></div>
@@ -727,6 +799,7 @@ details.more .actions{margin-top:0}
 <div id="moveBar" role="status" aria-live="polite"><p id="moveTxt"></p><button class="btn" id="moveCancel" type="button">Cancel</button></div>
 <div id="moveGhost" aria-hidden="true"></div><div id="moveZones" aria-hidden="true"></div>
 <div id="doneBar" role="status" aria-live="polite"><p id="doneTxt"></p><button class="btn" id="doneUndo" type="button">Undo</button></div>
+<div id="quickHome" hidden></div>
 <div id="toast"></div>
 <canvas id="ambient" aria-hidden="true"></canvas>
 <div id="grain" aria-hidden="true"></div>
@@ -747,7 +820,7 @@ let PV={me:null,mine:[],toMe:[],family:[]}; /* private plans this phone may see 
 async function loadPrivate(){try{const r=await fetch('/api/private',{credentials:'same-origin'});if(r.ok)PV=await r.json();}catch(e){}
   if(sel&&$('#drawer').classList.contains('open'))openProfile(sel,true);}
 let OLIVE=false,LINK=null,MEMBER=false;
-if(window.ClarkTree&&ClarkTree.me)ClarkTree.me().then(m=>{ME=(m&&m.person)||null;$('#meBtn').classList.toggle('hidden',!ME);if(ME)$('#addSelfBtn').classList.add('hidden');if(ME)setTimeout(()=>Move.notices(),1500);OLIVE=!!(m&&m.olive);LINK=(m&&m.link)||null;MEMBER=!!(m&&m.member);PKS=(m&&m.passkey)||PKS;loadPrivate();});
+if(window.ClarkTree&&ClarkTree.me)ClarkTree.me().then(m=>{ME=(m&&m.person)||null;if(ME)setTimeout(()=>Look.sync(),600);$('#meBtn').classList.toggle('hidden',!ME);if(ME)$('#addSelfBtn').classList.add('hidden');if(ME)setTimeout(()=>Move.notices(),1500);OLIVE=!!(m&&m.olive);LINK=(m&&m.link)||null;MEMBER=!!(m&&m.member);PKS=(m&&m.passkey)||PKS;loadPrivate();});
 let P={},U={},HL={},GL={},SUB={},DS={};
 // Stages of life for gallery photos (keep in step with STAGES in the worker)
 const STAGES=[['baby','Baby'],['child','Childhood'],['teen','Teen years'],['school','School & sports'],['young','Young adult'],['wedding','Wedding'],['family','Raising a family'],['work','Work & service'],['later','Later years'],['other','Other']];
@@ -962,7 +1035,7 @@ function render(){
   $('#unplacedN').textContent=L.unplaced.length;$('#unplacedBtn').classList.toggle('hidden',!L.unplaced.length);Needs.sync();
   if(firstRender&&n)setTimeout(()=>$('#hint').classList.add('gone'),9000);
   if(firstRender&&n){fit(false,innerWidth<720?.4:.55);firstRender=false;setTimeout(()=>$('#svg').classList.remove('reveal'),L.gens.length*420+2400);}
-  apply();if(Move.on)Move.mark();
+  apply();if(Move.on)Move.mark();if(QuickHome.on)QuickHome.render();
   if(sel&&$('#drawer').classList.contains('open'))openProfile(sel,true);
   if(mode==='3d'&&orchard)orchard.data();
 }
@@ -2739,7 +2812,7 @@ function finishIntro(){const first=!introDone;introDone=true;if(first)Ambient.gu
 const Home={get(){try{return localStorage.getItem('clarkHome')||'launch';}catch(e){return 'launch';}},
   set(v){try{localStorage.setItem('clarkHome',v);}catch(e){}Home.mark();toast(v==='map'?'The app will open straight to the Heritage Map.':'The app will open to this welcome page.');},
   mark(){document.querySelectorAll('[data-home]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.home===Home.get())));}};
-function openLaunch(){const it=$('#intro'),sc=$('#introScene');clearTimeout(it._t);closeDrawer();
+function openLaunch(){if(Look.cur==='quick'){QuickHome.open();return;}const it=$('#intro'),sc=$('#introScene');clearTimeout(it._t);closeDrawer();
   const ls=it.querySelectorAll('.scene');ls.forEach(c=>{c.style.transition='none';c.style.transform='';});it.classList.remove('go','fade');it.hidden=false;document.body.classList.add('intro');
   paintScene(sc,'intro').then(paintDepth);requestAnimationFrame(()=>{ls.forEach(c=>c.style.transition='');});Tilt.start();setTimeout(()=>Carousel.burst(),500);}
 const SOON={vault:['Document Vault','A private place for the papers that matter: deeds, titles, wills, insurance policies and where the originals are kept. Only you, and the people you choose, will see it.'],
@@ -2807,15 +2880,124 @@ const Carousel=(()=>{const nav=$('#launch'),plates=[...nav.querySelectorAll('.pl
   go(0,true);setTimeout(()=>{if(!$('#intro').hidden)burst();},900);
   return {go,burst};})();
 
+/* ---------- Three looks: Roomy, Balanced, Quick ----------
+   The person's birth year (already on the tree) only suggests where to start. They see the suggestion and why,
+   pick for themselves, and can change it any time in Settings. Their pick is saved with them, so it follows
+   them to their other phones. */
+const LOOK_NAMES={roomy:'Roomy',balanced:'Balanced',quick:'Quick'};
+const LOOK_DESC={roomy:'Big words, a few large buttons, one thing at a time.',balanced:'Clear labels, a bit more on each screen.',quick:'Everything close at hand: family news up top, invite cousins, add in a tap.'};
+const Look=(()=>{const KEY='oneLook';
+  const saved=()=>{try{return localStorage.getItem(KEY);}catch(e){return null;}};
+  let cur=LOOK_NAMES[saved()]?saved():'roomy';
+  const bornYear=()=>{const m=ME&&P[ME]&&String(P[ME].born||'').match(/\d{4}/);return m?+m[0]:null;};
+  const suggest=()=>{const y=bornYear();return !y?'roomy':y<1960?'roomy':y<=1980?'balanced':'quick';};
+  function apply(v,save,remote){if(!LOOK_NAMES[v])return;cur=v;document.documentElement.dataset.look=v;
+    if(save)try{localStorage.setItem(KEY,v);}catch(e){}
+    if(remote&&ME&&window.ClarkTree)ClarkTree.api('/api/prefs',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({look:v})}).catch(()=>{});}
+  async function sync(){if(!ME||!window.ClarkTree)return;let r;try{r=await ClarkTree.api('/api/prefs');}catch(e){return;}
+    const p=r&&r.prefs&&r.prefs.look;
+    if(LOOK_NAMES[p]){if(p!==cur){apply(p,true,false);if(p==='quick'&&!$('#intro').hidden)QuickHome.open();}return;}
+    if(saved()){apply(cur,true,true);return;}          // picked on this phone before signing in: keep it, and carry it over
+    setTimeout(ask,900);}
+  const card=(k,on,sug)=>`<button type="button" class="lookCard" data-look="${k}" aria-pressed="${on}"><span class="lookIcon ${k}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span><b>${LOOK_NAMES[k]}${sug?' <em>Picked for you</em>':''}</b><small>${LOOK_DESC[k]}</small></span></button>`;
+  function ask(){if($('#modal').classList.contains('open'))return setTimeout(ask,1500);
+    const s=suggest(),y=bornYear();let pick=s;
+    modal(`<h2>How should OneClade look for you?</h2>
+      <p class="lede">${y?`The tree says you were born in <b>${y}</b>, so we picked <b>${LOOK_NAMES[s]}</b> to start.`:`We picked <b>Roomy</b> to start.`} Choose any one. You can change it any time in Settings.</p>
+      <div class="lookPick">${['roomy','balanced','quick'].map(k=>card(k,k===s,k===s)).join('')}</div>
+      <p class="lookWhy"><b>Why we ask:</b> your birth year only picks this starting look. It isn’t shown anywhere new, isn’t shared, and isn’t used for anything else.</p>
+      <div class="actions"><button class="btn primary" type="button" id="lookGo">Continue with ${LOOK_NAMES[s]}</button></div>`);
+    $('#mbox').querySelectorAll('.lookCard').forEach(b=>b.onclick=()=>{pick=b.dataset.look;$('#mbox').querySelectorAll('.lookCard').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));$('#lookGo').textContent='Continue with '+LOOK_NAMES[pick];});
+    $('#lookGo').onclick=()=>{apply(pick,true,true);closeModal();if(pick==='quick'&&!$('#intro').hidden)QuickHome.open();};}
+  return {apply,sync,ask,card,suggest,bornYear,get cur(){return cur;}};})();
+
+/* ---------- Family news: new photos, heirlooms and people from the last month ---------- */
+const News=(()=>{let items=null,at=0;
+  async function load(force){if(!force&&items&&Date.now()-at<6e4)return items;if(!window.ClarkTree)return items=[];
+    try{const r=await ClarkTree.api('/api/news');items=r.items||[];at=Date.now();}catch(e){items=items||[];}return items;}
+  const when=t=>{const d=Math.floor((Date.now()-t)/864e5);return d<=0?'Today':d===1?'Yesterday':d<7?d+' days ago':d<14?'Last week':Math.floor(d/7)+' weeks ago';};
+  const line=i=>i.kind==='photos'?`<b>${esc(i.by||'Someone')}</b> added ${i.n===1?'a photo':i.n+' photos'} of ${esc(i.name)}`
+    :i.kind==='heirloom'?`New heirloom for <b>${esc(i.name)}</b>${i.title?': '+esc(i.title):''}`
+    :`<b>${esc(i.name)}</b> joined the tree`;
+  const face=i=>i.photo?`<img src="${esc(blobUrl(i.photo))}" alt="">`:esc(String(i.first||'?')[0]);
+  async function open(){const list=await load(true);
+    modal(`<h2>Family news</h2><p class="lede">What’s new on the tree in the last month.</p>
+      ${list.length?`<div class="newsList">${list.map((i,k)=>`<button type="button" class="newsRow" data-n="${k}"><span class="nf">${face(i)}</span><span>${line(i)}<small>${when(i.at)}</small></span></button>`).join('')}</div>`
+        :`<p class="lede">Nothing new in the last month yet. Add a photo to someone’s card to get it started.</p>`}
+      <div class="actions"><button class="btn primary" type="button" data-cancel>Close</button></div>`);
+    $('#mbox').querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const i=list[+b.dataset.n];closeModal();if(i.person&&P[i.person])showPerson(i.person);});}
+  return {load,open,line,face,when};})();
+
+/* Open someone's card on the tree, from the Quick home or the news. */
+function showPerson(id){QuickHome.close();if($('#intro')&&!$('#intro').hidden)finishIntro();if(mode!=='2d')setMode('2d');setTimeout(()=>openProfile(id),120);}
+
+/* ---------- Invite cousins: a link that only lets someone add themselves ---------- */
+const Invite={
+  explain(){if(!ME){toast('Tap “This is me” on your own card first, so the family knows the invite is from you.');return;}
+    modal(`<h2>Invite cousins</h2><p class="lede">We’ll make a link you can text or email. Whoever opens it can add themselves to the tree.</p>
+      <p class="lookWhy">They <b>won’t see the tree</b> until the family organizer checks they’re family and approves them. The link works for 2 weeks, for up to 3 people.</p>
+      <div class="actions"><button class="btn" type="button" data-cancel>Not now</button><button class="btn primary" type="button" id="invGo">Make the link</button></div>`);
+    $('#invGo').onclick=()=>Invite.make();},
+  async make(){let r;try{r=await ClarkTree.api('/api/invite-cousin',{method:'POST'});}catch(e){toast(e.message);return;}
+    const fam=TREE.family?TREE.family+' family':'family';
+    const text=`${r.from||'I'} invited you to our ${fam} tree on OneClade. Add yourself here (the link works for 2 weeks):`;
+    closeModal();
+    if(navigator.share){try{await navigator.share({title:'Join our family tree',text,url:r.url});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+    modal(`<h2>Your invite link</h2><p class="lede">Copy it and send it by text or email.</p>
+      <input class="field" id="invUrl" readonly value="${esc(r.url)}" style="width:100%;font-size:15px;padding:12px;border-radius:12px;border:1px solid var(--border);box-sizing:border-box">
+      <div class="actions"><button class="btn" type="button" data-cancel>Done</button><button class="btn primary" type="button" id="invCopy">Copy the link</button></div>`);
+    $('#invCopy').onclick=async()=>{try{await navigator.clipboard.writeText(text+' '+r.url);toast('Copied. Paste it into a text or an email.');}catch(e){$('#invUrl').select();}};}
+};
+function addRelative(){if(ME&&P[ME]){showPerson(ME);setTimeout(()=>personForm('relative',ME),420);}else location.href='/add';}
+
+/* ---------- The Quick home: family news, your branch, invite ---------- */
+const QuickHome=(()=>{const el=()=>$('#quickHome');let on=false;
+  const icon={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',tree:'<path d="M12 21v-7M12 16l-3-2.5M12 14.5l3-2.5"/><path d="M12 3c-3.5 0-6 2.4-6 5.3 0 .7.1 1.3.4 1.9A3.6 3.6 0 0 0 7.5 17h9a3.6 3.6 0 0 0 1.1-6.8c.3-.6.4-1.2.4-1.9C18 5.4 15.5 3 12 3z"/>',
+    news:'<path d="M4 6h16M4 12h16M4 18h10"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-7 8-7s7 2.5 8 7"/>'};
+  const chip=id=>`<button type="button" class="qhChip${id===ME?' me':''}" data-p="${esc(id)}"><b>${esc(P[id].first||fullName(id))}</b>${id===ME?'<span>This is you</span>':P[id].born?` ’${esc(String(P[id].born).match(/\d{4}/)?String(P[id].born).match(/\d{4}/)[0].slice(2):'')}`:''}</button>`;
+  async function render(){if(!on)return;const h=el();const fam=TREE.family?TREE.family+' family':(TREE.name||TREE.short||'Family');
+    const n=IDX?IDX.ids.length:0,me=ME&&P[ME]?ME:null,list=await News.load();
+    let branch='';if(me){const r=rel(me);const par=r.parents.filter(x=>P[x]),sib=r.siblings.filter(x=>P[x]).slice(0,4),kids=r.children.filter(x=>P[x]).slice(0,6);
+      branch=`${par.length?`<div class="qhRow">${par.map(chip).join('')}</div>`:''}<div class="qhRow">${[...sib.slice(0,2),me,...sib.slice(2)].map(chip).join('')}</div>${kids.length?`<div class="qhRow">${kids.map(chip).join('')}</div>`:''}`;}
+    else branch=`<p class="qhEmpty">Find your own name on the tree and tap “This is me” to see your branch here.</p>`;
+    h.innerHTML=`<div class="qhTop"><span class="qhAv" aria-hidden="true">${me&&P[me].photo?`<img src="${esc(blobUrl(P[me].photo))}" alt="">`:esc(me?initials(me):'★')}</span>
+        <div class="qt"><b>${esc(fam)}</b><span>${n} ${n===1?'person':'people'}${list.length?` · ${list.length} new this month`:''}</span></div>
+        <button type="button" class="qhIcon" id="qhFind" aria-label="Find someone"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+        <button type="button" class="qhIcon" id="qhSet" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+      <div class="qhLbl">THIS MONTH</div>
+      <div class="qhStrip">${list.slice(0,8).map((i,k)=>`<button type="button" class="qhStory ${i.kind}" data-n="${k}"><span class="ring">${i.kind==='photos'&&!i.photo?i.n:i.kind==='joined'?'New':News.face(i)}</span><small>${esc(i.kind==='photos'?`${i.first}: ${i.n} photo${i.n===1?'':'s'}`:i.kind==='heirloom'?(i.title||'Heirloom'):i.first+' joined')}</small></button>`).join('')}
+        <button type="button" class="qhStory add" id="qhShare"><span class="ring">+</span><small>Share a photo</small></button></div>
+      <div class="qhCard"><div class="hd"><b>Your branch</b><button type="button" class="qhLink" id="qhTree">Open full tree →</button></div>${branch}</div>
+      <div class="qhCard qhInvite"><span aria-hidden="true" class="qhAv" style="background:#e3eee6;color:#3f6f4f;border-radius:12px;width:40px;height:40px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4M12 2v13"/></svg></span>
+        <span class="tx"><b>Invite cousins</b><br><span>Send a link by text</span></span><button type="button" class="go" id="qhInvite">Share</button></div>
+      <button type="button" class="qhFab" id="qhAdd" aria-label="Add a relative"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <nav class="qhTabs" aria-label="Main">${[['home','Home'],['tree','Tree'],['news','News'],['me','Me']].map(([k,t])=>`<button type="button" data-tab="${k}"${k==='home'?' aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${icon[k]}</svg>${t}</button>`).join('')}</nav>`;
+    h.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>showPerson(b.dataset.p));
+    h.querySelectorAll('.qhStory[data-n]').forEach(b=>b.onclick=()=>{const i=list[+b.dataset.n];if(i&&i.person&&P[i.person])showPerson(i.person);else News.open();});
+    $('#qhShare').onclick=()=>{if(me)showPerson(me);else toast('Tap “This is me” on your own card first.');};
+    $('#qhTree').onclick=()=>tab('tree');$('#qhInvite').onclick=()=>Invite.explain();$('#qhAdd').onclick=addRelative;
+    $('#qhFind').onclick=()=>Find.open();$('#qhSet').onclick=()=>openSettings();
+    h.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));}
+  function tab(k){if(k==='home')return;if(k==='news')return News.open();
+    close();if(!$('#intro').hidden)finishIntro();if(k==='me'&&ME&&P[ME])setTimeout(()=>openProfile(ME),150);}
+  function open(){on=true;const h=el();h.hidden=false;closeDrawer();render();}
+  function close(){on=false;el().hidden=true;}
+  return {open,close,render,get on(){return on;}};})();
+$('#treeTabBtn').onclick=()=>{QuickHome.close();if(!$('#intro').hidden)finishIntro();};
+$('#newsBtn').onclick=()=>News.open();
+$('#addRelBtn').onclick=addRelative;
+$('#findBar').onclick=()=>Find.open();
+
 /* ---------- Settings: the choices that would otherwise crowd the screen ---------- */
 function openSettings(){const night=document.documentElement.dataset.theme==='dark',calm=document.documentElement.classList.contains('calm');
   const canInstall=!$('#getAppBtn').classList.contains('hidden')&&!matchMedia('(display-mode: standalone)').matches;
   const seg=(key,opts,cur)=>`<div class="setSeg" role="group">${opts.map(([v,t])=>`<button type="button" data-set="${key}" data-v="${v}" aria-pressed="${v===cur}">${t}</button>`).join('')}</div>`;
-  const tz=(()=>{try{const z=parseFloat(localStorage.getItem('oneTextSize'));return z>=.8&&z<=1.6?z:1.2;}catch(e){return 1.2;}})();
+  const tz=(()=>{const d=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tz'))||1.2;try{const z=parseFloat(localStorage.getItem('oneTextSize'));return z>=.8&&z<=1.6?z:d;}catch(e){return d;}})();
   modal(`<h2>Settings</h2>
     <div class="setRow setLang"><div><b>Language <i class="betaTag">Beta</i></b><span>Translations are new. If something sounds wrong, tell us.</span></div>
       <div class="setFields"><select id="setLang" aria-label="Language" data-noi18n>${langOptions()}</select>
       <button type="button" class="linkBtn" data-set-act="langReport">Something sounds wrong?</button></div></div>
+    <div class="setRow setLook"><div><b>How OneClade looks</b><span>${Look.bornYear()?`We suggested ${LOOK_NAMES[Look.suggest()]} from your birth year. Your own pick always wins.`:'Pick the one that suits you.'}</span></div>${seg('look',[['roomy','Roomy'],['balanced','Balanced'],['quick','Quick']],Look.cur)}</div>
     <div class="setRow setText"><div><b>Text size</b><span>Slide to make the words bigger or smaller</span></div>
       <div class="tzWrap"><span class="tzA" aria-hidden="true">A</span><input type="range" id="setTz" min="0.8" max="1.6" step="0.05" value="${tz}" aria-label="Text size"><span class="tzA big" aria-hidden="true">A</span></div></div>
     <div class="setRow"><div><b>Tree view</b><span>The family tree flat, or as a 3D orchard</span></div><div class="setFields">${seg('view',[['2d','Tree'],['3d','3D']],mode)}<button type="button" class="btn" data-set-act="fit">Fit the whole tree on screen</button></div></div>
@@ -2842,6 +3024,7 @@ function openSettings(){const night=document.documentElement.dataset.theme==='da
     if(k==='home'){try{localStorage.setItem('clarkHome',v);}catch(e){}}
     else if(k==='theme')setTheme(v,true);
     else if(k==='view'){$(v==='3d'?'#v3':'#v2').click();}
+    else if(k==='look'){Look.apply(v,true,true);}
     else if(k==='calm'){document.documentElement.classList.toggle('calm',v==='1');try{localStorage.setItem('clarkCalm',v);}catch(e){}}}));
   $('#mbox').querySelectorAll('[data-set-act]').forEach(b=>b.addEventListener('click',()=>{closeModal();const a=b.dataset.setAct;if(a==='fit')$('#fit').click();else if(a==='addPerson')setTimeout(()=>personForm('new',null),60);else if(a==='install')$('#getAppBtn').click();else if(a==='howto')location.href='/how-to';else if(a==='video')setTimeout(playHowto,60);else if(a==='passkey')setTimeout(()=>passkeyStep('save'),60);else if(a==='signoutAll')signOutAll();else if(a==='signoutEverywhere')signOutEverywhere();else if(a==='langReport')langReport();else signOutMe();}));
   const sv=$('#setTreeSave');if(sv)sv.onclick=async()=>{const name=$('#setTreeName').value.trim();if(!name){toast('Give the tree a name first.');return;}sv.disabled=true;sv.textContent='Saving…';
@@ -2853,7 +3036,8 @@ function walk(){const it=$('#intro');if(it.classList.contains('go')||it.hidden)r
  const sc=$('#introScene');const rm=matchMedia('(prefers-reduced-motion:reduce)').matches;
  if(!rm){const o=Paint.heroFocus();it.querySelectorAll('.scene').forEach(c=>{c.style.transformOrigin=o;c.style.transform='scale(2.5)';});setTimeout(finishIntro,1800);}else finishIntro();}
 $('#walk').onclick=walk;$('#skip').onclick=finishIntro;
-if(Home.get()==='map'&&!/[?&]h=/.test(location.search)){$('#intro').hidden=true;document.body.classList.remove('intro');setTimeout(finishIntro,0);}   // after the data code below has set up
+if(Home.get()==='map'&&!/[?&]h=/.test(location.search)){$('#intro').hidden=true;document.body.classList.remove('intro');setTimeout(finishIntro,0);}
+else if(Look.cur==='quick'&&!/[?&]h=/.test(location.search))QuickHome.open();   // after the data code below has set up
 $('#introScene').addEventListener('click',walk);
 /* ---------- tilt: the welcome painting as a 3D photo ----------
    Back (sky, hills), middle (the oak) and front (meadow) slide different distances as the phone tilts, or as the

@@ -30,12 +30,13 @@ import m0013 from '../migrations/0013_passkeys.sql';
 import m0014 from '../migrations/0014_passkey_link.sql';
 import m0015 from '../migrations/0015_security.sql';
 import m0016 from '../migrations/0016_moves.sql';
+import m0017 from '../migrations/0017_looks_news_invites.sql';
 import { newJoinCode, orgPasskeys, orgRegisterOptions, orgRegister, orgLoginOptions, orgLogin, orgDeletePasskey } from './security.js';
 import landingHtml from '../public/landing.html';
 import startHtml from '../public/start.html';
 
 // The tree's own migrations, in order (0002 is the Clark family's seed data and never runs in a new family).
-const FAMILY_MIGRATIONS = [[1, m0001], [3, m0003], [4, m0004], [5, m0005], [6, m0006], [7, m0007], [8, m0008], [9, m0009], [10, m0010], [11, m0011], [12, m0012], [13, m0013], [14, m0014], [15, m0015], [16, m0016]];
+const FAMILY_MIGRATIONS = [[1, m0001], [3, m0003], [4, m0004], [5, m0005], [6, m0006], [7, m0007], [8, m0008], [9, m0009], [10, m0010], [11, m0011], [12, m0012], [13, m0013], [14, m0014], [15, m0015], [16, m0016], [17, m0017]];
 const FID_RE = /^f[0-9a-f]{20}$/;
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I/L
 const INTERNAL = 'https://family.internal';

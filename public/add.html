@@ -31,7 +31,7 @@
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let tree={people:{},unions:{}};
+let tree={people:{},unions:{}};let GUEST=null;
 const blank=()=>({helper:null,helperName:'',first:'',middle:'',last:'',suffix:'',nick:'',born:'',photo:null,photoUrl:null,
   kind:'',claim:null,mother:null,motherText:'',motherParents:[],father:null,fatherText:'',fatherParents:[],spouse:null,spouseText:'',keep:{title:'',story:'',photo:null,photoUrl:null}});
 let st=blank(),step=0;
@@ -257,8 +257,8 @@ const screens=[
  {id:'done',html:()=>`<h2>Thank you${st.helper?'':', '+esc(st.first)}!</h2>
    <p class="big" style="font-weight:400">${esc(st.first)} will appear on the tree once the family organizer checks it.</p>
    ${!st.helper&&LINKED?`<p class="hint">Your passkey is saved with this. Once the organizer approves you, this phone opens as you, and Olive and your private plans open with your passkey: Face ID, a fingerprint or your phone’s PIN.</p>`:''}
-   <button class="go" id="again">Add another person</button><a class="go secondary" href="/">See the family tree</a>`,
-  wire:()=>{$('#again').onclick=()=>{const keepHelper=st.helper,hn=st.helperName;st=blank();st.helper=keepHelper;st.helperName=hn;go(keepHelper?2:0);};}},
+   ${GUEST?`<p class="hint">${esc(GUEST.from)} invited you. When the organizer approves you, they’ll send you your own link to see the whole tree.</p>`:`<button class="go" id="again">Add another person</button><a class="go secondary" href="/">See the family tree</a>`}`,
+  wire:()=>{if(!$('#again'))return;$('#again').onclick=()=>{const keepHelper=st.helper,hn=st.helperName;st=blank();st.helper=keepHelper;st.helperName=hn;go(keepHelper?2:0);};}},
 ];
 function visible(){return screens.filter(s=>!(s.skip&&s.skip()));}
 function go(i){step=Math.max(0,Math.min(screens.length-1,i));if(screens[step].skip&&screens[step].skip())step+=(i>=step?1:-1);render();window.scrollTo(0,0);}
@@ -302,7 +302,11 @@ async function send(){const b=$('#send');b.disabled=true;$('#err').classList.add
 
 fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(m=>{ME=m;}).catch(()=>{});
 (async()=>{const r=await fetch('/api/tree',{credentials:'same-origin'});
-  if(r.status===401){location.href='/join?next=/add';return;}
+  if(r.status===401){
+    // Opened from a relative's invite: add yourself only. The tree stays hidden until the organizer approves you.
+    const g=await fetch('/api/invite-info',{credentials:'same-origin'}).then(x=>x.json()).catch(()=>({}));
+    if(g.guest){GUEST=g;st.helper=false;$('.top').innerHTML=`<span class="hint" style="margin:0">Invited by <b>${esc(g.from)}</b></span><span id="stepN" class="hint" style="margin:0"></span>`;go(2);return;}
+    location.href='/join?next=/add';return;}
   if(r.ok)tree=await r.json();render();})();
 </script>
 </body>
