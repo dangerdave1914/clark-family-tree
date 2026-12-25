@@ -90,7 +90,7 @@ function wirePicker(field,textField){
   const ids=Object.keys(tree.people).sort((a,b)=>name(a).localeCompare(name(b)));
   $('#find').addEventListener('input',e=>{$('#list').innerHTML=listHtml(ids,st[field],e.target.value);});
   $('#list').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;st[field]=st[field]===b.dataset.id?null:b.dataset.id;if(st[field])st[textField]='';render();});
-  $('#notListed').onclick=()=>{st[field]=null;$('#typed').classList.remove('hidden');$('#typedName').focus();$('#next').textContent='Next';};
+  $('#notListed').onclick=()=>{st[field]=null;$('#typed').classList.remove('hidden');if((window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches))$('#typedName').focus();$('#next').textContent='Next';};
   $('#typedName').addEventListener('input',e=>{st[textField]=e.target.value;});
 }
 
@@ -193,7 +193,7 @@ const screens=[
   wire:()=>{$('#me').onclick=()=>{st.helper=false;go(1);};$('#other').onclick=()=>{st.helper=true;go(1);};}},
  {id:'helper',skip:()=>!st.helper,html:()=>`<h2>Thank you for helping. What's your name?</h2><p class="hint">So the family organizer knows who sent this in.</p>
    <input class="field" id="hn" value="${esc(st.helperName)}" autocomplete="name"><button class="go" id="next">Next</button><button class="link" id="back">Back</button>`,
-  wire:()=>{$('#hn').focus();},save:()=>{st.helperName=$('#hn').value.trim();try{localStorage.setItem('clarkTreeName',st.helperName);}catch(e){}},valid:()=>!!$('#hn').value.trim()||'Please type your name.'},
+  wire:()=>{if((window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches))$('#hn').focus();},save:()=>{st.helperName=$('#hn').value.trim();try{localStorage.setItem('clarkTreeName',st.helperName);}catch(e){}},valid:()=>!!$('#hn').value.trim()||'Please type your name.'},
  {id:'name',html:()=>`<h2>What is ${W.your} name?</h2>
    <label class="hint">First name</label><input class="field" id="first" value="${esc(st.first)}" autocomplete="${st.helper?'off':'given-name'}">
    <label class="hint">Middle name (optional)</label><input class="field" id="middle" value="${esc(st.middle)}" autocomplete="${st.helper?'off':'additional-name'}">
@@ -202,7 +202,7 @@ const screens=[
    <label class="hint">${st.helper?'Are they a son or a daughter?':'Are you a son or a daughter?'} (optional)</label><div class="sfx">${[['son','Son'],['daughter','Daughter']].map(([v,l])=>`<button type="button" class="sfxb${st.kind===v?' on':''}" data-kind="${v}">${l}</button>`).join('')}</div>
    <label class="hint">What does the family call ${W.them}? (optional)</label><input class="field" id="nick" value="${esc(st.nick)}" placeholder="e.g. Little Mac">
    <button class="go" id="next">Next</button><button class="link" id="back">Back</button>`,
-  wire:()=>{$('#first').focus();document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{st.kind=st.kind===b.dataset.kind?'':b.dataset.kind;document.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('on',x.dataset.kind===st.kind));});document.querySelectorAll('[data-sfx]').forEach(b=>b.onclick=()=>{st.suffix=b.dataset.sfx;document.querySelectorAll('[data-sfx]').forEach(x=>x.classList.toggle('on',x===b));});},save:()=>{st.first=$('#first').value.trim();st.middle=$('#middle').value.trim();st.last=$('#last').value.trim();st.nick=$('#nick').value.trim();},
+  wire:()=>{if((window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches))$('#first').focus();document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{st.kind=st.kind===b.dataset.kind?'':b.dataset.kind;document.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('on',x.dataset.kind===st.kind));});document.querySelectorAll('[data-sfx]').forEach(b=>b.onclick=()=>{st.suffix=b.dataset.sfx;document.querySelectorAll('[data-sfx]').forEach(x=>x.classList.toggle('on',x===b));});},save:()=>{st.first=$('#first').value.trim();st.middle=$('#middle').value.trim();st.last=$('#last').value.trim();st.nick=$('#nick').value.trim();},
   valid:()=>!!$('#first').value.trim()||'Please type a first name.'},
  {id:'match',skip:()=>!matches().length,html:()=>{const ms=matches();
    return `<h2>${st.helper?`Is one of these ${esc(st.first)}?`:'Is this you?'}</h2>
@@ -221,7 +221,7 @@ const screens=[
  {id:'born',html:()=>`<h2>What year ${W.were} born?</h2><p class="hint">Just the year. We never ask for full birthdays.</p>
    <input class="field" id="born" inputmode="numeric" maxlength="4" placeholder="e.g. 1958" value="${esc(st.born)}">
    <button class="go" id="next">Next</button><button class="link" id="back">Back</button>`,
-  wire:()=>$('#born').focus(),save:()=>{st.born=$('#born').value.replace(/\D/g,'').slice(0,4);},
+  wire:()=>{if((window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches))$('#born').focus();},save:()=>{st.born=$('#born').value.replace(/\D/g,'').slice(0,4);},
   valid:()=>{const v=$('#born').value.trim();return !v||/^(1[89]|20)\d\d$/.test(v)||'Please type a four-digit year, or leave it empty.';}},
  {id:'mother',skip:()=>!!(claimed()&&parentsOf(claimed()).length),html:()=>picker('mother','motherText',`Who is ${W.your} mother?`,'Tap her name. If she isn’t listed, choose “Not on this list”.','I don’t know — skip'),wire:()=>wirePicker('mother','motherText')},
  {id:'motherUp',skip:()=>!!(claimed()&&parentsOf(claimed()).length)||!!st.mother||!st.motherText.trim(),html:()=>upPicker('motherParents',st.motherText.trim(),'her'),wire:()=>wireUp('motherParents')},

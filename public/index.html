@@ -1470,7 +1470,7 @@ function linkForm(anchor){const A=P[anchor];const firstA=A.first||fullName(ancho
     $('#lkPrev').textContent=pv;$('#lkGo').textContent=rel==='same'?'Merge them':canAdmin?'Link them':'Send for review';}
   list.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;target=target===b.dataset.pick?null:b.dataset.pick;draw();sync();});
   $('#lkFind').addEventListener('input',draw);relSel.addEventListener('change',sync);uSel.addEventListener('change',sync);$('#lkShare').addEventListener('change',sync);
-  draw();sync();$('#lkFind').focus();}
+  draw();sync();if((window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches))$('#lkFind').focus();}
 
 /* ---------- passing heirlooms down (a recorded wish, not a will) ---------- */
 const desigFor=hid=>Object.entries(DS).find(([,d])=>d.heirloom===hid);
@@ -1957,7 +1957,7 @@ const Find=(()=>{
       <div class="findList" id="findList">${list('')}</div>
       <div class="mvBig"><button class="btn" id="findScan">Scan the tree with a magnifier<small>Drag across the tree to see who’s who</small></button><button class="btn" data-cancel>Close</button></div>`;
     $('#modal').classList.add('open');const q=$('#findQ');
-    q.oninput=()=>{$('#findList').innerHTML=list(q.value);};setTimeout(()=>q.focus(),60);
+    q.oninput=()=>{$('#findList').innerHTML=list(q.value);};if((window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches))setTimeout(()=>q.focus(),60);   // phones: let them see the whole screen and tap the box when they're ready
     $('#findList').onclick=e=>{const b=e.target.closest('[data-find]');if(!b)return;closeModal();if(mode!=='2d')setMode('2d');openProfile(b.dataset.find);};
     $('#findScan').onclick=()=>{closeModal();if(mode!=='2d')setMode('2d');setTimeout(()=>$('#scanBtn').click(),80);};
     const c=$('#mbox [data-cancel]');if(c)c.onclick=closeModal;}

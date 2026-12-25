@@ -74,7 +74,7 @@ $('#codeForm').addEventListener('submit',async e=>{e.preventDefault();$('#err').
   if(me.member){done();return;}
   const code=params.get('code');
   if(code){try{await join(code);joined();return;}catch(e){$('#err').textContent=e.message;$('#err').classList.remove('hidden');}}
-  show('#codeForm');$('#pkIn').classList.toggle('hidden',!PK);if(!PK||!new URLSearchParams(location.search).has('passkey'))$('#code').focus();
+  show('#codeForm');$('#pkIn').classList.toggle('hidden',!PK);if((!PK||!new URLSearchParams(location.search).has('passkey'))&&(window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches))$('#code').focus();
 })();
 </script>
 </body>
