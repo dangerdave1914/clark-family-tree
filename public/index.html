@@ -2993,7 +2993,7 @@ const QuickHome=(()=>{const el=()=>$('#quickHome');let on=false;
     h.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));}
   function tab(k){if(k==='home')return;if(k==='news')return News.open();
     close();if(!$('#intro').hidden)finishIntro();if(k==='me'&&ME&&P[ME])setTimeout(()=>openProfile(ME),150);}
-  function open(){on=true;const h=el();h.hidden=false;closeDrawer();render();schedule();}
+  function open(){on=true;const h=el();h.hidden=false;closeDrawer();render();setTimeout(()=>{try{schedule();}catch(e){}},0);}
   function close(){on=false;el().hidden=true;}
   return {open,close,render,get on(){return on;}};})();
 $('#treeTabBtn').onclick=()=>{QuickHome.close();if(!$('#intro').hidden)finishIntro();};
@@ -3085,7 +3085,7 @@ function walk(){const it=$('#intro');if(it.classList.contains('go')||it.hidden)r
  if(!rm){const o=Paint.heroFocus();it.querySelectorAll('.scene').forEach(c=>{c.style.transformOrigin=o;c.style.transform='scale(2.5)';});setTimeout(finishIntro,1800);}else finishIntro();}
 $('#walk').onclick=walk;$('#skip').onclick=finishIntro;
 if(Home.get()==='map'&&!/[?&]h=/.test(location.search)){$('#intro').hidden=true;document.body.classList.remove('intro');setTimeout(finishIntro,0);}
-else if(Look.cur==='quick'&&!/[?&]h=/.test(location.search))QuickHome.open();   // after the data code below has set up
+else if(Look.cur==='quick'&&!/[?&]h=/.test(location.search))setTimeout(()=>QuickHome.open(),0);   // after the data loaders below are set up   // after the data code below has set up
 $('#introScene').addEventListener('click',walk);
 /* ---------- tilt: the welcome painting as a 3D photo ----------
    Back (sky, hills), middle (the oak) and front (meadow) slide different distances as the phone tilts, or as the
